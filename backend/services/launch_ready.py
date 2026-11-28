@@ -40,6 +40,9 @@ MAX_TAIL = 64 << 10
 # The black between an emulator's loading screen and the game can be short.
 HAND_OVER_POLL_S = 0.1
 HAND_OVER_CAP_S = 15
+# Ports: a recompiled game may prepare shaders before its first frame.
+PORT_CAP_S = 180
+PORT_HAND_OVER_S = 90
 # Every launch is covered until the game's window fills the screen: before
 # that the player saw a small window jump to fullscreen. The ceiling for a
 # pack that declares no signal (its `launch.fullscreen.timeoutSec` wins), and
@@ -118,7 +121,15 @@ def _snapshot(pattern: str) -> dict[str, tuple[int, int]]:
 def spec_for(system_id: str, rom_path: str, *, port: bool) -> dict | None:
     """The declared signal, paths resolved, or None for no cover."""
     if port:
-        return native_ports.declared_ready(Path(rom_path), configgen.HOME)
+        # Every port, whatever tool built it: the cover stays until the game
+        # fills the screen and draws its first frame. Recompilers open their
+        # window black long before that (Longshot ~1 s in, the title ~10 s
+        # later). A header only narrows the signal or picks another hand-over.
+        spec = native_ports.declared_ready(Path(rom_path), configgen.HOME) or {
+            "timeoutSec": PORT_CAP_S}
+        spec.setdefault("handOver", "painted")
+        spec.setdefault("handOverSec", PORT_HAND_OVER_S)
+        return spec
     pack = load_catalog().get(system_id.lower())
     if pack is None:
         return None
