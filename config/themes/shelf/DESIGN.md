@@ -8,7 +8,9 @@ condensed widths for spines, normal for body. Monospace only for real code or
 paths. Numbers: `tabular-nums`.
 
 **Palette:** paper `#F4F2ED` / `#E7E4DC`, card `#F8F7F4`, ink `#17161A`,
-board `#1C1B19`. Accent (brass) `#B8892B` for focus and the primary action.
+board `#1C1B19`; case plastic `#8D8E92` (lit `#A6A7AB`, shine `#BCBDC0`,
+shade `#6E6F73`) for the edge and ends of a console box, board kept for the
+consoles sold in cardboard (NES, SNES, N64, Game Boy family). Accent (brass) `#B8892B` for focus and the primary action.
 System colours tint spines only.
 
 **Shape:** 14 px cards, pills for chips, 18 px overlay; boxes and cartridges
