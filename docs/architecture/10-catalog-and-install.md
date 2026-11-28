@@ -329,7 +329,6 @@ in a `game:notice`.
 |---|---|---|
 | tile gate | `install` (github-asset) | the tile appears only once the Eglantine AppImage is in `bin/` (`gamecore-emu install switch2`) |
 | launch | `catalog/switch2/files/eglantine-launch.sh` | a game is a folder (`scanDirs`) holding a `.nup`/`.nx` or a loose `exefs/` + `romfs/` dump; Eglantine opens `<folder>/main`, so it is given the package or the `exefs/` folder. Own XDG dirs under `~/.local/share/gamecore-eglantine/`: on first start Eglantine adopts any eden/yuzu/citron folder by replacing its own with a link to it |
-| ports | `catalog/switch2/steps/install-ports.sh` | fetches the Mario Kart World and Pokopia port launchers (pinned, sha256) into `<data>/Recomp/`, then adds the tile (`files/ports/*.sh`, [native ports](07-config-and-data.md#native-ports--emusystemsh)) of each game already built from the player's dump. Run the install again after building a game; a tile already there is never overwritten |
 
 ### melonDS local multiplayer
 
