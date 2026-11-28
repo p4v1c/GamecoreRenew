@@ -39,6 +39,7 @@ export const SYSTEM_COLORS: Record<string, string> = {
   stremio: '#8a5fff',
   supergrafx: '#6d4c41',
   switch: '#e6001a',
+  switch2: '#2d2d2d',
   twitch: '#800080',
   wii: '#1e88d0',
   xenia: '#107c10',

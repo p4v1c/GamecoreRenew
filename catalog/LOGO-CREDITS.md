@@ -30,3 +30,7 @@ per system; they are shown only on a box that has not run
 `docs/dev-log/pc-pack-tools/logo.png`; it is not the Lutris logo.
 
 Console names and logos are trademarks of their owners.
+
+`switch2` is `catalog/switch/logo.png` (shipped since the initial release)
+recoloured: charcoal body, the two dots in the cyan and red of the Switch 2
+stick rings. Same shapes, no new drawing.

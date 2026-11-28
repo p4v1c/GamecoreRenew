@@ -17,6 +17,12 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- New system: Nintendo Switch 2 (`switch2`). Its tile appears only after
+  `gamecore-emu install switch2` (downloads the Eglantine AppImage into
+  `bin/`); games are native ports in `emu/switch2/`, or one folder per
+  game holding its `.nup`/`.nx` or its `exefs/` + `romfs/` dump. Keys go in
+  `~/.local/share/gamecore-eglantine/data/eglantine/keys/`.
+
 - DS multiplayer (and any pack that wraps `flatpak run`): suspending the game
   freezes it again (no more sound in the background) and Quit closes it.
   Back to GameCore from the desktop icon: games start again instead of

@@ -50,6 +50,7 @@ You navigate with a gamepad, launch emulators, and never touch a keyboard.
 | `ppsspp` | PPSSPP | PSP |
 | `cemu` | Cemu | Wii U |
 | `switch` | Ryujinx | Nintendo Switch |
+| `switch2` | Eglantine | Nintendo Switch 2 |
 | `azahar` | Azahar | Nintendo 3DS |
 | `gb` | mGBA | Game Boy |
 | `gbc` | mGBA | Game Boy Color |
@@ -61,6 +62,7 @@ You navigate with a gamepad, launch emulators, and never touch a keyboard.
 
 > - **Nintendo 64**: the pack **id** is `gopher64` but the emulator installed is **Rosalie's Mupen GUI** (`com.github.Rosalie241.RMG`), a front end over the Mupen64Plus core — which is why its config file is `mupen64plus.cfg`. The id is a key: it names the catalogue directory, `emu/gopher64/` on every installed box, and the controller snapshots. Renaming it without a migration would move a player's N64 library under a path the scanner no longer reads, so it stays.
 > - **Nintendo Switch** runs Ryujinx (Ryubing, `io.github.ryubing.Ryujinx`). Put `prod.keys` (and `title.keys` if you have one) in `~/.var/app/io.github.ryubing.Ryujinx/config/Ryujinx/system/`, updates and DLC as `.nsp` in `emu/Switch DLC & Updates/`. A box that ran Eden gets Eden's keys, firmware and saves copied into Ryujinx when Ryujinx is installed, and each profile's at its first launch; Eden's files are only read (`CHANGELOG.md`). The Eden variant lives on the `switch-eden` branch.
+> - **Nintendo Switch 2** is played mostly through native ports (recompiled games, `emu/switch2/<Game>.sh`, see `docs/architecture/07-config-and-data.md`). Its emulator is the Eglantine **AppImage** (pre-release), installed only by `gamecore-emu install switch2`. A dump is a folder named after the game, holding the `.nup`/`.nx` or the `exefs/` and `romfs/` folders (one level of nesting is fine). Eglantine keeps its files in `~/.local/share/gamecore-eglantine/`; put `prod.keys` in `data/eglantine/keys/` there.
 > - **PlayStation 1** uses the official DuckStation **AppImage** — the Flatpak was discontinued upstream in 2025.
 > - **Xbox 360** runs Xenia Canary **through Wine** (`lib/xenia/xenia_canary.exe`, downloaded by the full installer).
 > - **PlayStation 4** uses the shadPS4 Flatpak; games are folders (`emu/shadps4/<Game>/eboot.bin`, `scanDirs`).
@@ -271,6 +273,7 @@ regenerated from `install/generated/systems.json.dist` on every install;
 | PlayStation Portable | `emu/ppsspp/` | `.iso` `.cso` `.pbp` `.zip` |
 | Wii U | `emu/cemu/` | `.wux` `.rpx` `.iso` `.zip` |
 | Nintendo Switch | `emu/switch/` | `.xci` `.nsp` |
+| Nintendo Switch 2 | `emu/switch2/` | game **folders** (scanned as directories), each holding a `.nup`/`.nx` or a loose `exefs/` + `romfs/` dump |
 | Nintendo 3DS | `emu/azahar/` | `.3ds` `.cia` `.zip` |
 | Nintendo DS | `emu/melonds/` | `.nds` `.zip` |
 | Game Boy | `emu/gb/` | `.gb` `.zip` |

@@ -10,6 +10,7 @@ EMULATORS = [
     ('gamecube', 'Dolphin', 'Nintendo GameCube'),
     ('wii', 'Dolphin', 'Nintendo Wii'),
     ('switch', 'Ryujinx', 'Nintendo Switch'),
+    ('switch2', 'Eglantine', 'Nintendo Switch 2'),
     ('duckstation', 'DuckStation', 'PlayStation'),
     ('pcsx2', 'PCSX2', 'PlayStation 2'),
     ('rpcs3', 'RPCS3', 'PlayStation 3'),
