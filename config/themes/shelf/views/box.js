@@ -1,7 +1,8 @@
 /**
  * The box, assembled from the three faces the backend warmed (`box-front`,
  * `box-spine`, `box-back`). This file is geometry only: six faces, a depth, a
- * rotation. Top, bottom and opening edge are plain cardboard.
+ * rotation. Top, bottom and opening edge are moulded plastic, or cardboard
+ * for the consoles that shipped in a folded box.
  *
  * W and H come from the loaded front (SNES landscape, PS1 portrait), depth
  * follows width. A landscape box's spine scan is a wide band and is turned
@@ -17,6 +18,12 @@ import { createPcCase } from './pc-case.js'
 
 /** Portrait, the commonest cover shape: held until lib/front.js has measured. */
 const RATIO_UNKNOWN = 0.72
+
+/**
+ * Packs whose games were sold in a folded cardboard box (in Europe and the
+ * US) rather than a plastic keep-case: their opening edge and ends stay board.
+ */
+const CARDBOARD = new Set(['nes', 'fds', 'snes9x', 'gopher64', 'gb', 'gbc', 'gba', 'mgba'])
 
 /** Stable per title: the printed spine's colour, for a game with no scan. */
 const hueOf = (s) => {
@@ -110,12 +117,13 @@ export const createBox = (sdk) => {
 
     const name = title(game.display_name)
     const pc = isPc(systemId)
+    const kind = pc ? 'pc' : CARDBOARD.has(systemId) ? 'board' : 'plastic'
     const ratio = front?.ratio || RATIO_UNKNOWN
     const spine = sdk.api.media.url(systemId, game.filename, 'box-spine')
     const back = pick(sdk, systemId, game.filename, media, ['box-back'])
 
     return html`
-      <div class="cz-box" data-pc=${pc ? '1' : '0'} data-flipped=${flipped ? '1' : '0'}
+      <div class="cz-box" data-pc=${pc ? '1' : '0'} data-case=${kind} data-flipped=${flipped ? '1' : '0'}
            style=${{ '--ratio': String(ratio) }}>
 
         <div class="cz-f cz-f-front">
@@ -149,7 +157,7 @@ export const createBox = (sdk) => {
         </div>
 
         <!-- The three faces nobody prints: the opening edge and the two ends.
-             Cardboard, a fold line, and the shadow the shelf casts on them. -->
+             Plastic or cardboard (data-case), and the shade the shelf casts. -->
         <div class="cz-f cz-f-edge" />
         <div class="cz-f cz-f-top" />
         <div class="cz-f cz-f-bottom" />

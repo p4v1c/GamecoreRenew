@@ -258,3 +258,24 @@ describe('Shelf’s triggers, beside the host’s global buttons', () => {
     expect(keys?.textContent).toContain('Game options')
   })
 })
+
+describe('Shelf’s box, by the case the console shipped in', () => {
+  it('draws grey plastic for a keep-case console', async () => {
+    const { container } = await shelf()
+    await settle()
+    expect(container.querySelector('.cz-box')?.getAttribute('data-case')).toBe('plastic')
+  })
+
+  it('keeps cardboard for a console sold in a folded box', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const body: unknown = url.includes('/games') ? GAMES
+        : url.includes('/systems/') ? { id: 'snes9x', label: 'Super Nintendo', color: '#7a5ab4' } : []
+      return { ok: true, status: 200, statusText: 'OK', json: async () => body }
+    }))
+    useStore.setState({ selectedSystemId: 'snes9x' })
+    const { container } = await shelf()
+    await settle()
+    expect(container.querySelector('.cz-box')?.getAttribute('data-case')).toBe('board')
+  })
+})

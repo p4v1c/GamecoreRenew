@@ -48,6 +48,12 @@
   --board-lit:  #2A2825;
   --board-dark: #0E0D0C;
 
+  /* moulded keep-case plastic: the opening edge and the ends of a console box */
+  --case-plastic:       #8D8E92;
+  --case-plastic-lit:   #A6A7AB;
+  --case-plastic-shine: #BCBDC0;
+  --case-plastic-shade: #6E6F73;
+
   /* live accent, until a jacket says otherwise */
   --acc-h: 262;
   --acc-s: 42%;

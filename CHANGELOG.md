@@ -37,6 +37,10 @@ are the auto-incremented tags.
   (GameCube, N64, PC…) no longer shows. Packs with a loading signal wait for
   it and then for fullscreen. No operator step.
 
+- Shelf: a console box's opening edge and ends are grey moulded plastic, like
+  a keep-case, instead of black; NES, SNES, N64 and Game Boy boxes stay
+  cardboard, PC stays white. No operator step.
+
 - Shelf: opening a PS3 or PSP shelf no longer shows a giant box printed with
   the game's logo banner; the jacket waits edge-on for the real sleeve.
 
