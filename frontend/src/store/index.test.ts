@@ -40,16 +40,16 @@ describe('screen transitions', () => {
     expect(useStore.getState().selectedGameIdx).toBe(0)
   })
 
-  it('forgets the grid position when going home', () => {
-    // Going home from page 3 used to come back to page 3 of a grid that may
-    // no longer have one — the tile count changes when a pack is installed
-    // or removed from the very screen this returns to.
-    useStore.setState({ screen: 'library', gridPage: 3, gridFocusIdx: 7,
+  it('keeps the grid position when going home', () => {
+    // Back from a library the cursor must still be on the console just opened,
+    // not on the first one. A grid that shrank meanwhile is HomeScreen's job:
+    // it clamps the focus to a real card (and catalog:done keeps it by id).
+    useStore.setState({ screen: 'library', gridPage: 1, gridFocusIdx: 4,
                         selectedSystemId: 'some-system' })
     useStore.getState().goHome()
     const s = useStore.getState()
     expect(s).toMatchObject({ screen: 'home', selectedSystemId: null,
-                              gridPage: 0, gridFocusIdx: 0 })
+                              gridPage: 1, gridFocusIdx: 4 })
   })
 
   it('keeps the running session across a trip home', () => {

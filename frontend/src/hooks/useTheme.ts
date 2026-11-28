@@ -173,6 +173,8 @@ export function useTheme(): ThemeState {
     if (mountedThemeRef.current === undefined) { mountedThemeRef.current = themeId; return }
     if (mountedThemeRef.current === themeId) return
     mountedThemeRef.current = themeId
+    // A new theme lays the grid out differently: start it from the top.
+    useStore.setState({ gridPage: 0, gridFocusIdx: 0 })
     useStore.getState().goHome()
   }, [themeId, loading])
 
