@@ -693,7 +693,8 @@
       "wm_class": [
         "gamescope-brokey",
         "gamescope",
-        "steam_app_default"
+        "steam_app_default",
+        "*.exe"
       ],
       "timeout_s": 120
     }

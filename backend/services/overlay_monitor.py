@@ -30,6 +30,7 @@ try:
 except Exception as _e:                                       # pragma: no cover
     print(f"[overlay-monitor] no capture support: {_e}", file=sys.stderr)
     _measurement = None
+from backend.services.wm_class import class_matches             # noqa: E402  (stdlib only)
 
 # On Wayland sessions, X11 window detection won't work unless the app runs under XWayland.
 # The overlay feature is fully functional on X11/kiosk environments (openbox, etc.).
@@ -88,11 +89,10 @@ class X11Manager:
 
     def find_window(self, wm_classes: list[str]) -> int | None:
         """Return window id matching any of the given WM_CLASS names."""
-        targets = {c.lower() for c in wm_classes}
         for win in self._client_windows():
             try:
                 cls = win.get_wm_class()
-                if cls and any(c.lower() in targets for c in cls):
+                if class_matches(cls, wm_classes):
                     return win.id
             except Exception:
                 continue
@@ -100,12 +100,11 @@ class X11Manager:
 
     def count_main_windows(self, wm_classes: list[str]) -> int:
         """Top-level windows of these classes, dialogs (transient) excluded."""
-        targets = {c.lower() for c in wm_classes}
         count = 0
         for win in self._client_windows():
             try:
                 cls = win.get_wm_class()
-                if (cls and any(c.lower() in targets for c in cls)
+                if (class_matches(cls, wm_classes)
                         and win.get_wm_transient_for() is None):
                     count += 1
             except Exception:

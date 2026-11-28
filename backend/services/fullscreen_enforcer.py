@@ -19,6 +19,7 @@ import logging
 import time
 
 from .session import open_x_display
+from .wm_class import class_matches
 
 log = logging.getLogger(__name__)
 
@@ -46,11 +47,10 @@ def _iter_client_windows(disp):
 
 
 def _find_window(disp, wm_classes: list[str]):
-    targets = {c.lower() for c in wm_classes}
     for win in _iter_client_windows(disp):
         try:
             cls = win.get_wm_class()
-            if cls and any(c.lower() in targets for c in cls):
+            if class_matches(cls, wm_classes):
                 return win
         except Exception:
             continue

@@ -21,6 +21,7 @@ import logging
 import os
 
 from .session import open_x_display
+from .wm_class import class_matches
 
 log = logging.getLogger(__name__)
 
@@ -122,13 +123,12 @@ def _find_all_by_pids(disp, pids: set[int]) -> list:
 
 
 def _find_by_class(disp, wm_classes) -> object | None:
-    targets = {c.lower() for c in wm_classes}
     for win in _client_windows(disp):
         try:
             cls = win.get_wm_class()
         except Exception:
             continue
-        if cls and any(c.lower() in targets for c in cls):
+        if class_matches(cls, wm_classes):
             return win
     return None
 
