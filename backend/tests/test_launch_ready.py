@@ -148,6 +148,19 @@ def test_a_port_declares_its_signal_in_its_header(tmp_path):
     assert native_ports.declared_ready(script, tmp_path) is None
 
 
+def test_a_port_can_keep_the_cover_until_its_first_frame(tmp_path):
+    # Longshot opens a black window seconds before the game draws: without a
+    # hand-over the cover dropped on the window and the player saw black.
+    script = tmp_path / "Zelda.sh"
+    script.write_text("# gamecore-ready-window: longshot\n"
+                      "# gamecore-ready-handover: painted\n"
+                      "# gamecore-ready-handover-sec: 60\n")
+    assert native_ports.declared_ready(script, tmp_path) == {
+        "wmClass": ["longshot"], "handOver": "painted", "handOverSec": 60.0}
+    script.write_text("# gamecore-ready-window: longshot\n# gamecore-ready-handover: bogus\n")
+    assert native_ports.declared_ready(script, tmp_path) == {"wmClass": ["longshot"]}
+
+
 def test_every_shipped_signal_is_a_valid_pattern():
     for pack in CATALOG.glob("*/pack.json"):
         ready = json.loads(pack.read_text()).get("launch", {}).get("ready")

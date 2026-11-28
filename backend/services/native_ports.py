@@ -23,6 +23,8 @@ SAVES_TAG = "gamecore-saves:"
 READY_LOG_TAG = "gamecore-ready-log:"
 READY_MATCH_TAG = "gamecore-ready-match:"
 READY_WINDOW_TAG = "gamecore-ready-window:"
+READY_HANDOVER_TAG = "gamecore-ready-handover:"
+READY_HANDOVER_SEC_TAG = "gamecore-ready-handover-sec:"
 # The declarations sit in the header; a script is not read past it.
 HEADER_LINES = 40
 SAVES_ENV = "GAMECORE_SAVES_DIR"
@@ -78,13 +80,29 @@ def declared_ready(script: Path, home: Path) -> dict | None:
     """The script's `launch.ready`, in the pack's shape, or None.
 
     `# gamecore-ready-log:` + `# gamecore-ready-match:` (a line in the
-    port's own log), or `# gamecore-ready-window:` (WM_CLASS, comma-separated)."""
+    port's own log), or `# gamecore-ready-window:` (WM_CLASS, comma-separated).
+    `# gamecore-ready-handover: painted|black` (+ `-sec: <s>`) is the pack's
+    `handOver`: a port that opens a black window long before its first frame
+    (Longshot) keeps the cover until the game draws."""
     logs, matches = _header(script, READY_LOG_TAG), _header(script, READY_MATCH_TAG)
-    if logs and matches:
-        return {"log": str(_expand(logs[0], script, home)), "match": matches[0]}
     windows = _header(script, READY_WINDOW_TAG)
     classes = [c.strip() for c in windows[0].split(",") if c.strip()] if windows else []
-    return {"wmClass": classes} if classes else None
+    if logs and matches:
+        spec: dict = {"log": str(_expand(logs[0], script, home)), "match": matches[0]}
+    elif classes:
+        spec = {"wmClass": classes}
+    else:
+        return None
+    hand = _header(script, READY_HANDOVER_TAG)
+    if hand and hand[0].strip() in ("painted", "black"):
+        spec["handOver"] = hand[0].strip()
+        secs = _header(script, READY_HANDOVER_SEC_TAG)
+        try:
+            if secs:
+                spec["handOverSec"] = float(secs[0])
+        except ValueError:
+            pass
+    return spec
 
 
 def profile_folder_name(path: Path) -> str:
