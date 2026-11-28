@@ -59,12 +59,5 @@
   "perGame": {
     "supported": false,
     "why": "Eglantine is a pre-release emulator whose per-title files change format between builds; the native ports this system is mostly played through have their own settings menus."
-  },
-  "postInstall": [
-    {
-      "run": "steps/install-ports.sh",
-      "label": "fetch the Switch 2 port launchers, add the built games",
-      "timeoutSec": 300
-    }
-  ]
+  }
 }
