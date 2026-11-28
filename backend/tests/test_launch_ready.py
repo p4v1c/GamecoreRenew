@@ -413,3 +413,15 @@ def test_lutris_and_dolphin_wait_for_a_painted_frame():
     for pack in ("lutris", "gamecube", "wii", "dolphin"):
         ready = json.loads((Path(__file__).parents[2] / "catalog" / pack / "pack.json").read_text())["launch"]["ready"]
         assert ready.get("handOver") == "painted", pack
+
+
+def test_any_port_keeps_the_cover_until_it_draws(tmp_path):
+    # No header at all (a recompiler GameCore has never heard of): the cover
+    # still waits for the game's own first frame instead of a black window.
+    script = tmp_path / "Some New Port.sh"
+    script.write_text("#!/bin/sh\nexec ./game\n")
+    spec = launch_ready.spec_for("anything", str(script), port=True)
+    assert spec == {"timeoutSec": launch_ready.PORT_CAP_S, "handOver": "painted",
+                    "handOverSec": launch_ready.PORT_HAND_OVER_S}
+    script.write_text("# gamecore-ready-window: longshot\n")
+    assert launch_ready.spec_for("x", str(script), port=True)["handOver"] == "painted"
