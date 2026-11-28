@@ -1,0 +1,70 @@
+{
+  "id": "switch2",
+  "kind": "emulator",
+  "label": "Nintendo Switch 2",
+  "emulatorName": "Eglantine",
+  "description": "Switch 2 games: native ports, and game folders holding a .nup/.nx or an exefs/romfs dump, run by Eglantine",
+  "platform": "Switch 2",
+  "family": "Nintendo",
+  "color": "#2d2d2d",
+  "order": 3,
+  "install": {
+    "provider": "github-asset",
+    "repo": "Djihads80/Eglantine",
+    "asset": "eglantine-linux-x86_64.AppImage",
+    "dest": "bin/eglantine.AppImage",
+    "magic": "ELF",
+    "mode": "755",
+    "version": "latest"
+  },
+  "launch": {
+    "path": "/bin/sh",
+    "args": "'@GAMECORE_PATH@/catalog/switch2/files/eglantine-launch.sh' '@GAMECORE_PATH@/bin/eglantine.AppImage'"
+  },
+  "roms": {
+    "dir": "emu/switch2",
+    "scanDirs": true,
+    "extensions": []
+  },
+  "bios": {
+    "dir": "@HOME@/.local/share/gamecore-eglantine/data/eglantine/keys",
+    "files": [
+      {
+        "file": "prod.keys",
+        "required": true,
+        "note": "Console keys. Without them Eglantine decrypts nothing and stops on a black window."
+      }
+    ]
+  },
+  "controllers": {
+    "maxPlayers": 0,
+    "strategy": "none"
+  },
+  "scraper": {
+    "screenscraper": [
+      296
+    ],
+    "mediaAlias": [
+      "switch 2"
+    ]
+  },
+  "profileSaves": {
+    "dirs": [
+      {
+        "path": "@HOME@/.local/share/gamecore-eglantine/data/eglantine/nand/user/save",
+        "as": "user-save"
+      }
+    ]
+  },
+  "perGame": {
+    "supported": false,
+    "why": "Eglantine is a pre-release emulator whose per-title files change format between builds; the native ports this system is mostly played through have their own settings menus."
+  },
+  "postInstall": [
+    {
+      "run": "steps/install-ports.sh",
+      "label": "fetch the Switch 2 port launchers, add the built games",
+      "timeoutSec": 300
+    }
+  ]
+}

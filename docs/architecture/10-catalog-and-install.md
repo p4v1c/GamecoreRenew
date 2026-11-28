@@ -114,7 +114,7 @@ by `scripts/check-catalog.py`, which CI runs before anything else. Required:
 | `provider` | Fields | Used by |
 |---|---|---|
 | `flatpak` | `appIds` | every Flathub emulator, Steam, Stremio |
-| `github-asset` | `repo`, `asset`, `dest`, `magic`, `version?`, `sha256?` | DuckStation (AppImage) |
+| `github-asset` | `repo`, `asset`, `dest`, `magic`, `version?`, `sha256?` | DuckStation, Eglantine (AppImage) |
 | `github-archive` | `repo`, `asset`, `dest`, `entrypoint`, `requires` | Xenia (Windows zip under Wine) |
 | `pacman` | `packages` | a pack that is just a distribution package |
 
@@ -322,6 +322,14 @@ saves (type 3).
 
 Log: `logs/packs/switch/eden-import.log`; a launch that copied something says so
 in a `game:notice`.
+
+### Switch 2: native ports first, Eglantine for dumps
+
+| Part | File | What it does |
+|---|---|---|
+| tile gate | `install` (github-asset) | the tile appears only once the Eglantine AppImage is in `bin/` (`gamecore-emu install switch2`) |
+| launch | `catalog/switch2/files/eglantine-launch.sh` | a game is a folder (`scanDirs`) holding a `.nup`/`.nx` or a loose `exefs/` + `romfs/` dump; Eglantine opens `<folder>/main`, so it is given the package or the `exefs/` folder. Own XDG dirs under `~/.local/share/gamecore-eglantine/`: on first start Eglantine adopts any eden/yuzu/citron folder by replacing its own with a link to it |
+| ports | `catalog/switch2/steps/install-ports.sh` | fetches the Mario Kart World and Pokopia port launchers (pinned, sha256) into `<data>/Recomp/`, then adds the tile (`files/ports/*.sh`, [native ports](07-config-and-data.md#native-ports--emusystemsh)) of each game already built from the player's dump. Run the install again after building a game; a tile already there is never overwritten |
 
 ### melonDS local multiplayer
 

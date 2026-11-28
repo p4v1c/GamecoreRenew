@@ -106,6 +106,20 @@
     ]
   },
   {
+    "id": "switch2",
+    "type": "emulator",
+    "label": "Nintendo Switch 2",
+    "platform": "Switch 2",
+    "color": "#2d2d2d",
+    "iconPath": "assets/logos/switch2.png",
+    "path": "/bin/sh",
+    "args": "'@GAMECORE_PATH@/catalog/switch2/files/eglantine-launch.sh' '@GAMECORE_PATH@/bin/eglantine.AppImage'",
+    "romsPath": "emu/switch2/",
+    "scanDirs": true,
+    "extensions": [],
+    "libretroSystems": []
+  },
+  {
     "id": "duckstation",
     "type": "emulator",
     "label": "PlayStation",
