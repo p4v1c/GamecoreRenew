@@ -40,9 +40,12 @@ MAX_TAIL = 64 << 10
 # The black between an emulator's loading screen and the game can be short.
 HAND_OVER_POLL_S = 0.1
 HAND_OVER_CAP_S = 15
-# Ports: a recompiled game may prepare shaders before its first frame.
+# Ports: the first-frame wait is capped short because a Vulkan window that
+# presents straight to the screen reads back all black through X (Bloodborne's
+# bb-probe): `painted` can never see it, and the cover would sit 90 s on a
+# running game.
 PORT_CAP_S = 180
-PORT_HAND_OVER_S = 90
+PORT_HAND_OVER_S = 20
 # Every launch is covered until the game's window fills the screen: before
 # that the player saw a small window jump to fullscreen. The ceiling for a
 # pack that declares no signal (its `launch.fullscreen.timeoutSec` wins), and
