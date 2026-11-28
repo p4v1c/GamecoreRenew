@@ -23,6 +23,7 @@ const CONSOLES = {
   gamecube: ['GameCube', 'Nintendo', '2001', 'GC', LILAC],
   wii: ['Wii', 'Nintendo', '2006', 'Wii', BLUE],
   switch: ['Nintendo Switch', 'Nintendo', '2017', 'Switch', CORAL],
+  switch2: ['Nintendo Switch 2', 'Nintendo', '2025', 'Switch 2', TEAL],
   dolphin: ['GameCube & Wii', 'Nintendo', '2001', 'GC', LILAC],
   ryujinx: ['Nintendo Switch', 'Nintendo', '2017', 'Switch', CORAL],
   azahar: ['Nintendo 3DS', 'Nintendo', '2011', '3DS', PINK],

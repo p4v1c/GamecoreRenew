@@ -42,6 +42,8 @@ const CONSOLES = {
     'The motion-controlled console and its Wii Remote. Runs in Dolphin.'],
   switch: ['Nintendo Switch', 'Nintendo', '2017',
     'The hybrid console, docked on your TV. Runs in Ryujinx; needs keys and firmware.'],
+  switch2: ['Nintendo Switch 2', 'Nintendo', '2025',
+    'The second Switch. Native ports first, Eglantine for the rest; needs keys.'],
   dolphin: ['GameCube & Wii', 'Nintendo', '2001 / 2006',
     'GameCube and Wii discs in one emulator. Runs in Dolphin.'],
   ryujinx: ['Nintendo Switch', 'Nintendo', '2017',
@@ -97,7 +99,7 @@ const CONSOLES = {
 const KIND = {
   azahar: 'Handheld', melonds: 'Handheld', gb: 'Handheld', gbc: 'Handheld',
   gba: 'Handheld', mgba: 'Handheld', ppsspp: 'Handheld', gamegear: 'Handheld',
-  switch: 'Hybrid', ryujinx: 'Hybrid', lutris: 'Computer',
+  switch: 'Hybrid', switch2: 'Hybrid', ryujinx: 'Hybrid', lutris: 'Computer',
   fds: 'Add-on', megacd: 'Add-on', sega32x: 'Add-on',
   naomi: 'Arcade board', naomigd: 'Arcade board', atomiswave: 'Arcade board', mame: 'Arcade',
 }

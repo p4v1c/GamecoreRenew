@@ -30,6 +30,8 @@ export const consoles = {
     'The motion-controlled console and its Wii Remote. Runs in Dolphin.'],
   switch: ['Nintendo Switch', 'Nintendo', '2017', '#ff8292', 'Switch',
     'The hybrid console, docked on your TV. Runs in Ryujinx; needs keys and firmware.'],
+  switch2: ['Nintendo Switch 2', 'Nintendo', '2025', '#4fd1e6', 'Switch 2',
+    'The second Switch. Native ports first, Eglantine for the rest; needs keys.'],
   // Tiles from before the split into one pack per system, until the owner moves them.
   dolphin: ['GameCube & Wii', 'Nintendo', '2001 / 2006', '#ae91f5', 'GC',
     'GameCube and Wii discs in one emulator. Runs in Dolphin.'],
