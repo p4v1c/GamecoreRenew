@@ -55,3 +55,17 @@ def test_the_players_own_tile_is_never_overwritten(tmp_path):
     tile.write_text("#!/bin/sh\n# mine\n")
     _run(data)
     assert tile.read_text() == "#!/bin/sh\n# mine\n"
+
+
+def test_an_offline_box_still_gets_the_tiles_of_built_games(tmp_path):
+    """No launcher fetched yet and no network: curl fails, the OoT tile still comes."""
+    data = _data(tmp_path)
+    (data / "Recomp" / "MarioKartWorld" / "mkw-recomp.AppImage").unlink()
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "curl").write_text("#!/bin/sh\nexit 6\n")
+    (stub / "curl").chmod(0o755)
+    env = {"GAMECORE_DATA": str(data), "PATH": f"{stub}:/usr/bin:/bin", "HOME": str(data)}
+    out = subprocess.run(["bash", str(STEP)], env=env, capture_output=True, text=True, check=True).stdout
+    assert "launcher not fetched" in out
+    assert (data / "emu" / "switch2" / OOT).exists()

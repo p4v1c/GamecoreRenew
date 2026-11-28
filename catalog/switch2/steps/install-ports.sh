@@ -17,7 +17,7 @@ POKO_SHA=4c4dfe605bdd86e14766d06b814ffa7b42902c764479eb2d493f1e0da05a76af
 
 fetch() {  # url sha256 dest
   local part="$3.part"
-  curl -fsSL --retry 3 -o "$part" "$1"
+  curl -fsSL --retry 3 -o "$part" "$1" || { rm -f "$part"; return 1; }
   if ! echo "$2  $part" | sha256sum -c --quiet -; then
     rm -f "$part"
     echo "switch2: checksum mismatch for $1" >&2
@@ -27,14 +27,21 @@ fetch() {  # url sha256 dest
 }
 
 mkdir -p "$RECOMP/MarioKartWorld/game" "$RECOMP/Pokopia/launcher" "$RECOMP/Pokopia/game" "$TILES"
+# Offline or a bad download: the other games still get their tiles.
 if [ ! -x "$RECOMP/MarioKartWorld/mkw-recomp.AppImage" ]; then
-  fetch "$MKW_URL" "$MKW_SHA" "$RECOMP/MarioKartWorld/mkw-recomp.AppImage"
-  chmod 755 "$RECOMP/MarioKartWorld/mkw-recomp.AppImage"
+  if fetch "$MKW_URL" "$MKW_SHA" "$RECOMP/MarioKartWorld/mkw-recomp.AppImage"; then
+    chmod 755 "$RECOMP/MarioKartWorld/mkw-recomp.AppImage"
+  else
+    echo "switch2: Mario Kart World launcher not fetched; run the install again"
+  fi
 fi
 if [ -z "$(ls -A "$RECOMP/Pokopia/launcher")" ]; then
-  fetch "$POKO_URL" "$POKO_SHA" "$RECOMP/Pokopia/recompia.tar.gz"
-  tar -xzf "$RECOMP/Pokopia/recompia.tar.gz" -C "$RECOMP/Pokopia/launcher"
-  rm -f "$RECOMP/Pokopia/recompia.tar.gz"
+  if fetch "$POKO_URL" "$POKO_SHA" "$RECOMP/Pokopia/recompia.tar.gz"; then
+    tar -xzf "$RECOMP/Pokopia/recompia.tar.gz" -C "$RECOMP/Pokopia/launcher"
+    rm -f "$RECOMP/Pokopia/recompia.tar.gz"
+  else
+    echo "switch2: Pokopia launcher not fetched; run the install again"
+  fi
 fi
 
 # A tile only for a game that is built: an unbuilt one would fail at launch.
