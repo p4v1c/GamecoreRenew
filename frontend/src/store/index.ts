@@ -186,7 +186,9 @@ export const useStore = create<GamecoreStore>((set) => ({
   wakeCount: 0,
   asleep: false,
 
-  goHome: () => set({ screen: 'home', selectedSystemId: null, gridPage: 0, gridFocusIdx: 0 }),
+  // Back from a library keeps the grid where the player left it: the focus is
+  // still on the console just opened. HomeScreen clamps it if the list shrank.
+  goHome: () => set({ screen: 'home', selectedSystemId: null }),
   goLibrary: (id) => set({ screen: 'library', selectedSystemId: id, selectedGameIdx: 0 }),
   setGridFocus: (idx) => set({ gridFocusIdx: idx }),
   setGridPage: (page) => set({ gridPage: page }),
