@@ -118,7 +118,16 @@ def test_a_pack_log_path_takes_the_flatpak_cache_token(tmp_path, monkeypatch):
 def test_a_pack_without_ready_is_covered_until_fullscreen(monkeypatch):
     monkeypatch.setattr(launch_ready, "load_catalog", lambda: {"snes9x": _pack(None)})
     assert launch_ready.spec_for("snes9x", "/emu/snes9x/Mario.sfc", port=False) == {
-        "timeoutSec": launch_ready.FULLSCREEN_CAP_S}
+        "timeoutSec": launch_ready.FULLSCREEN_CAP_S, "handOver": "painted"}
+
+
+def test_a_pack_waits_for_the_first_drawn_frame_unless_it_names_another(monkeypatch):
+    # PCSX2 dropped the cover at its window, then 4.4 s of black (02/12).
+    pcsx2 = _pack({"wmClass": ["pcsx2-qt"], "timeoutSec": 30})
+    rpcs3 = _pack({"log": "/l", "match": "x", "handOver": "black"})
+    monkeypatch.setattr(launch_ready, "load_catalog", lambda: {"pcsx2": pcsx2, "rpcs3": rpcs3})
+    assert launch_ready.spec_for("pcsx2", "/r", port=False)["handOver"] == "painted"
+    assert launch_ready.spec_for("rpcs3", "/r", port=False)["handOver"] == "black"
 
 
 def test_a_pack_that_forces_fullscreen_lends_its_ceiling(monkeypatch):
@@ -126,7 +135,7 @@ def test_a_pack_that_forces_fullscreen_lends_its_ceiling(monkeypatch):
     pack.data["launch"]["fullscreen"] = {"wmClass": ["gamescope"], "timeoutSec": 120}
     monkeypatch.setattr(launch_ready, "load_catalog", lambda: {"lutris": pack})
     assert launch_ready.spec_for("lutris", "/emu/lutris/FIFA.lutris", port=False) == {
-        "timeoutSec": 120, "fullscreenClass": ["gamescope"]}
+        "timeoutSec": 120, "handOver": "painted", "fullscreenClass": ["gamescope"]}
 
 
 def test_an_unknown_system_gets_no_cover(monkeypatch):

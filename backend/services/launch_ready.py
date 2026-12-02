@@ -3,9 +3,9 @@
 A pack's `launch.ready` (a port's `# gamecore-ready-*` lines) names the signal:
 a line in the emulator's log, or its window appearing (a pack that declares
 none is covered until its window fills the screen, and every signal waits for
-that too); then, with `handOver:
-black`, the game's window going black (window_black.py), which is how RPCS3
-and Ryujinx hand their own loading screen over to the game. `announce()` runs
+that too); then the game's first drawn frame (window_black.painted), or with
+`handOver: black` the game's window going black, which is how RPCS3 and
+Ryujinx hand their own loading screen over to the game. `announce()` runs
 before the spawn: it notes what the log already holds, so a line from the
 previous run never counts, and tells the UI to draw the cover
 (`game:loading`). `follow()` then waits for the signal, or the ceiling, and
@@ -141,12 +141,14 @@ def spec_for(system_id: str, rom_path: str, *, port: bool) -> dict | None:
     # The windows the pack forces fullscreen are the game's even outside its
     # process group (a Lutris game).
     classes = {"fullscreenClass": list(forced["wmClass"])} if forced.get("wmClass") else {}
-    ready = launch.get("ready")
-    if not ready:
-        return {"timeoutSec": forced.get("timeoutSec") or FULLSCREEN_CAP_S, **classes}
+    # Every pack waits for the game's first drawn frame unless it names another
+    # hand-over: dropped at the window, PCSX2 showed 4.4 s of black before GTA
+    # San Andreas, N64 and PSP games 1-2 s (recorded 02/12).
+    ready = launch.get("ready") or {"timeoutSec": forced.get("timeoutSec") or FULLSCREEN_CAP_S}
+    spec = {"handOver": "painted", **ready, **classes}
     if "log" in ready:
-        return {**ready, "log": str(pack.expand(ready["log"], configgen.HOME)), **classes}
-    return {**ready, **classes}
+        spec["log"] = str(pack.expand(ready["log"], configgen.HOME))
+    return spec
 
 
 def _watch(game_key: str, system_id: str, rom_path: str, port: bool) -> Watch | None:

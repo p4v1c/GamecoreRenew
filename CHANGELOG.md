@@ -17,6 +17,13 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Launch cover: drops on the game's first drawn frame on every system, not
+  when the window appears (no more seconds of black on PS2, N64, PSP);
+  recompiled ports (Mario Kart World, Bloodborne) drop as soon as they draw
+  instead of after 20 s; a white first screen (Wii) no longer holds it 15 s;
+  PC games without gamescope go fullscreen again (the update adds `*.exe` to
+  the Lutris tile in `config/systems.json`). No operator step.
+
 - New system: Nintendo Switch 2 (`switch2`). Its tile appears only after
   `gamecore-emu install switch2` (downloads the Eglantine AppImage into
   `bin/`); games are native ports in `emu/switch2/`, or one folder per
