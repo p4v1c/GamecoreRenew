@@ -12,6 +12,7 @@ for a yes or no.
 from __future__ import annotations
 
 from . import window_focus
+from .wm_class import class_matches
 
 GRID = 5
 # Max channel of a pixel that counts as black (JPEG-free, but games dither).
@@ -26,10 +27,9 @@ def _session_windows(disp, pgid: int, wm_classes: tuple[str, ...] = ()) -> list:
     group (FIFA22.exe under Lutris runs in its own, measured on the box)."""
     wins = {w.id: w for w in window_focus._find_all_by_pids(disp, window_focus._pids_of(pgid))}
     if wm_classes:
-        wanted = {c.lower() for c in wm_classes}
         for w in window_focus._client_windows(disp):
             try:
-                if wanted & {c.lower() for c in (w.get_wm_class() or ())}:
+                if class_matches(w.get_wm_class(), wm_classes):
                     wins[w.id] = w
             except Exception:
                 continue

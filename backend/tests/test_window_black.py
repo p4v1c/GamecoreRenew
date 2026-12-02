@@ -113,6 +113,19 @@ def test_a_game_outside_the_session_group_is_found_by_its_class(monkeypatch):
         others.clear()
 
 
+def test_a_wine_game_is_found_by_the_packs_glob(monkeypatch):
+    # Lutris's "*.exe": Wine names FIFA 22's window after its executable. An
+    # exact match never found it, so the cover dropped on its cap (02/12).
+    exe = Placed(0, 0, 1920, 1080)
+    exe.get_wm_class = lambda: ("fifa22.exe", "fifa22.exe")
+    _with_windows(monkeypatch, [])
+    others.append(exe)
+    try:
+        assert window_black.covers_screen(4242, ("gamescope", "*.exe")) is True
+    finally:
+        others.clear()
+
+
 # ── painted: the game draws at the window's size ─────────────────────────────
 
 def _img(paint, size=(480, 270)):
