@@ -322,5 +322,25 @@ def test_a_box_gains_the_fullscreen_block_and_keeps_its_own(packs, tmp_path):
                    fullscreen={"wm_class": ["mine"], "timeout_s": 5})]
     merged, notes = merge_systems(live, packs, tmp_path)
     assert merged[0]["fullscreen"]["wm_class"] == ["gamescope-brokey", "gamescope", "steam_app_default", "*.exe"]
-    assert merged[1]["fullscreen"] == {"wm_class": ["mine"], "timeout_s": 5}
+    assert merged[1]["fullscreen"] == {
+        "wm_class": ["mine", "gamescope-brokey", "gamescope", "steam_app_default", "*.exe"], "timeout_s": 5}
     assert notes.count("lutris: fullscreen filled in") == 1
+
+
+def test_a_box_gains_the_fullscreen_classes_a_release_added(packs, tmp_path):
+    # The box kept the pre-"*.exe" list: FIFA 22 without gamescope stayed a
+    # 1280x720 window and the cover dropped on its cap (02/12).
+    live = [_entry("lutris", "/usr/bin/python3", "x", fullscreen={
+        "wm_class": ["gamescope-brokey", "gamescope", "steam_app_default"], "timeout_s": 120})]
+    merged, notes = merge_systems(live, packs, tmp_path)
+    assert merged[0]["fullscreen"] == {
+        "wm_class": ["gamescope-brokey", "gamescope", "steam_app_default", "*.exe"], "timeout_s": 120}
+    assert "lutris: fullscreen classes gained *.exe" in notes
+    again, notes = merge_systems(merged, packs, tmp_path)
+    assert again == merged and not [n for n in notes if "fullscreen" in n]
+
+
+def test_an_emptied_fullscreen_block_stays_empty(packs, tmp_path):
+    live = [_entry("lutris", "/usr/bin/python3", "x", fullscreen={"wm_class": []})]
+    merged, _ = merge_systems(live, packs, tmp_path)
+    assert merged[0]["fullscreen"] == {"wm_class": []}

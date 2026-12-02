@@ -259,11 +259,20 @@ def merge_systems(live: list[dict], packs: dict, root: Path,
                 merged["consoles"] = list(merged["consoles"])
                 notes.append(f"{sid}: console ratio filled in ({', '.join(gained)})")
 
-        # Absent only: a fullscreen block the operator wrote or emptied stays.
+        # A fullscreen block the operator emptied stays empty. One that names
+        # classes gains those the pack added since, like the extensions: the
+        # box kept Lutris's pre-"*.exe" list, so FIFA 22 never went fullscreen.
+        fs = entry_from_pack(pack, root).get("fullscreen")
         if "fullscreen" not in entry:
-            if fs := entry_from_pack(pack, root).get("fullscreen"):
+            if fs:
                 merged["fullscreen"] = fs
                 notes.append(f"{sid}: fullscreen filled in")
+        elif fs and isinstance(entry["fullscreen"], dict) and entry["fullscreen"].get("wm_class"):
+            have = list(entry["fullscreen"]["wm_class"])
+            gained = [c for c in fs["wm_class"] if c not in have]
+            if gained:
+                merged["fullscreen"] = {**entry["fullscreen"], "wm_class": have + gained}
+                notes.append(f"{sid}: fullscreen classes gained {', '.join(gained)}")
 
         out.append(merged)
 
