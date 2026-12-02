@@ -268,10 +268,12 @@ the game
   that never shows black; a window that cannot be read leaves the log's word.
 - `handOver: "painted"`: once fullscreen, the cover waits until the game draws
   at the window's size (`window_black.painted`: something drawn beyond the
-  outer band, no flat light block over 40 % of the picture). Lutris (Wine) and
-  Dolphin show their old-size frame for ~3 s after going fullscreen — a corner
-  frame on Wine's white, or black with stale pixels in a band (recorded
-  26/10). Same `handOverSec` ceiling.
+  outer band, and no flat light rest filling the right and the bottom tenth
+  or more). Lutris (Wine) and Dolphin show their old-size frame for ~2-3 s
+  after going fullscreen — a corner frame on Wine's grey then white, or black
+  with stale pixels in a band (recorded 26/10 and 02/12). A light game screen
+  with a thin plain margin (Wii's wrist-strap warning) is drawn. Same
+  `handOverSec` ceiling.
 - A pack that `sharesEmulator` declares the same block (`launch` must match).
 
 ### `launch.formerArgs` — a system that changed emulator

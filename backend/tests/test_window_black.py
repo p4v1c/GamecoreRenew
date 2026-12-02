@@ -140,6 +140,27 @@ def test_an_old_size_frame_on_an_unpainted_window_is_not_painted():
     assert window_black.painted(_img(lambda x, y: (5, 5, 5) if x < 320 and y < 180 else (250, 250, 250))) is False
 
 
+def test_an_old_size_frame_on_wines_grey_is_not_painted():
+    # Measured 02/12: 1280x720 black top left, the rest flat (grey, then white).
+    for rest in ((190, 190, 190), (255, 255, 255)):
+        assert window_black.painted(_img(lambda x, y: (0, 0, 0) if x < 320 and y < 180 else rest)) is False
+
+
+def test_a_light_game_screen_with_a_plain_margin_is_painted():
+    # Wii's wrist-strap warning: white, drawings top right, blue text bottom
+    # left, a thin plain margin. The old flat-block rule held the cover 15 s
+    # over it (Mario Kart Wii, 02/12).
+    def strap(x, y):
+        if 40 < x < 120 and 20 < y < 240:
+            return (240, 200, 170)        # the hand
+        if 300 < x < 460 and 15 < y < 90:
+            return (120, 190, 230)        # the picture, top right
+        if 20 < x < 300 and 250 < y < 258:
+            return (40, 160, 220)         # the text, bottom left
+        return (255, 255, 255)
+    assert window_black.painted(_img(strap)) is True
+
+
 def test_black_with_stale_pixels_only_at_the_edge_is_not_painted():
     # Dolphin just gone fullscreen: black, old pixels in the bottom band.
     assert window_black.painted(_img(lambda x, y: (120, 40, 160) if y > 262 else (0, 0, 0))) is False

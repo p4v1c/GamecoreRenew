@@ -118,18 +118,18 @@ def covers_screen(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
 # ── painted: the game draws at the window's size ─────────────────────────────
 # A window can fill the screen before the game draws at that size: FIFA 22
 # drew its old 1280x720 frame in a corner, Wine's unpainted rest grey then
-# white, for ~3 s; Dolphin went black with stale pixels in a bottom band
-# until its first frame (recorded on the box, 26/10).
+# white, for ~2 s; Dolphin went black with stale pixels in a bottom band
+# until its first frame (recorded on the box, 26/10 and 02/12).
 
 CELLS = (48, 27)
-# A light colour shared by this share of the picture is a surface nobody
-# drew on (Wine's background), not a game frame.
-BLOCK_SHARE = 0.4
+# The unpainted rest must span this share of the width and of the height: a
+# light game screen with a thin plain margin (Wii's wrist-strap warning) is drawn.
+REST_SHARE = 0.1
 
 
 def painted(img) -> bool:
     """True once a picture (PIL, RGB) looks drawn by the game at full size:
-    something on it, not only in its outer band, and no large flat light block."""
+    something on it, not only in its outer band, and no unpainted rest."""
     small = img.convert("RGB").resize(CELLS)
     w, h = CELLS
     px = list(small.getdata())
@@ -138,12 +138,22 @@ def painted(img) -> bool:
         return False
     if all(i % w in (0, w - 1) or i // w in (0, h - 1) for i in lit):
         return False
-    counts: dict[tuple, int] = {}
-    for p in px:
-        if max(p) > 40:
-            key = (p[0] // 16, p[1] // 16, p[2] // 16)
-            counts[key] = counts.get(key, 0) + 1
-    return not counts or max(counts.values()) < BLOCK_SHARE * len(px)
+    return not _unpainted_rest(px, w, h)
+
+
+def _unpainted_rest(px: list, w: int, h: int) -> bool:
+    """One flat light colour across the right and the bottom bands: the shape a
+    frame drawn at the old size, top left, leaves on a bigger window (Wine's
+    grey then white around FIFA 22's 1280x720 frame)."""
+    def key(p):
+        return (p[0] // 16, p[1] // 16, p[2] // 16)
+    rest = px[-1]
+    if max(rest) <= DARK:
+        return False
+    flat = key(rest)
+    cols = next((n for n in range(w) if any(key(px[r * w + w - 1 - n]) != flat for r in range(h))), w)
+    rows = next((n for n in range(h) if any(key(px[(h - 1 - n) * w + c]) != flat for c in range(w))), h)
+    return cols >= REST_SHARE * w and rows >= REST_SHARE * h
 
 
 def is_painted(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
