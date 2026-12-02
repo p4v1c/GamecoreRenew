@@ -409,6 +409,20 @@ def test_painted_waits_until_the_game_draws_at_full_size(tmp_path, monkeypatch, 
     assert seen == [] and asked[0] == ("steam_app_default",)
 
 
+def test_a_redirected_window_is_handed_back_before_the_cover_drops(monkeypatch, events):
+    monkeypatch.setattr(launch_ready, "spec_for", lambda *a, **k: {"timeoutSec": 5})
+    monkeypatch.setattr(launch_ready.window_black, "covers_screen", lambda pgid, classes=(): True)
+    monkeypatch.setattr(launch_ready.window_black, "is_painted", lambda pgid, classes=(): True)
+    monkeypatch.setattr(launch_ready.window_black, "release", lambda: events.append(("released", {})))
+    _game(monkeypatch, key="M", system="switch2")
+
+    async def run():
+        w = await launch_ready.announce("M", "switch2", "/r/M")
+        await asyncio.wait_for(launch_ready._run(w), 2)
+    asyncio.run(run())
+    assert [e for e, _ in events][-2:] == ["released", "game:ready"]
+
+
 def test_lutris_and_dolphin_wait_for_a_painted_frame():
     for pack in ("lutris", "gamecube", "wii", "dolphin"):
         ready = json.loads((Path(__file__).parents[2] / "catalog" / pack / "pack.json").read_text())["launch"]["ready"]

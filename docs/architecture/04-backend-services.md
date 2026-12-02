@@ -778,6 +778,7 @@ calls it around `process_manager.launch()`; nothing in it may fail a launch.
 | `drop(watch, reason)` | `game:ready` now: the spawn failed (`failed`) |
 | `_LogCursor.found()` | reads what the log gained since the last poll; a file whose inode differs from the snapshot (RPCS3 recreates its log, Ryujinx starts a new one) is read from its start, a truncated one again |
 | `window_black.is_black(pgid)` | the session's biggest window, a 5×5 grid of its own pixels (readable under the cover): black when 90 % have every channel ≤ 24; None without X or window |
+| `window_black._keep_readable(disp, win)` / `release()` | a game window with `_NET_WM_BYPASS_COMPOSITOR = 1` (SDL: every recompiled port) stops KWin's compositing and reads back black wherever the cover hides it; it is redirected (Composite, automatic) on a connection of its own while the cover waits, and `_run` closes that connection before `game:ready` |
 
 ---
 

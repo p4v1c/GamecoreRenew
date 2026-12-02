@@ -46,7 +46,49 @@ def _game_window(disp, pgid: int, wm_classes: tuple[str, ...] = ()):
             continue
         if g.width * g.height > area:
             best, area = win, g.width * g.height
+    if best is not None:
+        _keep_readable(disp, best)
     return best
+
+
+# ── a window that bypasses the compositor ────────────────────────────────────
+# SDL sets _NET_WM_BYPASS_COMPOSITOR (Mario Kart World, Bloodborne): KWin stops
+# compositing and what the cover hides of the window reads back black, so the
+# cover sat on its cap over a running port. Redirected on a connection of our
+# own, its frames land in a pixmap again; closing that connection hands it back.
+
+_redirected: dict[int, object] = {}
+
+
+def _keep_readable(disp, win) -> None:
+    if win.id in _redirected:
+        return
+    try:
+        bypass = win.get_full_property(disp.intern_atom("_NET_WM_BYPASS_COMPOSITOR"), 0)
+        if not (bypass and bypass.value and bypass.value[0] == 1):
+            return
+        from Xlib.ext import composite
+        own = window_focus._open()
+    except Exception:
+        return
+    try:
+        own.create_resource_object("window", win.id).composite_redirect_window(
+            composite.RedirectAutomatic)
+        own.sync()
+    except Exception:
+        own.close()
+        return
+    _redirected[win.id] = own
+
+
+def release() -> None:
+    """Hand every window redirected for reading back to the compositor's bypass."""
+    while _redirected:
+        _, own = _redirected.popitem()
+        try:
+            own.close()
+        except Exception:
+            pass
 
 
 def is_black(pgid: int) -> bool | None:

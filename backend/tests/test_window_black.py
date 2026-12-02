@@ -174,3 +174,45 @@ def test_a_game_frame_is_painted():
     # Text on black (Mario Smash Football's 60 Hz screen) and a busy picture.
     assert window_black.painted(_img(lambda x, y: (230, 230, 230) if 100 < y < 110 and 60 < x < 300 else (0, 0, 0))) is True
     assert window_black.painted(_img(lambda x, y: ((x * 7) % 256, (y * 5) % 256, (x + y) % 256))) is True
+
+
+# ── a window that bypasses the compositor ────────────────────────────────────
+
+class OwnDisplay:
+    def __init__(self):
+        self.redirected, self.closed = [], False
+
+    def create_resource_object(self, kind, wid):
+        return SimpleNamespace(composite_redirect_window=lambda mode: self.redirected.append(wid))
+
+    def sync(self):
+        pass
+
+    def close(self):
+        self.closed = True
+
+
+def _bypassing(wid, value):
+    prop = SimpleNamespace(value=[value]) if value is not None else None
+    return SimpleNamespace(id=wid, get_full_property=lambda atom, kind: prop)
+
+
+def test_a_port_that_bypasses_the_compositor_is_redirected_until_release(monkeypatch):
+    # Mario Kart World under the cover read back black for 20 s while it ran.
+    opened = []
+    monkeypatch.setattr(window_black.window_focus, "_open", lambda: opened.append(OwnDisplay()) or opened[-1])
+    disp = SimpleNamespace(intern_atom=lambda name: name)
+    window_black._keep_readable(disp, _bypassing(7, 1))
+    window_black._keep_readable(disp, _bypassing(7, 1))
+    assert [o.redirected for o in opened] == [[7]], "redirected once, on a connection of its own"
+    window_black.release()
+    assert opened[0].closed and not window_black._redirected
+
+
+def test_a_composited_window_is_left_alone(monkeypatch):
+    opened = []
+    monkeypatch.setattr(window_black.window_focus, "_open", lambda: opened.append(OwnDisplay()) or opened[-1])
+    disp = SimpleNamespace(intern_atom=lambda name: name)
+    for value in (None, 0, 2):
+        window_black._keep_readable(disp, _bypassing(8, value))
+    assert opened == [] and not window_black._redirected

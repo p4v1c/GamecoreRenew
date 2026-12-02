@@ -291,6 +291,8 @@ async def _run(w: Watch) -> None:
         reason = await _wait(w)
     except Exception:
         log.exception("launch cover: %s: watching failed, dropping the cover", w.system_id)
+    finally:
+        await asyncio.to_thread(window_black.release)
     log.info("launch cover: %s %s: %s", w.system_id, w.game_key, reason)
     await _broadcast("game:ready", w, reason=reason)
 
