@@ -294,6 +294,19 @@ ran in v1.0.0, and Mario Kart 8 rewrote a v3.0.4 save in the old format. So
 come from the ticket names in each NSP (`<rights id>.tik`), no decryption;
 a game with two updates, or an NSP without a ticket, is left to Ryujinx.
 
+### Emulator update checks: off before every launch
+
+A self-updater's window opens over the game. Each key is off in the seed (new
+boxes) and forced off again by the pack's `prepare_launch` (boxes installed
+before the seed changed):
+
+| Pack | File | Key |
+|---|---|---|
+| `duckstation` (AppImage) | `settings.ini` | `[AutoUpdater] CheckAtStartup = false` (`catalog/duckstation/generator.py`) |
+
+PCSX2 and RPCS3 skip their check outside an AppImage (their flatpak binaries say so);
+mGBA's seed ships `updateAutoCheck=0`.
+
 ### Switch: Eden's saves copied into Ryujinx
 
 A box that ran Eden holds its Switch saves there only. They are copied into
