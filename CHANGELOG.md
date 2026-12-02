@@ -17,6 +17,10 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- DuckStation and Ryujinx no longer show their update window over the game:
+  the update check is turned off at each launch, existing boxes included.
+  No operator step.
+
 - New system: Nintendo Switch 2 (`switch2`). Its tile appears only after
   `gamecore-emu install switch2` (downloads the Eglantine AppImage into
   `bin/`); games are native ports in `emu/switch2/`, or one folder per

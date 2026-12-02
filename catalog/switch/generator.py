@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection
+from pathlib import Path
 
 from backend.services.configgen.controllers import (
     GUID_PROBE_FAILED,
@@ -270,7 +271,25 @@ def release(player_index: int, opts: dict,
     return [f"ryujinx: Player {player_index} unbound"]
 
 
-# ── Before Ryujinx starts: updates chosen, Eden's saves copied ──────────────
+# ── Before Ryujinx starts: no update check, updates chosen, Eden's saves ────
+
+def disable_update_check(cfg_path: Path) -> bool:
+    """Force `update_checker_type` to "Off". Returns True if it wrote.
+
+    "PromptAtStartup" opens an "update available" dialog that stays over the
+    game. The seed only reaches new installs.
+    """
+    try:
+        cfg = json.loads(cfg_path.read_text())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(cfg, dict) or cfg.get("update_checker_type") == "Off":
+        return False
+    cfg["update_checker_type"] = "Off"
+    backup(cfg_path)
+    atomic_write(cfg_path, json.dumps(cfg, indent=2) + "\n")
+    return True
+
 
 _MODULES: dict = {}
 
@@ -280,7 +299,6 @@ def _sibling(name: str):
     if name not in _MODULES:
         import importlib.util
         import sys
-        from pathlib import Path
         spec = importlib.util.spec_from_file_location(
             f"gamecore_switch_{name}", Path(__file__).resolve().parent / f"{name}.py")
         module = importlib.util.module_from_spec(spec)
@@ -292,14 +310,12 @@ def _sibling(name: str):
 
 def prepare_launch(*, rom_path, home, exec_path: str, exec_args: str,
                    deadline: float) -> dict:
-    """Updates chosen, then the playing profile's Eden saves Ryujinx lacks.
+    """Update check off, updates chosen, then the profile's missing Eden saves.
 
     Every Eden save at once, not the launched title's: a dump's title id
     needs NCA decryption (see `perGame`). After the first launch this only
     reads the index.
     """
-    from pathlib import Path
-
     from backend.services import configgen, paths
     from backend.services.catalog import load_catalog
 
@@ -308,6 +324,7 @@ def prepare_launch(*, rom_path, home, exec_path: str, exec_args: str,
     ryujinx = configgen.resolve_config_dir(load_catalog()["switch"], Path(home))
     if ryujinx is None:
         return {}
+    disable_update_check(ryujinx / "Config.json")
     mod.log_notes(_sibling("title_updates").write_missing(ryujinx), log_dir)
     eden_data = Path(home) / ".var/app" / mod.EDEN_APP_ID / "data/eden"
     if not eden_data.is_dir():
