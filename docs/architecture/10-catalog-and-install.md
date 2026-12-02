@@ -222,7 +222,8 @@ Two things a tile may need once the app is up, both read by
   (`backend/services/wm_class.py`), for `fullscreen` and `ready` alike. `fullscreen_enforcer.py` waits up to `timeoutSec` for
   a window whose WM_CLASS matches, then asks the window manager to fullscreen it
   over EWMH. X11 and XWayland only. `merge.py` adds the block to a tile already
-  on a box when the tile has none.
+  on a box when the tile has none, and adds to a block that names classes the
+  ones the pack gained since (never drops one, never fills an emptied list).
 - `gamepadTrigger` — re-fires `udevadm trigger` after launch. A Flatpak app only
   sees the pads that existed when it started; this makes one plugged in
   afterwards appear. Needs the udevadm sudoers rule.
@@ -235,8 +236,9 @@ always read into the tile entry.
 
 Every launch is covered from the spawn until the game's windows fill the
 screen (`window_black.covers_screen`), so a small window going fullscreen
-(Dolphin, mGBA, Lutris's gamescope) never shows; a pack without `ready`
-gets that alone, capped by its `launch.fullscreen.timeoutSec` or 30 s.
+(Dolphin, mGBA, Lutris's gamescope) never shows, and then until the game's
+first drawn frame (`handOver: "painted"`, below, the default); a pack without
+`ready` gets that alone, capped by its `launch.fullscreen.timeoutSec` or 30 s.
 `ready` is for an emulator that shows its own loading screens before the
 game (RPCS3 compiling its shader and SPU caches, Ryujinx its PTC): the
 cover then waits for its signal, and for fullscreen after it, then fades to
@@ -265,12 +267,14 @@ the game
   first picture; neither logs that moment (measured 25/10: God of War 3 0.4 s,
   Animal Crossing 4 s). `handOverSec` (default 15) is its ceiling, for a game
   that never shows black; a window that cannot be read leaves the log's word.
-- `handOver: "painted"`: once fullscreen, the cover waits until the game draws
+- `handOver: "painted"` (the default): once fullscreen, the cover waits until the game draws
   at the window's size (`window_black.painted`: something drawn beyond the
-  outer band, no flat light block over 40 % of the picture). Lutris (Wine) and
-  Dolphin show their old-size frame for ~3 s after going fullscreen — a corner
-  frame on Wine's white, or black with stale pixels in a band (recorded
-  26/10). Same `handOverSec` ceiling.
+  outer band, and no flat light rest filling the right and the bottom tenth
+  or more). Lutris (Wine) and Dolphin show their old-size frame for ~2-3 s
+  after going fullscreen — a corner frame on Wine's grey then white, or black
+  with stale pixels in a band (recorded 26/10 and 02/12). A light game screen
+  with a thin plain margin (Wii's wrist-strap warning) is drawn. Same
+  `handOverSec` ceiling.
 - A pack that `sharesEmulator` declares the same block (`launch` must match).
 
 ### `launch.formerArgs` — a system that changed emulator

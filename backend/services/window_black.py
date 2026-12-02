@@ -12,6 +12,7 @@ for a yes or no.
 from __future__ import annotations
 
 from . import window_focus
+from .wm_class import class_matches
 
 GRID = 5
 # Max channel of a pixel that counts as black (JPEG-free, but games dither).
@@ -26,10 +27,9 @@ def _session_windows(disp, pgid: int, wm_classes: tuple[str, ...] = ()) -> list:
     group (FIFA22.exe under Lutris runs in its own, measured on the box)."""
     wins = {w.id: w for w in window_focus._find_all_by_pids(disp, window_focus._pids_of(pgid))}
     if wm_classes:
-        wanted = {c.lower() for c in wm_classes}
         for w in window_focus._client_windows(disp):
             try:
-                if wanted & {c.lower() for c in (w.get_wm_class() or ())}:
+                if class_matches(w.get_wm_class(), wm_classes):
                     wins[w.id] = w
             except Exception:
                 continue
@@ -46,7 +46,49 @@ def _game_window(disp, pgid: int, wm_classes: tuple[str, ...] = ()):
             continue
         if g.width * g.height > area:
             best, area = win, g.width * g.height
+    if best is not None:
+        _keep_readable(disp, best)
     return best
+
+
+# ── a window that bypasses the compositor ────────────────────────────────────
+# SDL sets _NET_WM_BYPASS_COMPOSITOR (Mario Kart World, Bloodborne): KWin stops
+# compositing and what the cover hides of the window reads back black, so the
+# cover sat on its cap over a running port. Redirected on a connection of our
+# own, its frames land in a pixmap again; closing that connection hands it back.
+
+_redirected: dict[int, object] = {}
+
+
+def _keep_readable(disp, win) -> None:
+    if win.id in _redirected:
+        return
+    try:
+        bypass = win.get_full_property(disp.intern_atom("_NET_WM_BYPASS_COMPOSITOR"), 0)
+        if not (bypass and bypass.value and bypass.value[0] == 1):
+            return
+        from Xlib.ext import composite
+        own = window_focus._open()
+    except Exception:
+        return
+    try:
+        own.create_resource_object("window", win.id).composite_redirect_window(
+            composite.RedirectAutomatic)
+        own.sync()
+    except Exception:
+        own.close()
+        return
+    _redirected[win.id] = own
+
+
+def release() -> None:
+    """Hand every window redirected for reading back to the compositor's bypass."""
+    while _redirected:
+        _, own = _redirected.popitem()
+        try:
+            own.close()
+        except Exception:
+            pass
 
 
 def is_black(pgid: int) -> bool | None:
@@ -118,37 +160,51 @@ def covers_screen(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
 # ── painted: the game draws at the window's size ─────────────────────────────
 # A window can fill the screen before the game draws at that size: FIFA 22
 # drew its old 1280x720 frame in a corner, Wine's unpainted rest grey then
-# white, for ~3 s; Dolphin went black with stale pixels in a bottom band
-# until its first frame (recorded on the box, 26/10).
+# white, for ~2 s; Dolphin went black with stale pixels in a bottom band
+# until its first frame (recorded on the box, 26/10 and 02/12).
 
 CELLS = (48, 27)
-# A light colour shared by this share of the picture is a surface nobody
-# drew on (Wine's background), not a game frame.
-BLOCK_SHARE = 0.4
+# The unpainted rest must span this share of the width and of the height: a
+# light game screen with a thin plain margin (Wii's wrist-strap warning) is drawn.
+REST_SHARE = 0.1
 
 
-def painted(img) -> bool:
-    """True once a picture (PIL, RGB) looks drawn by the game at full size:
-    something on it, not only in its outer band, and no large flat light block."""
+def frame_state(img) -> str:
+    """A picture (PIL, RGB): "black" (nothing lit), "painted" (drawn by the game
+    at full size: not only in its outer band, no unpainted rest) or "unpainted"."""
     small = img.convert("RGB").resize(CELLS)
     w, h = CELLS
     px = list(small.getdata())
     lit = [i for i, p in enumerate(px) if max(p) > DARK]
     if not lit:
-        return False
+        return "black"
     if all(i % w in (0, w - 1) or i // w in (0, h - 1) for i in lit):
+        return "unpainted"
+    return "unpainted" if _unpainted_rest(px, w, h) else "painted"
+
+
+def painted(img) -> bool:
+    return frame_state(img) == "painted"
+
+
+def _unpainted_rest(px: list, w: int, h: int) -> bool:
+    """One flat light colour across the right and the bottom bands: the shape a
+    frame drawn at the old size, top left, leaves on a bigger window (Wine's
+    grey then white around FIFA 22's 1280x720 frame)."""
+    def key(p):
+        return (p[0] // 16, p[1] // 16, p[2] // 16)
+    rest = px[-1]
+    if max(rest) <= DARK:
         return False
-    counts: dict[tuple, int] = {}
-    for p in px:
-        if max(p) > 40:
-            key = (p[0] // 16, p[1] // 16, p[2] // 16)
-            counts[key] = counts.get(key, 0) + 1
-    return not counts or max(counts.values()) < BLOCK_SHARE * len(px)
+    flat = key(rest)
+    cols = next((n for n in range(w) if any(key(px[r * w + w - 1 - n]) != flat for r in range(h))), w)
+    rows = next((n for n in range(h) if any(key(px[(h - 1 - n) * w + c]) != flat for c in range(w))), h)
+    return cols >= REST_SHARE * w and rows >= REST_SHARE * h
 
 
-def is_painted(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
-    """`painted` on the game's own window, read under the cover; None when it
-    cannot be told. One full grab: only while the cover waits, a few seconds."""
+def read_frame(pgid: int, wm_classes: tuple[str, ...] = ()) -> str | None:
+    """`frame_state` of the game's own window, read under the cover; None when
+    it cannot be told. One full grab: only while the cover waits, a few seconds."""
     if not window_focus._XLIB_OK or pgid <= 1:
         return None
     try:
@@ -162,7 +218,7 @@ def is_painted(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
             return None
         g = win.get_geometry()
         raw = win.get_image(0, 0, g.width, g.height, window_focus.X.ZPixmap, 0xFFFFFFFF)
-        return painted(Image.frombytes("RGB", (g.width, g.height), raw.data, "raw", "BGRX"))
+        return frame_state(Image.frombytes("RGB", (g.width, g.height), raw.data, "raw", "BGRX"))
     except Exception:
         return None
     finally:

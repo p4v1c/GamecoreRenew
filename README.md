@@ -353,8 +353,9 @@ one save. Details: [native ports](docs/architecture/07-config-and-data.md#native
 PlayStation 3, Switch, PlayStation 2 and GameCube/Wii games start behind the
 game's own artwork: RPCS3 building its caches or Ryujinx loading its shaders
 stay out of sight, and the picture fades to the game once it is really running.
-A port can have the same with two header lines naming its log and the line
-that means "running":
+A port gets it with nothing to write: the artwork stays until the game
+draws, after the recompiler's own loader. Header lines can still name the
+port's log and the line that means "running", to override that:
 
 ```sh
 # gamecore-ready-log: /userdata/Recomp/Uncharted/Saves/last_run.log
