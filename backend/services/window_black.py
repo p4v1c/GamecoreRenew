@@ -169,18 +169,22 @@ CELLS = (48, 27)
 REST_SHARE = 0.1
 
 
-def painted(img) -> bool:
-    """True once a picture (PIL, RGB) looks drawn by the game at full size:
-    something on it, not only in its outer band, and no unpainted rest."""
+def frame_state(img) -> str:
+    """A picture (PIL, RGB): "black" (nothing lit), "painted" (drawn by the game
+    at full size: not only in its outer band, no unpainted rest) or "unpainted"."""
     small = img.convert("RGB").resize(CELLS)
     w, h = CELLS
     px = list(small.getdata())
     lit = [i for i, p in enumerate(px) if max(p) > DARK]
     if not lit:
-        return False
+        return "black"
     if all(i % w in (0, w - 1) or i // w in (0, h - 1) for i in lit):
-        return False
-    return not _unpainted_rest(px, w, h)
+        return "unpainted"
+    return "unpainted" if _unpainted_rest(px, w, h) else "painted"
+
+
+def painted(img) -> bool:
+    return frame_state(img) == "painted"
 
 
 def _unpainted_rest(px: list, w: int, h: int) -> bool:
@@ -198,9 +202,9 @@ def _unpainted_rest(px: list, w: int, h: int) -> bool:
     return cols >= REST_SHARE * w and rows >= REST_SHARE * h
 
 
-def is_painted(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
-    """`painted` on the game's own window, read under the cover; None when it
-    cannot be told. One full grab: only while the cover waits, a few seconds."""
+def read_frame(pgid: int, wm_classes: tuple[str, ...] = ()) -> str | None:
+    """`frame_state` of the game's own window, read under the cover; None when
+    it cannot be told. One full grab: only while the cover waits, a few seconds."""
     if not window_focus._XLIB_OK or pgid <= 1:
         return None
     try:
@@ -214,7 +218,7 @@ def is_painted(pgid: int, wm_classes: tuple[str, ...] = ()) -> bool | None:
             return None
         g = win.get_geometry()
         raw = win.get_image(0, 0, g.width, g.height, window_focus.X.ZPixmap, 0xFFFFFFFF)
-        return painted(Image.frombytes("RGB", (g.width, g.height), raw.data, "raw", "BGRX"))
+        return frame_state(Image.frombytes("RGB", (g.width, g.height), raw.data, "raw", "BGRX"))
     except Exception:
         return None
     finally:

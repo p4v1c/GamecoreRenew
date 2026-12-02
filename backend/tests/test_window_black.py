@@ -168,6 +168,8 @@ def test_black_with_stale_pixels_only_at_the_edge_is_not_painted():
 
 def test_all_black_is_not_painted_yet():
     assert window_black.painted(_img(lambda x, y: (0, 0, 0))) is False
+    assert window_black.frame_state(_img(lambda x, y: (0, 0, 0))) == "black"
+    assert window_black.frame_state(_img(lambda x, y: (120, 40, 160) if y > 262 else (0, 0, 0))) == "unpainted"
 
 
 def test_a_game_frame_is_painted():

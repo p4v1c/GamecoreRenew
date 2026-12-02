@@ -402,13 +402,13 @@ def test_painted_waits_until_the_game_draws_at_full_size(tmp_path, monkeypatch, 
     monkeypatch.setattr(launch_ready, "HAND_OVER_POLL_S", 0.01)
     monkeypatch.setattr(launch_ready, "PAINT_POLL_S", 0.01)
     _game(monkeypatch, key="F", system="lutris")
-    seen = [False, False, True]
+    seen = ["unpainted", "unpainted", "painted"]
     asked = []
 
-    def is_painted(pgid, classes):
+    def read_frame(pgid, classes):
         asked.append(classes)
         return seen.pop(0)
-    monkeypatch.setattr(launch_ready.window_black, "is_painted", is_painted)
+    monkeypatch.setattr(launch_ready.window_black, "read_frame", read_frame)
 
     async def run():
         w = await launch_ready.announce("F", "lutris", "/r/F")
@@ -421,7 +421,7 @@ def test_painted_waits_until_the_game_draws_at_full_size(tmp_path, monkeypatch, 
 def test_a_redirected_window_is_handed_back_before_the_cover_drops(monkeypatch, events):
     monkeypatch.setattr(launch_ready, "spec_for", lambda *a, **k: {"timeoutSec": 5})
     monkeypatch.setattr(launch_ready.window_black, "covers_screen", lambda pgid, classes=(): True)
-    monkeypatch.setattr(launch_ready.window_black, "is_painted", lambda pgid, classes=(): True)
+    monkeypatch.setattr(launch_ready.window_black, "read_frame", lambda pgid, classes=(): "painted")
     monkeypatch.setattr(launch_ready.window_black, "release", lambda: events.append(("released", {})))
     _game(monkeypatch, key="M", system="switch2")
 
@@ -445,6 +445,31 @@ def test_any_port_keeps_the_cover_until_it_draws(tmp_path):
     script.write_text("#!/bin/sh\nexec ./game\n")
     spec = launch_ready.spec_for("anything", str(script), port=True)
     assert spec == {"timeoutSec": launch_ready.PORT_CAP_S, "handOver": "painted",
-                    "handOverSec": launch_ready.PORT_HAND_OVER_S}
+                    "afterBlack": True, "handOverSec": launch_ready.PORT_HAND_OVER_S}
     script.write_text("# gamecore-ready-window: longshot\n")
     assert launch_ready.spec_for("x", str(script), port=True)["handOver"] == "painted"
+    script.write_text("# gamecore-ready-window: longshot\n# gamecore-ready-handover: painted\n")
+    assert "afterBlack" not in launch_ready.spec_for("x", str(script), port=True)
+
+
+def test_a_port_without_header_skips_its_loader_and_waits_for_the_game(tmp_path, monkeypatch, events):
+    # Longshot (Zelda OoT), a .sh with only its exec line: its loader is drawn
+    # at once, then black, then the game (recorded 02/12: 0.2 s, 4.1 s, 8.9 s).
+    script = tmp_path / "Zelda.sh"
+    script.write_text("#!/bin/sh\nexec ./bin/longshot\n")
+    spec = launch_ready.spec_for("switch2", str(script), port=True)
+    monkeypatch.setattr(launch_ready, "spec_for", lambda *a, **k: spec)
+    monkeypatch.setattr(launch_ready.window_black, "covers_screen", lambda pgid, classes=(): True)
+    monkeypatch.setattr(launch_ready.process_manager.__class__, "foreground_session",
+                        property(lambda self: SimpleNamespace(pgid=4242)))
+    monkeypatch.setattr(launch_ready, "PAINT_POLL_S", 0.01)
+    frames = ["painted", "painted", "black", "black", "unpainted", "painted", "painted"]
+    monkeypatch.setattr(launch_ready.window_black, "read_frame", lambda pgid, classes=(): frames.pop(0))
+    _game(monkeypatch, key="Zelda.sh", system="switch2")
+
+    async def run():
+        w = await launch_ready.announce("Zelda.sh", "switch2", str(script), port=True)
+        await asyncio.wait_for(launch_ready._run(w), 2)
+    asyncio.run(run())
+    assert events[-1][1]["reason"] == "painted"
+    assert frames == ["painted"], "dropped on the loader instead of the game"

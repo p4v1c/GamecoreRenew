@@ -19,8 +19,8 @@ are the auto-incremented tags.
 
 - Launch cover: drops on the game's first drawn frame on every system, not
   when the window appears (no more seconds of black on PS2, N64, PSP);
-  recompiled ports (Mario Kart World, Bloodborne) drop as soon as they draw
-  instead of after 20 s; a white first screen (Wii) no longer holds it 15 s;
+  recompiled ports drop as soon as the game draws, after the recompiler's own
+  loader, with no header to write (Mario Kart World, Bloodborne, Zelda, Uncharted); a white first screen (Wii) no longer holds it 15 s;
   PC games without gamescope go fullscreen again (the update adds `*.exe` to
   the Lutris tile in `config/systems.json`). No operator step.
 

@@ -124,13 +124,15 @@ def _snapshot(pattern: str) -> dict[str, tuple[int, int]]:
 def spec_for(system_id: str, rom_path: str, *, port: bool) -> dict | None:
     """The declared signal, paths resolved, or None for no cover."""
     if port:
-        # Every port, whatever tool built it: the cover stays until the game
-        # fills the screen and draws its first frame. Recompilers open their
-        # window black long before that (Longshot ~1 s in, the title ~10 s
-        # later). A header only narrows the signal or picks another hand-over.
+        # Every port, whatever tool built it, with no header: the cover stays
+        # until the game fills the screen and draws a frame after its window
+        # was black. A recompiler draws its own loader first, then goes black
+        # before the game (Longshot: loader 0-4 s, black, intro at 9 s); the
+        # others open black (Mario Kart World, Bloodborne). A header overrides.
         spec = native_ports.declared_ready(Path(rom_path), configgen.HOME) or {
             "timeoutSec": PORT_CAP_S}
-        spec.setdefault("handOver", "painted")
+        if "handOver" not in spec:
+            spec.update(handOver="painted", afterBlack=True)
         spec.setdefault("handOverSec", PORT_HAND_OVER_S)
         return spec
     pack = load_catalog().get(system_id.lower())
@@ -233,14 +235,19 @@ async def _until_painted(w: Watch, reason: str) -> str:
     classes = tuple(w.spec.get("fullscreenClass") or ())
     loop = asyncio.get_running_loop()
     deadline = loop.time() + float(w.spec.get("handOverSec") or HAND_OVER_CAP_S)
+    # `afterBlack` (ports): a frame drawn before the window was ever black is
+    # the recompiler's own loader, or the cover's pixels copied into a window
+    # just mapped: only a frame after black is the game.
+    black_seen = not w.spec.get("afterBlack")
     while loop.time() < deadline:
         if not _still_ours(w):
             return "ended"
-        drawn = await asyncio.to_thread(window_black.is_painted, pgid, classes)
-        if drawn is None:
+        frame = await asyncio.to_thread(window_black.read_frame, pgid, classes)
+        if frame is None:
             return reason
-        if drawn:
+        if frame == "painted" and black_seen:
             return "painted"
+        black_seen = black_seen or frame == "black"
         await asyncio.sleep(PAINT_POLL_S)
     return reason
 
