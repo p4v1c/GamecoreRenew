@@ -30,7 +30,7 @@
   "docked_mode": true,
   "enable_discord_integration": true,
   "check_updates_on_start": false,
-  "update_checker_type": "PromptAtStartup",
+  "update_checker_type": "Off",
   "focus_lost_action_type": "DoNothing",
   "show_confirm_exit": true,
   "ignore_applet": false,

@@ -17,8 +17,8 @@ are the auto-incremented tags.
 
 ## Unreleased
 
-- DuckStation no longer shows its update window over the game: the update
-  check is turned off at each launch, existing boxes included.
+- DuckStation and Ryujinx no longer show their update window over the game:
+  the update check is turned off at each launch, existing boxes included.
   No operator step.
 
 - New system: Nintendo Switch 2 (`switch2`). Its tile appears only after

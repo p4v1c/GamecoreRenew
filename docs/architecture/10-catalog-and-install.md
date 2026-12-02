@@ -303,6 +303,7 @@ before the seed changed):
 | Pack | File | Key |
 |---|---|---|
 | `duckstation` (AppImage) | `settings.ini` | `[AutoUpdater] CheckAtStartup = false` (`catalog/duckstation/generator.py`) |
+| `switch` (Ryujinx) | `Config.json` | `"update_checker_type": "Off"` (`catalog/switch/generator.py`) |
 
 PCSX2 and RPCS3 skip their check outside an AppImage (their flatpak binaries say so);
 mGBA's seed ships `updateAutoCheck=0`.
