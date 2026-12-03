@@ -441,6 +441,12 @@ export const api = {
     disconnect: () => fetch(BASE + '/settings/wifi/connect', { method: 'DELETE' }).then(r => r.json()) as Promise<{ ok: boolean; error?: string }>,
     /** Rejects with nmcli's own sentence ("Not authorized…", hardware block). */
     setRadio: (enabled: boolean) => postDetailed<{ enabled: boolean | null }>('/settings/wifi/radio', { enabled }),
+    /** Captive portal (hotel, train…): is a sign-in page standing in the way? */
+    portal: () => get<{ state: 'online' | 'portal' | 'offline'; url: string }>('/settings/wifi/portal'),
+    /** Opens the gamepad Browser on the sign-in page; rejects with why it cannot. */
+    openPortal: () => postDetailed<{ ok: boolean; state: string }>('/settings/wifi/portal/open'),
+    /** Pretend this network has a portal — the whole flow, testable at home. */
+    simulatePortal: () => postDetailed<{ state: string; url: string }>('/settings/wifi/portal/simulate'),
   },
   audio: {
     get: () => get<{ volume: number; muted: boolean }>('/settings/audio'),
