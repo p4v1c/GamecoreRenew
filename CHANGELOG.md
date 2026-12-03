@@ -17,11 +17,20 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Wi-Fi sign-in pages (hotel, train, Wifirst…): after joining a network, and
+  when the interface starts, the box checks for a captive portal and offers to
+  open its sign-in page in the gamepad Browser, which closes itself once the
+  internet is open (○ on the first page leaves). Built into GameCore: it uses
+  the core browser (`electron/browser`), never the optional Browser app. A
+  Browser tile installed before this update is repointed there by the update
+  merge. To try the whole flow without a hotel:
+  `curl -X POST http://127.0.0.1:8765/api/settings/wifi/portal/simulate`.
+
 - New app: Browser (`browser`), a web browser driven entirely by the gamepad —
   left stick moves a PS5-style cursor, right stick scrolls, clicking a text
   field opens the PS5 virtual keyboard (R3 reopens it), ○ leaves video
-  fullscreen. Runs on GameCore's own Electron from `catalog/browser/app`, so
-  OTA updates it. On an installed box its tile appears after
+  fullscreen. The browser itself is part of GameCore (`electron/browser`, on
+  the UI's own Electron), so OTA updates it; the pack is only its tile. On an installed box its tile appears after
   `gamecore-emu install browser` (or the catalogue page in Settings).
 
 - Launch cover: drops on the game's first drawn frame on every system, not

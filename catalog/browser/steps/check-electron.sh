@@ -4,7 +4,7 @@
 # check a box where it failed gets a tile that opens nothing and says nothing.
 set -uo pipefail
 BIN="$GAMECORE_PATH/electron/node_modules/electron/dist/electron"
-APP="$GAMECORE_PATH/catalog/browser/app"
+APP="$GAMECORE_PATH/electron/browser"
 [[ -x "$BIN" ]] || { echo "Electron missing at $BIN — rerun the installer's Electron step" >&2; exit 1; }
 [[ -f "$APP/main.js" ]] || { echo "browser app missing at $APP" >&2; exit 1; }
 echo "browser: Electron $("$BIN" --version 2>/dev/null || echo '?') ready"

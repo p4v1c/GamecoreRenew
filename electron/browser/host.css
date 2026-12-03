@@ -26,3 +26,4 @@ html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color
   box-shadow:0 8px 30px rgba(0,0,0,.5); transition:opacity .4s; white-space:nowrap; }
 #help.off, body.kb-open #help { opacity:0; }
 #toast { position:fixed; top:40px; right:60px; z-index:45; padding:12px 22px; border-radius:14px; background:var(--panel); font-size:20px; }
+#toast.big { top:50%; left:50%; right:auto; transform:translate(-50%,-50%); font-size:34px; padding:26px 44px; border-radius:20px; }

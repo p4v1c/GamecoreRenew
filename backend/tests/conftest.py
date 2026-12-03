@@ -125,11 +125,22 @@ def _no_real_commands_from_the_suite():
     async def no_bluez(*argv, **kw):
         return 1, "no bus under test"
 
+    # A Wi-Fi join now probes for a captive portal (connectivitycheck.gstatic.com)
+    # in the background; under test that is "no network", never a real request.
+    from backend.services import captive_portal
+    import httpx as _httpx
+
+    async def no_internet():
+        raise _httpx.ConnectError("no network under test")
+
     originals = (standby._run_cmd, desktop_power._run, bt_wake._busctl,
                  resume.LOGIND_MONITOR, sleep_guard.INHIBIT_CMD)
+    portal_fetch = captive_portal._fetch
+    captive_portal._fetch = no_internet
     standby._run_cmd, desktop_power._run = refuse, no_desktop
     bt_wake._busctl, resume.LOGIND_MONITOR = no_bluez, ("true",)
     sleep_guard.INHIBIT_CMD = ("cat",)
     yield
     (standby._run_cmd, desktop_power._run, bt_wake._busctl,
      resume.LOGIND_MONITOR, sleep_guard.INHIBIT_CMD) = originals
+    captive_portal._fetch = portal_fetch

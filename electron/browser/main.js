@@ -7,6 +7,8 @@ app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge re
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|gamecore-browser)\/\S+/g, '')
 
 const START = process.argv.find(a => /^https?:\/\//.test(a)) || 'https://www.google.com/'
+// Mode portail Wi-Fi (hôtel, train…) : GameCore passe où demander si Internet est ouvert.
+const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) || '').slice('--portal-check='.length)
 
 app.whenReady().then(() => {
   session.fromPartition('persist:web').setUserAgent(app.userAgentFallback)
@@ -18,7 +20,8 @@ app.whenReady().then(() => {
     webPreferences: { webviewTag: true, contextIsolation: true },
   })
   if (process.env.GCB_DEBUG) win.webContents.on('console-message', (_e, _l, msg) => console.log('[host]', msg))
-  win.loadFile('host.html', { query: { start: START } })
+  win.loadFile('host.html', { query: { start: START, portal: PORTAL_CHECK ? '1' : '' } })
+  if (PORTAL_CHECK) watchPortal(win)
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
     // Pas de nouvelles fenêtres sur une console : target=_blank s'ouvre dans la même vue.
@@ -33,3 +36,16 @@ app.whenReady().then(() => {
   })
 })
 app.on('window-all-closed', () => app.quit())
+
+// Dès que le backend ne voit plus de portail, on le dit et on se ferme : comme un téléphone.
+function watchPortal(win) {
+  const timer = setInterval(async () => {
+    try {
+      const r = await (await fetch(PORTAL_CHECK)).json()
+      if (r.state !== 'online') return
+    } catch { return }   // backend injoignable un instant : on réessaie
+    clearInterval(timer)
+    win.webContents.executeJavaScript("window.gcbConnected && window.gcbConnected()").catch(() => {})
+    setTimeout(() => app.quit(), 2500)
+  }, 3000)
+}

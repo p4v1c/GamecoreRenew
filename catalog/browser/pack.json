@@ -9,7 +9,10 @@
   "order": 4,
   "launch": {
     "path": "@GAMECORE_PATH@/electron/node_modules/electron/dist/electron",
-    "args": "'@GAMECORE_PATH@/catalog/browser/app'"
+    "args": "'@GAMECORE_PATH@/electron/browser'",
+    "formerArgs": [
+      "'@GAMECORE_PATH@/catalog/browser/app'"
+    ]
   },
   "postInstall": [
     {

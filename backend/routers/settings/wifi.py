@@ -2,10 +2,14 @@
 import asyncio
 import contextlib
 import logging
-from fastapi import APIRouter
+import shlex
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from ...services import wifi_radio
+from ...services import captive_portal, wifi_radio
+from ...services import launch as launch_service
+from ...services import paths
 
 router = APIRouter(prefix="/settings/wifi", tags=["wifi"])
 log = logging.getLogger(__name__)
@@ -454,6 +458,10 @@ async def connect_wifi(req: ConnectRequest):
         log.warning("wifi: connect to %r failed: %s", req.ssid, error)
         return {"ok": False, "wrong_password": wrong_pass, "error": error}
     log.info("wifi: connected to %r", req.ssid)
+    # A hotel / train network says "connected" and then serves its sign-in page
+    # in place of the internet. Checked after the answer, so the join is not
+    # held up by it; the interface hears `wifi:portal` if there is one.
+    _spawn_bg(_portal_after_join(req.ssid), "captive portal check")
     return {"ok": True, "wrong_password": False}
 
 
@@ -462,3 +470,74 @@ async def disconnect_wifi():
     iface = await _wifi_iface()
     code, _, err = await _run("nmcli", "dev", "disconnect", iface)
     return {"ok": code == 0, "error": err.strip() if code != 0 else ""}
+
+
+# ── captive portal ──────────────────────────────────────────────────────────
+# Detection lives in services/captive_portal.py; this is what the interface and
+# the gamepad browser call.
+
+# DHCP and DNS settle a moment after nmcli returns: probed at once, a portal
+# network reads as "offline" and nobody is told anything.
+PORTAL_SETTLE_S = 3.0
+
+# GameCore's own gamepad browser — the Browser app's tile points here too.
+PORTAL_ELECTRON = "electron/node_modules/electron/dist/electron"
+PORTAL_APP = "electron/browser"
+PORTAL_ID = "wifi-portal"
+
+
+async def _portal_after_join(ssid: str) -> None:
+    await asyncio.sleep(PORTAL_SETTLE_S)
+    await captive_portal.announce_if_portal(ssid)
+
+
+@router.get("/portal")
+async def portal_state():
+    """{"state": "online"|"portal"|"offline", "url"}. Polled by the browser to
+    know when the sign-in went through."""
+    return await captive_portal.probe()
+
+
+@router.post("/portal/open")
+async def portal_open():
+    """Open the gamepad browser on the network's sign-in page."""
+    result = await captive_portal.probe()
+    if result["state"] != "portal":
+        return {"ok": False, "state": result["state"]}
+    # The browser is part of GameCore itself (electron/browser, on the UI's own
+    # Electron), never the optional Browser app: getting online in a hotel
+    # must not depend on a tile somebody chose to install.
+    root = paths.GAMECORE_ROOT
+    electron, app_dir = root / PORTAL_ELECTRON, root / PORTAL_APP
+    if not electron.exists() or not (app_dir / "main.js").exists():
+        raise HTTPException(424, "GameCore's browser is missing from this install — update GameCore")
+    args = " ".join(shlex.quote(a) for a in (
+        str(app_dir), result["url"],
+        # Where to ask whether we are online yet: it closes itself then.
+        "--portal-check=" + captive_portal.local_url(captive_portal.STATE_PATH)))
+    await launch_service.launch(
+        {"id": PORTAL_ID, "label": "Wi-Fi sign-in", "kind": "app", "type": "application",
+         "path": str(electron), "args": args},
+        PORTAL_ID, "", PORTAL_ID)
+    return {"ok": True, "state": "portal"}
+
+
+@router.post("/portal/simulate")
+async def portal_simulate():
+    """Pretend this network has a portal: the whole flow, testable at home."""
+    captive_portal.simulate()
+    return await captive_portal.announce_if_portal("GameCore demo Wi-Fi")
+
+
+@router.get("/portal/demo", response_class=HTMLResponse)
+async def portal_demo():
+    if not captive_portal.demo_active():
+        raise HTTPException(404)
+    return captive_portal.DEMO_PAGE.replace("{action}", captive_portal.DEMO_PATH)
+
+
+@router.post("/portal/demo", response_class=HTMLResponse)
+async def portal_demo_accept():
+    if not captive_portal.accept_demo():
+        raise HTTPException(404)
+    return captive_portal.DEMO_DONE

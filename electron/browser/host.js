@@ -7,7 +7,10 @@ const help = document.getElementById('help')
 const progress = document.getElementById('progress')
 const toastEl = document.getElementById('toast')
 
-const START = new URLSearchParams(location.search).get('start') || 'https://www.google.com/'
+const params = new URLSearchParams(location.search)
+const START = params.get('start') || 'https://www.google.com/'
+// Lancé par GameCore sur la page de connexion d'un Wi-Fi (hôtel, train…).
+const PORTAL = params.get('portal') === '1'
 wv.setAttribute('partition', 'persist:web')
 wv.src = START
 
@@ -39,9 +42,9 @@ function key(code, char) {
 }
 function drawCursor() { cursorEl.style.transform = `translate(${cur.x}px, ${cur.y}px)` + (cur.down ? ' scale(.72)' : '') }
 
-function toast(msg) {
+function toast(msg, ms = 1400) {
   toastEl.textContent = msg; toastEl.hidden = false
-  clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true }, 1400)
+  clearTimeout(toast.t); toast.t = setTimeout(() => { toastEl.hidden = true }, ms)
 }
 function toUrl(text) {
   const t = text.trim()
@@ -136,7 +139,7 @@ function onPress(b) {
   }
   switch (b) {
     case B.X: cur.down = true; lastClickAt = performance.now(); mouse('mouseDown'); break
-    case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else toast('Début de l’historique'); break
+    case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else if (PORTAL) window.close(); else toast('Début de l’historique'); break
     case B.TR: openKeyboard('url'); break
     case B.SQ: wv.reload(); break
     case B.L1: if (wv.canGoBack()) wv.goBack(); break
@@ -212,10 +215,15 @@ function frame(now) {
 function raise() { for (const el of [help, toastEl, cursorEl]) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover() } }
 document.addEventListener('fullscreenchange', raise)
 raise()
+// Portail : ○ sur la première page ferme le navigateur et rend la main à GameCore.
+if (PORTAL) toast('Connexion au Wi-Fi — ○ pour quitter', 7000)
 drawCursor()
 requestAnimationFrame(frame)
 setTimeout(() => help.classList.add('off'), 9000)
 addEventListener('resize', () => { cur.x = Math.min(cur.x, innerWidth - 1); cur.y = Math.min(cur.y, innerHeight - 1); drawCursor() })
+
+// Appelé par main.js en mode portail Wi-Fi, juste avant de fermer.
+window.gcbConnected = () => { lastActive = -Infinity; clearTimeout(toast.t); toastEl.textContent = 'Connecté à Internet ✓'; toastEl.hidden = false; toastEl.classList.add('big') }
 
 // Test/debug : window.__gcb permet de piloter sans manette (tests automatiques).
 window.__gcb = { cur, onPress, onRelease, kb, wv, get edit() { return edit } }

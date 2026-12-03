@@ -16,6 +16,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import DefaultShell from './components/DefaultShell'
 import SessionBar from './components/SessionBar'
 import WhoIsPlaying from './components/WhoIsPlaying'
+import PortalPrompt from './components/PortalPrompt'
 import { usePlayerNames } from './lib/players'
 import { useTheme } from './hooks/useTheme'
 import { ThemeProvider, Shell } from './components/ThemeSurface'
@@ -182,6 +183,9 @@ export default function App() {
       {/* Over every shell, under the splash: asked by the host so no theme can
           drop it. Drawn during the boot, answered once the splash is gone. */}
       <WhoIsPlaying interactive={ready && splashDone} />
+
+      {/* Hotel / train Wi-Fi sign-in: host-owned for the same reason. */}
+      <PortalPrompt ready={ready && splashDone} />
 
       {/* Above the shell, and outside it. A theme draws its own boot animation
           but cannot remove it, and cannot decide when booting ends: onDone is
