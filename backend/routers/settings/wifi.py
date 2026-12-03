@@ -9,7 +9,9 @@ from pydantic import BaseModel
 
 from ...services import captive_portal, wifi_radio
 from ...services import launch as launch_service
-from ...services.systems import find
+from ...services.catalog import load_catalog
+from ...services.catalog.tiles import tile_entry
+from ...services.systems import _expand, find
 
 router = APIRouter(prefix="/settings/wifi", tags=["wifi"])
 log = logging.getLogger(__name__)
@@ -493,15 +495,23 @@ async def portal_state():
     return await captive_portal.probe()
 
 
+def _browser_from_catalog() -> dict | None:
+    """The Browser's tile straight from its pack, for a box that never added it
+    to the grid: it ships in catalog/ and runs on GameCore's own Electron, so a
+    Wi-Fi sign-in must not wait for an install nobody thought of doing."""
+    pack = load_catalog().get("browser")
+    return _expand([tile_entry(pack)])[0] if pack else None
+
+
 @router.post("/portal/open")
 async def portal_open():
     """Open the gamepad browser on the network's sign-in page."""
     result = await captive_portal.probe()
     if result["state"] != "portal":
         return {"ok": False, "state": result["state"]}
-    system = find("browser")
+    system = find("browser") or _browser_from_catalog()
     if not system:
-        raise HTTPException(424, "Install the Browser app (Settings → Catalogue) to sign in")
+        raise HTTPException(424, "The Browser is missing from this install — update GameCore")
     # The page to open, then where to ask whether we are online yet: the
     # browser closes itself once this endpoint stops saying "portal".
     extra = f" {shlex.quote(result['url'])} --portal-check={shlex.quote(captive_portal.local_url(captive_portal.STATE_PATH))}"
