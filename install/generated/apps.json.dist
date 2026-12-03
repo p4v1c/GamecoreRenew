@@ -51,5 +51,16 @@
       "timeout_s": 60
     },
     "gamepadTrigger": true
+  },
+  {
+    "id": "browser",
+    "kind": "app",
+    "type": "application",
+    "label": "Browser",
+    "platform": "Web",
+    "color": "#3d7bfd",
+    "iconPath": "assets/logos/browser.png",
+    "path": "@GAMECORE_PATH@/electron/node_modules/electron/dist/electron",
+    "args": "'@GAMECORE_PATH@/catalog/browser/app'"
   }
 ]

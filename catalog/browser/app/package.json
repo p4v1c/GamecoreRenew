@@ -1,0 +1,8 @@
+{
+  "name": "gamecore-browser",
+  "productName": "GameCore Browser",
+  "version": "0.1.0",
+  "description": "Navigateur console pour GameCore, 100 % manette",
+  "main": "main.js",
+  "scripts": { "start": "electron ." }
+}

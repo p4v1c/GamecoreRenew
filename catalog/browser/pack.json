@@ -1,0 +1,21 @@
+{
+  "id": "browser",
+  "kind": "app",
+  "label": "Browser",
+  "emulatorName": "GameCore Browser",
+  "description": "Web browser driven entirely by the gamepad (PS5-style cursor and keyboard)",
+  "platform": "Web",
+  "color": "#3d7bfd",
+  "order": 4,
+  "launch": {
+    "path": "@GAMECORE_PATH@/electron/node_modules/electron/dist/electron",
+    "args": "'@GAMECORE_PATH@/catalog/browser/app'"
+  },
+  "postInstall": [
+    {
+      "run": "steps/check-electron.sh",
+      "label": "check GameCore's Electron is present",
+      "timeoutSec": 30
+    }
+  ]
+}

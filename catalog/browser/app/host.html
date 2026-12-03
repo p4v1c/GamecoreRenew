@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>GameCore Browser</title>
+<link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <div id="progress"></div>
+  <webview id="wv"></webview>
+
+
+  <div id="cursor" popover="manual"></div>
+  <clavier-ps5 id="kb"></clavier-ps5>
+
+  <div id="help" class="hints" popover="manual">
+    <span><b>L</b> Curseur</span><span><b>R</b> Défiler</span>
+    <span><b class="b-x">✕</b> Cliquer</span><span><b class="b-ci">○</b> Retour</span>
+    <span><b class="b-tr">△</b> Rechercher</span><span><b class="b-sq">□</b> Actualiser</span>
+    <span><b>L1/R1</b> Préc./Suiv.</span><span><b>L2/R2</b> Zoom</span>
+    <span><b>R3</b> Clavier</span><span><b>OPTIONS</b> Aide</span>
+  </div>
+  <div id="toast" popover="manual" hidden></div>
+
+  <script src="clavier-ps5.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>

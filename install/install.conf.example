@@ -19,7 +19,7 @@ MODE=full                       # full | minimal
 #   shadps4 duckstation xenia
 EMULATORS='all'
 # Applications — "all" or a space-separated subset of:
-#   twitch stremio steam youtube
+#   twitch stremio steam youtube browser
 # Unchecked apps are neither installed nor shown as tiles in the UI.
 APPS='all'
 # gamecore-addons modules to install (space-separated)

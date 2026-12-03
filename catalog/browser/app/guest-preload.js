@@ -1,0 +1,32 @@
+// Tourne dans chaque page web : signale au navigateur quand un champ texte prend le focus.
+const { ipcRenderer } = require('electron')
+
+const EDIT_TYPES = /^(text|search|email|url|tel|password|number|)$/
+function editable(el) {
+  if (!el) return false
+  if (el.isContentEditable) return true
+  if (el.tagName === 'TEXTAREA') return !el.readOnly && !el.disabled
+  if (el.tagName === 'INPUT') return EDIT_TYPES.test((el.getAttribute('type') || '').toLowerCase()) && !el.readOnly && !el.disabled
+  return false
+}
+function report(kind, el) {
+  ipcRenderer.sendToHost(kind, {
+    type: (el.getAttribute && el.getAttribute('type')) || el.tagName.toLowerCase(),
+    value: 'value' in el ? el.value : el.textContent,
+    placeholder: el.getAttribute('placeholder') || el.getAttribute('aria-label') || '',
+    rect: (({ left, top, bottom }) => ({ left, top, bottom }))(el.getBoundingClientRect()),
+  })
+}
+// shortcut: seul le document principal est suivi (pas les iframes) ; activer nodeIntegrationInSubFrames si un site en a besoin.
+addEventListener('focusin', e => { if (editable(e.target)) report('edit-focus', e.target) }, true)
+addEventListener('click', e => { const a = document.activeElement; if (editable(a)) report('edit-focus', a) }, true)
+addEventListener('focusout', e => { if (editable(e.target)) setTimeout(() => { if (!editable(document.activeElement)) ipcRenderer.sendToHost('edit-blur') }, 50) }, true)
+addEventListener('input', e => { if (editable(e.target)) ipcRenderer.sendToHost('edit-value', 'value' in e.target ? e.target.value : e.target.textContent) }, true)
+
+// Survol : nos mouseMove synthétiques arrivent comme de vrais mousemove ; on prévient l'hôte quand ça change.
+const CLICKABLE = 'a[href],button,input,textarea,select,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])'
+let over = false
+addEventListener('mousemove', e => {
+  const now = !!(e.target.closest && e.target.closest(CLICKABLE))
+  if (now !== over) { over = now; ipcRenderer.sendToHost('hover', now) }
+}, true)
