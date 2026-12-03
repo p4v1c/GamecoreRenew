@@ -61,6 +61,6 @@
     "color": "#3d7bfd",
     "iconPath": "assets/logos/browser.png",
     "path": "@GAMECORE_PATH@/electron/node_modules/electron/dist/electron",
-    "args": "'@GAMECORE_PATH@/catalog/browser/app'"
+    "args": "'@GAMECORE_PATH@/electron/browser'"
   }
 ]

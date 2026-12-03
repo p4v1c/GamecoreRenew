@@ -9,9 +9,7 @@ from pydantic import BaseModel
 
 from ...services import captive_portal, wifi_radio
 from ...services import launch as launch_service
-from ...services.catalog import load_catalog
-from ...services.catalog.tiles import tile_entry
-from ...services.systems import _expand, find
+from ...services import paths
 
 router = APIRouter(prefix="/settings/wifi", tags=["wifi"])
 log = logging.getLogger(__name__)
@@ -482,6 +480,11 @@ async def disconnect_wifi():
 # network reads as "offline" and nobody is told anything.
 PORTAL_SETTLE_S = 3.0
 
+# GameCore's own gamepad browser — the Browser app's tile points here too.
+PORTAL_ELECTRON = "electron/node_modules/electron/dist/electron"
+PORTAL_APP = "electron/browser"
+PORTAL_ID = "wifi-portal"
+
 
 async def _portal_after_join(ssid: str) -> None:
     await asyncio.sleep(PORTAL_SETTLE_S)
@@ -495,29 +498,27 @@ async def portal_state():
     return await captive_portal.probe()
 
 
-def _browser_from_catalog() -> dict | None:
-    """The Browser's tile straight from its pack, for a box that never added it
-    to the grid: it ships in catalog/ and runs on GameCore's own Electron, so a
-    Wi-Fi sign-in must not wait for an install nobody thought of doing."""
-    pack = load_catalog().get("browser")
-    return _expand([tile_entry(pack)])[0] if pack else None
-
-
 @router.post("/portal/open")
 async def portal_open():
     """Open the gamepad browser on the network's sign-in page."""
     result = await captive_portal.probe()
     if result["state"] != "portal":
         return {"ok": False, "state": result["state"]}
-    system = find("browser") or _browser_from_catalog()
-    if not system:
-        raise HTTPException(424, "The Browser is missing from this install — update GameCore")
-    # The page to open, then where to ask whether we are online yet: the
-    # browser closes itself once this endpoint stops saying "portal".
-    extra = f" {shlex.quote(result['url'])} --portal-check={shlex.quote(captive_portal.local_url(captive_portal.STATE_PATH))}"
-    # shortcut: a Browser already suspended in the background is resumed on its own page, not the portal's.
-    await launch_service.launch({**system, "args": system.get("args", "") + extra},
-                                "browser", "", "browser")
+    # The browser is part of GameCore itself (electron/browser, on the UI's own
+    # Electron), never the optional Browser app: getting online in a hotel
+    # must not depend on a tile somebody chose to install.
+    root = paths.GAMECORE_ROOT
+    electron, app_dir = root / PORTAL_ELECTRON, root / PORTAL_APP
+    if not electron.exists() or not (app_dir / "main.js").exists():
+        raise HTTPException(424, "GameCore's browser is missing from this install — update GameCore")
+    args = " ".join(shlex.quote(a) for a in (
+        str(app_dir), result["url"],
+        # Where to ask whether we are online yet: it closes itself then.
+        "--portal-check=" + captive_portal.local_url(captive_portal.STATE_PATH)))
+    await launch_service.launch(
+        {"id": PORTAL_ID, "label": "Wi-Fi sign-in", "kind": "app", "type": "application",
+         "path": str(electron), "args": args},
+        PORTAL_ID, "", PORTAL_ID)
     return {"ok": True, "state": "portal"}
 
 

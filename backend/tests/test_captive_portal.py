@@ -62,46 +62,41 @@ def test_the_demo_portal_flow_end_to_end(client, monkeypatch):
     assert client.get("/api/settings/wifi/portal/demo").status_code == 404
 
 
-def test_open_works_without_the_browser_tile_on_the_grid(client, monkeypatch):
-    """No `gamecore-emu install browser` needed: the pack ships in catalog/."""
-    cp.simulate()
-    launched = {}
-
-    async def fake_launch(system, system_id, rom_path, game_key):
-        launched.update(system=system)
-        return {"ok": True}
-    monkeypatch.setattr(wifi, "find", lambda _id: None)
-    monkeypatch.setattr(wifi.launch_service, "launch", fake_launch)
-    assert client.post("/api/settings/wifi/portal/open").json()["ok"] is True
-    sysrow = launched["system"]
-    assert sysrow["path"].endswith("/electron/node_modules/electron/dist/electron")
-    assert "@GAMECORE_PATH@" not in sysrow["path"] + sysrow["args"]
-    assert "/catalog/browser/app" in sysrow["args"] and "--portal-check=" in sysrow["args"]
+@pytest.fixture
+def gamecore_root(tmp_path, monkeypatch):
+    """An install holding GameCore's own browser — and NO Browser app tile."""
+    (tmp_path / wifi.PORTAL_ELECTRON).parent.mkdir(parents=True)
+    (tmp_path / wifi.PORTAL_ELECTRON).write_text("")
+    (tmp_path / wifi.PORTAL_APP).mkdir(parents=True)
+    (tmp_path / wifi.PORTAL_APP / "main.js").write_text("")
+    monkeypatch.setattr(wifi.paths, "GAMECORE_ROOT", tmp_path)
+    return tmp_path
 
 
-def test_open_refuses_clearly_when_the_browser_pack_is_gone(client, monkeypatch):
-    cp.simulate()
-    monkeypatch.setattr(wifi, "find", lambda _id: None)
-    monkeypatch.setattr(wifi, "load_catalog", lambda: {})
-    r = client.post("/api/settings/wifi/portal/open")
-    assert r.status_code == 424 and "Browser" in r.json()["detail"]
-
-
-def test_open_launches_the_browser_on_the_portal_page(client, monkeypatch):
+def test_open_uses_gamecores_own_browser_not_the_app_pack(client, monkeypatch, gamecore_root):
+    """Getting online is a core feature: it must not need the optional Browser app."""
     cp.simulate()
     launched = {}
 
     async def fake_launch(system, system_id, rom_path, game_key):
         launched.update(system=system, system_id=system_id, rom_path=rom_path)
         return {"ok": True}
-    monkeypatch.setattr(wifi, "find", lambda _id: {"id": "browser", "path": "electron", "args": "'/gc/catalog/browser/app'"})
     monkeypatch.setattr(wifi.launch_service, "launch", fake_launch)
 
     assert client.post("/api/settings/wifi/portal/open").json()["ok"] is True
-    args = launched["system"]["args"]
-    assert args.startswith("'/gc/catalog/browser/app' ")
-    assert cp.DEMO_PATH in args and "--portal-check=http://127.0.0.1:" in args
-    assert launched["system_id"] == "browser" and launched["rom_path"] == ""
+    s = launched["system"]
+    assert s["path"] == str(gamecore_root / wifi.PORTAL_ELECTRON)
+    assert s["args"].startswith(str(gamecore_root / wifi.PORTAL_APP) + " ")
+    assert cp.DEMO_PATH in s["args"] and "--portal-check=http://127.0.0.1:" in s["args"]
+    assert "catalog" not in s["path"] + s["args"]
+    assert launched["system_id"] == wifi.PORTAL_ID and launched["rom_path"] == ""
+
+
+def test_open_refuses_clearly_when_the_core_browser_is_missing(client, monkeypatch, tmp_path):
+    cp.simulate()
+    monkeypatch.setattr(wifi.paths, "GAMECORE_ROOT", tmp_path)
+    r = client.post("/api/settings/wifi/portal/open")
+    assert r.status_code == 424 and "update GameCore" in r.json()["detail"]
 
 
 def test_open_does_nothing_when_already_online(client, monkeypatch):
