@@ -17,6 +17,13 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- New app: Browser (`browser`), a web browser driven entirely by the gamepad —
+  left stick moves a PS5-style cursor, right stick scrolls, clicking a text
+  field opens the PS5 virtual keyboard (R3 reopens it), ○ leaves video
+  fullscreen. Runs on GameCore's own Electron from `catalog/browser/app`, so
+  OTA updates it. On an installed box its tile appears after
+  `gamecore-emu install browser` (or the catalogue page in Settings).
+
 - Launch cover: drops on the game's first drawn frame on every system, not
   when the window appears (no more seconds of black on PS2, N64, PSP);
   recompiled ports drop as soon as the game draws, after the recompiler's own

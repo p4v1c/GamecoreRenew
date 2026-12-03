@@ -48,4 +48,5 @@ APPS = [
     ('youtube', 'YouTube', 'TV app in a Firefox kiosk'),
     ('twitch', 'Twitch (EmberTV)', 'Twitch for the big screen'),
     ('stremio', 'Stremio', 'Media center (gamepad-friendly)'),
+    ('browser', 'GameCore Browser', 'Web browser driven entirely by the gamepad (PS5-style cursor and keyboard)'),
 ]

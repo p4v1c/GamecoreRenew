@@ -3,6 +3,7 @@
 export const SYSTEM_COLORS: Record<string, string> = {
   atomiswave: '#ad1457',
   azahar: '#ff0096',
+  browser: '#3d7bfd',
   cemu: '#00b48c',
   dolphin: '#ff8c00',
   dreamcast: '#f57c00',
