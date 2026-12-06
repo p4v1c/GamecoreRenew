@@ -68,7 +68,7 @@ jobs:
         run: |
           pip install 'ruff==0.16.1' 'shellcheck-py==0.11.0.1'
           ruff check .
-          shellcheck -S warning $(git ls-files '*.sh') install/bin/*
+          git ls-files -z '*.sh' | xargs -0 shellcheck -S warning install/bin/*
 
       # The .dist files are build output now. A pack edited without
       # regenerating them is a box that disagrees with itself.
