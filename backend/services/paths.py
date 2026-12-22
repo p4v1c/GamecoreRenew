@@ -55,6 +55,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from .errors import ServiceError
+
 # The installation. `Path(__file__).parents[2]` is the repo root when running
 # from a checkout, which is what the test suite and a dev machine both want.
 GAMECORE_ROOT = Path(os.environ.get("GAMECORE_PATH",
@@ -158,6 +160,18 @@ def assets_dir() -> Path:      return GAMECORE_ROOT / "assets"
 def install_bin_dir() -> Path: return GAMECORE_ROOT / "install" / "bin"
 def backend_data_dir() -> Path: return GAMECORE_ROOT / "backend" / "data"
 def frontend_dist_dir() -> Path: return GAMECORE_ROOT / "frontend" / "dist"
+
+
+def browser_app() -> tuple[Path, Path]:
+    """GameCore's own gamepad browser: (Electron binary, app directory).
+
+    Not the optional Browser app, whose tile may never have been installed.
+    """
+    electron = GAMECORE_ROOT / "electron" / "node_modules" / "electron" / "dist" / "electron"
+    app = GAMECORE_ROOT / "electron" / "browser"
+    if not (electron.exists() and (app / "main.js").exists()):
+        raise ServiceError(424, "GameCore’s browser is missing from this install. Update GameCore.")
+    return electron, app
 
 
 def is_split() -> bool:

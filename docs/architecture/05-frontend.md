@@ -60,7 +60,7 @@ One Zustand store, no context providers.
 | Navigation | `screen`, `selectedSystemId`, `selectedGameIdx`, `gridFocusIdx`, `gridPage` | `goHome()`, `goLibrary(id)`, `setGridFocus`, `setGridPage`, `setSelectedGameIdx` |
 | Focus lock | `modalDepth` | `openModal()`, `closeModal()` |
 | Power | `powerPending` | `setPowerPending(action)` |
-| Session | `sessionGameKey`, `sessionSystemId`, `backgroundSessions`, `launchConflict`, `sessionMenuRequest` | `setSession`, `setSessionState`, `setLaunchConflict`, `requestSessionMenu()` (the power menu's row; `SessionBar` opens once `modalDepth` is 0) |
+| Session | `sessionGameKey`, `sessionSystemId`, `backgroundSessions`, `discordOpen`, `launchConflict`, `sessionMenuRequest` | `setSession`, `setSessionState`, `setDiscordOpen`, `setLaunchConflict`, `requestSessionMenu()` (the power menu's row; `SessionBar` opens once `modalDepth` is 0) |
 | Options button | `gameOptions` opens the settled library game's options; `ShellParts.homeGameOptions` identifies a focused home game | `setGameOptions` (LibraryScreen); `DefaultShell`'s ≡ handler opens the host game options panel for that game, else Settings |
 
 `modalDepth` is the mechanism that keeps gamepad handlers from firing twice.
@@ -110,7 +110,7 @@ gp:connected(name)   gp:disconnected
 
 ### The three invariants
 
-1. **While a game runs, every event is suppressed except `gp:guide`.**
+1. **While a game runs or Discord is open, every event is suppressed except `gp:guide`.**
    `isPlaying()` (`store/index.ts`) reads Zustand synchronously. Otherwise emulator input would
    drive the launcher behind the game. Mirrors the old C++ behaviour.
    `playSound` applies the same test, so no caller (settings rows, theme
@@ -157,6 +157,7 @@ and returns an unsubscribe.
 | `game:finished` | `process_manager._watch()` | + `elapsed`, `session` | removes that run and hides the overlay when foreground |
 | `game:running` | `ws.connect()` | foreground plus `background[]` | late-joining client catches up |
 | `game:backgrounded` / `game:foregrounded` | `process_manager` | transition plus complete state snapshot | atomically moves the run between screen and session bar |
+| `discord:state` | `services/discord.py`; `ws.connect()` | `enabled`, `signed_in`, `open` | `store.discordOpen`: the pad and the UI sounds stop while Discord is on the screen, and `useEmulatorOverlay` leaves the interface's window as it was; Settings → Discord follows |
 | `game:failed` | `services/launch.py` | `game_key`, `system_id`, `detail` | launch refused (catalogue, BIOS, exec) — shows the reason |
 | `game:notice` | `services/launch.py` | `game_key`, `system_id`, `detail` | non-blocking warning: missing USB accessory, late pad profile, pack `prepare_launch` notice |
 | `gp:connected` | `gamepad_monitor` | `player`, `label`, `vendor`, `product`, `unmapped`… | arrival toast |
@@ -203,6 +204,7 @@ and returns an unsubscribe.
 | `components/OverlayScreen/index.tsx` | 109 | what the transparent Electron overlay window renders |
 | `components/LaunchCover/index.tsx` | — | the launch cover's page (`/cover?system=&rom=`, routed in `main.tsx`): key art (`fanart-background`, then gameplay, then title screen) or the jacket alone, and one ring: no name, no logo, no plate (owner's call, 26/10). Invisible until every image is decoded, then one fade in (a picture arriving later swapped one screen for another); fades out on `onCoverLeave`. Built-in look under every theme, `launchCover.css` |
 | `hooks/useLaunchCover.ts` | — | relays `game:loading` to `coverShow` and the matching `game:ready` / `game:failed` / `game:finished` to `coverHide`; mounted in `App.tsx` next to `useEmulatorOverlay` |
+| `hooks/useRestUnderDiscord.ts` | — | pauses every CSS and SVG animation while Discord covers the interface, whichever theme draws it: the window stays mapped under it, unlike under a game |
 | `components/modals/SettingsModal.tsx` | 85 | menu; pages live in `settings/`. **Every id in `ITEMS` needs a matching `page === …` line** — `themes` was missing one and the button was silently dead. |
 | `components/modals/PowerModal.tsx` | — | **flow**: Rest mode (cursor opens on it), Turn off, Restart, Return to desktop (led by In the background), two-press confirm, ↑↓ and ←→ both move, `POWER_FAILSAFE_MS = 10000`, `REST_FAILSAFE_MS = 35000`; Rest mode is `api.power.rest()`, a refusal shows in the row's subtitle |
 | `components/modals/power/DefaultPowerView.tsx` | 68 | **markup** of the default power menu |
@@ -359,7 +361,10 @@ Display only. Its line icons come from `frontend/src/settings/icons.js`, shared
 with the settings rail). Both use the screen's `--set-*` tokens; a theme whose
 settings do not set them maps its own there (`config/themes/summer/css/profile.css`).
 `frontend/src/settings/themeNames.js` names a profile's theme on the cards and on
-"Who's using this controller?".
+"Who's using this controller?". Settings → Discord is
+`frontend/src/settings/discord.js`, the eleventh category: the switch, and the
+button that opens Discord to connect an account. It speaks to `api.discord`
+(`get`, `setConfig`, `open`, in `api/discord.ts`).
 
 `api.media` is the one to read before drawing artwork that is not a jacket:
 

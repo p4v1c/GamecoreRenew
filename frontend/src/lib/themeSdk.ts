@@ -234,10 +234,11 @@ export function buildSdk(themeId: string, host: SdkHost): ThemeSdk {
      * is always some way to reach a suspended session, so a theme that omits
      * the bar loses nothing but its own styling of it.
      *
-     * `nav.sessionGameKey` still means "a game owns the screen" and is still
-     * what the pad guard reads. It goes null when a session is suspended,
-     * which is what gives the interface back to the player while their game
-     * stays alive — so a theme keying anything off it keeps working unchanged.
+     * `nav.sessionGameKey` still means "a game owns the screen", and the pad
+     * guard reads it (and `discordOpen`). It goes null when a session is
+     * suspended, which is what gives the interface back to the player while
+     * their game stays alive — so a theme keying anything off it keeps working
+     * unchanged.
      */
     session: {
       /** Reactive read — call it inside a component. */

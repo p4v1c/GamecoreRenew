@@ -276,6 +276,17 @@ rule). `GET /power/state` → `{resting, resumes, sleeping}`; `resumes` grows by
 one per wake, counted once the TV shows a picture (`resume.resume_count()`);
 `sleeping` is true from the sleep announcement until then.
 
+## `discord.py`
+
+`GET /discord` → `{enabled, signed_in, open}`. `POST /discord/config`
+`{enabled}` is the switch in Settings → Discord; turning it off ends the
+process, and a call with it. `POST /discord/open` shows Discord, as holding the
+Guide button does: 409 while it is off, a game is starting or the box is going
+to sleep, 424 when the install has no browser, 503 when the window never came.
+There is no route to close it: with Discord on the screen, only the pad can ask.
+Logic in
+[`services/discord.py`](04-backend-services.md#discordpy--discord-over-the-game).
+
 ## `controllers.py`
 
 `GET /controllers/devices` (declared non-SDL peripherals), `GET /controllers/pads`

@@ -214,25 +214,42 @@ def _hide_sync(system_id: str, pgid: int) -> bool:
         disp.close()
 
 
-async def activate(system_id: str, pgid: int) -> bool:
-    """Bring a resumed session's window back to the front."""
+def _raise_class_sync(wm_class: str) -> bool:
+    disp = _open()
+    try:
+        win = _find_by_class(disp, (wm_class,))
+        if win is None:
+            log.info("window_focus: no window named %s to raise", wm_class)
+            return False
+        _activate(disp, win)
+        return True
+    finally:
+        disp.close()
+
+
+async def _attempt(label: str, work, *args) -> bool:
+    """Run one of the blocking calls above. A window that will not move is
+    logged, never raised: whoever asked has more to do."""
     if not _XLIB_OK:
         log.info("window_focus: python-xlib unavailable — skipping")
         return False
     try:
-        return await asyncio.to_thread(_activate_sync, system_id, pgid)
+        return await asyncio.to_thread(work, *args)
     except Exception as e:
-        log.warning("window_focus[%s]: %s", system_id, e)
+        log.warning("window_focus[%s]: %s", label, e)
         return False
+
+
+async def raise_class(wm_class: str) -> bool:
+    """Bring forward a window that belongs to no session: Discord's."""
+    return await _attempt(wm_class, _raise_class_sync, wm_class)
+
+
+async def activate(system_id: str, pgid: int) -> bool:
+    """Bring a resumed session's window back to the front."""
+    return await _attempt(system_id, _activate_sync, system_id, pgid)
 
 
 async def hide(system_id: str, pgid: int) -> bool:
     """Raise the interface over a session that has just been suspended."""
-    if not _XLIB_OK:
-        log.info("window_focus: python-xlib unavailable — skipping")
-        return False
-    try:
-        return await asyncio.to_thread(_hide_sync, system_id, pgid)
-    except Exception as e:
-        log.warning("window_focus[%s]: %s", system_id, e)
-        return False
+    return await _attempt(system_id, _hide_sync, system_id, pgid)

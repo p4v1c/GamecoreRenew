@@ -77,6 +77,8 @@ interface GamecoreStore {
    */
   sessionGameKey: string | null
   sessionSystemId: string | null
+  /** Discord is on the screen, over a suspended game or over this interface. */
+  discordOpen: boolean
 
   /** Every suspended session, oldest first. Drawn by the session bar. */
   backgroundSessions: BackgroundSession[]
@@ -110,6 +112,7 @@ interface GamecoreStore {
   setGridPage: (page: number) => void
   setSelectedGameIdx: (idx: number) => void
   setSession: (gameKey: string | null, systemId: string | null) => void
+  setDiscordOpen: (open: boolean) => void
   openModal: () => void
   closeModal: () => void
   setPowerPending: (action: string | null) => void
@@ -177,6 +180,7 @@ export const useStore = create<GamecoreStore>((set) => ({
   padOwners: {},
   sessionGameKey: null,
   sessionSystemId: null,
+  discordOpen: false,
   backgroundSessions: [],
   launchConflict: null,
   transition: null,
@@ -194,6 +198,7 @@ export const useStore = create<GamecoreStore>((set) => ({
   setGridPage: (page) => set({ gridPage: page }),
   setSelectedGameIdx: (idx) => set({ selectedGameIdx: idx }),
   setSession: (gameKey, systemId) => set({ sessionGameKey: gameKey, sessionSystemId: systemId }),
+  setDiscordOpen: (discordOpen) => set({ discordOpen }),
   setTransition: (transition) => set({ transition }),
   // Both halves in one write. Two `set` calls would render once with the game
   // gone from the screen and still absent from the session bar, which is one
@@ -221,10 +226,11 @@ export const useStore = create<GamecoreStore>((set) => ({
 }))
 
 /**
- * True while a game or app holds the screen. The one definition of the
+ * True while a game, an app or Discord holds the screen. The one definition of the
  * session invariant: the input bus, the UI sounds, the theme rescue and
  * `sdk.input.rumble` all read it, and frame subscribers that act must too.
  */
 export function isPlaying(): boolean {
-  return useStore.getState().sessionGameKey !== null
+  const { sessionGameKey, discordOpen } = useStore.getState()
+  return sessionGameKey !== null || discordOpen
 }

@@ -160,7 +160,7 @@ describe('Shelf v2 — the settings rail', () => {
     const { container } = await renderRail()
     expect(railLabels(container)).toEqual([
       'Wi-Fi', 'Bluetooth', 'Display', 'Audio', 'Controllers',
-      'Emulators & apps', 'BIOS', 'Themes', 'System', 'Profiles',
+      'Emulators & apps', 'BIOS', 'Themes', 'System', 'Profiles', 'Discord',
     ])
   })
 
@@ -199,7 +199,7 @@ describe('Shelf v2 — the settings rail', () => {
     })))
     const { container } = await renderRail()
 
-    expect(railLabels(container)).toHaveLength(10)
+    expect(railLabels(container)).toHaveLength(11)
     // All but one are fed by an endpoint and go blank with it. The other —
     // Controllers, row five — counts pads through the Gamepad API, which is the
     // browser and is still up. The row that says whether a pad is connected
@@ -222,7 +222,7 @@ describe('Shelf v2 — the settings rail', () => {
     expect(container.querySelector('.gcs-set-chip')?.textContent).toBe('System')
     // The rail never leaves — that is the whole shape of this screen — so the
     // eight rows are still there with a different one selected.
-    expect(railLabels(container)).toHaveLength(10)
+    expect(railLabels(container)).toHaveLength(11)
     expect(container.querySelector('.gcs-set-row[data-sel="1"] .gcs-set-label b')?.textContent)
       .toBe('System')
   })

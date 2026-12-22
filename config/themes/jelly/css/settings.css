@@ -61,10 +61,10 @@
 
 /* The rail: the mockup's purple panel. */
 .jelly-settings .gcs-set-rail {
-  gap: 4px; padding: 18px 16px; border: 0; border-radius: 0; background: #4a2d7c; color: #fff;
+  gap: 2px; padding: 18px 16px; border: 0; border-radius: 0; background: #4a2d7c; color: #fff;
 }
-/* Ten rows fit at 1080p without the rail scrolling. */
-.jelly-settings .gcs-set-row { gap: 14px; padding: 11px 16px; border-radius: 16px; color: #fff; }
+/* Eleven rows fit at 1080p without the rail scrolling. */
+.jelly-settings .gcs-set-row { gap: 14px; padding: 8px 16px; border-radius: 16px; color: #fff; }
 .jelly-settings .gcs-set-row::before {
   content: ''; flex: none; width: 26px; height: 26px; background: currentColor;
   -webkit-mask: var(--jl-row-icon) center / contain no-repeat; mask: var(--jl-row-icon) center / contain no-repeat;
@@ -98,6 +98,7 @@
   --jl-i-themes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.6 0-1.2-.9-1.7-.9-2.6 0-.9.7-1.3 1.6-1.3H16a5 5 0 0 0 5-5c0-4.1-4-7.5-9-7.5zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01'/%3E%3C/svg%3E");
   --jl-i-system: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1'/%3E%3C/svg%3E");
   --jl-i-profiles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E");
+  --jl-i-discord: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9 11h.01M15 11h.01'/%3E%3C/svg%3E");
 }
 .jelly-settings .gcs-set-row:nth-child(1) { --jl-row-icon: var(--jl-i-wifi); }
 .jelly-settings .gcs-set-row:nth-child(2) { --jl-row-icon: var(--jl-i-bluetooth); }
@@ -109,6 +110,7 @@
 .jelly-settings .gcs-set-row:nth-child(8) { --jl-row-icon: var(--jl-i-themes); }
 .jelly-settings .gcs-set-row:nth-child(9) { --jl-row-icon: var(--jl-i-system); }
 .jelly-settings .gcs-set-row:nth-child(10) { --jl-row-icon: var(--jl-i-profiles); }
+.jelly-settings .gcs-set-row:nth-child(11) { --jl-row-icon: var(--jl-i-discord); }
 .jelly-settings:has(.gcs-set-page[data-cat="wifi"]) { --jl-cat-icon: var(--jl-i-wifi); --jl-tag: 'Signal found.'; }
 /* The radio switch is off: "Signal found." would be the one false line on the page. */
 .jelly-settings:has(.gcs-set-page[data-cat="wifi"] [role="switch"][aria-checked="false"]) { --jl-tag: 'Radio off.'; }
@@ -121,6 +123,7 @@
 .jelly-settings:has(.gcs-set-page[data-cat="themes"]) { --jl-cat-icon: var(--jl-i-themes); --jl-tag: 'Your way.'; }
 .jelly-settings:has(.gcs-set-page[data-cat="system"]) { --jl-cat-icon: var(--jl-i-system); --jl-tag: 'Behind the scenes.'; }
 .jelly-settings:has(.gcs-set-page[data-cat="profiles"]) { --jl-cat-icon: var(--jl-i-profiles); --jl-tag: 'Who plays here.'; }
+.jelly-settings:has(.gcs-set-page[data-cat="discord"]) { --jl-cat-icon: var(--jl-i-discord); --jl-tag: 'Stay in touch.'; }
 
 /* The header's illustration: a tilted jelly tile with the category's icon,
    and the mockup's line for it. Decoration: the category is named in the
@@ -228,5 +231,5 @@
   .jelly-settings .gcs-set-head::before { width: 70px; height: 70px; top: 14px; border-radius: 24px; }
   .jelly-settings .gcs-set-head::after { width: 34px; height: 34px; right: 82px; top: 32px; }
   .jelly-settings .gcs-set-crumb::after { font-size: 24px; margin-right: 120px; }
-  .jelly-settings .gcs-set-row { padding: 10px 14px; }
+  .jelly-settings .gcs-set-row { padding: 8px 14px; }
 }

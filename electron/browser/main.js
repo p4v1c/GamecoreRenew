@@ -4,30 +4,42 @@ const path = require('path')
 const links = require('./links.js')
 const permissions = require('./permissions.js')
 
-app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge reste en passthrough
-// Sans le jeton "Electron/x", Google & co servent la version desktop normale.
-app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|gamecore-browser)\/\S+/g, '')
+// `--discord`: the same window and pad control, kept on Discord and driven by the backend.
+const discord = process.argv.includes('--discord') ? require('./discord.js') : null
 
-const START = process.argv.find(a => /^https?:\/\//.test(a)) || 'https://www.google.com/'
+if (discord) discord.prepare(app)
+else app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge reste en passthrough
+// Sans le jeton "Electron/x", Google & co servent la version desktop normale.
+app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|gamecore-\w+)\/\S+/g, '')
+
+const START = discord ? discord.START
+  : process.argv.find(a => /^https?:\/\//.test(a)) || 'https://www.google.com/'
 // Mode portail Wi-Fi (hôtel, train…) : GameCore passe où demander si Internet est ouvert.
 const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) || '').slice('--portal-check='.length)
 
 app.whenReady().then(() => {
   const web = session.fromPartition('persist:web')
   web.setUserAgent(app.userAgentFallback)
-  permissions.guard(web)
+  permissions.guard(web, discord?.isDiscord)
   const win = new BrowserWindow({
     fullscreen: !process.env.GCB_WINDOWED,
     width: 1920, height: 1080,
+    show: !discord,
     backgroundColor: '#0b0d12',
     autoHideMenuBar: true,
     webPreferences: { webviewTag: true, contextIsolation: true },
   })
   if (process.env.GCB_DEBUG) win.webContents.on('console-message', (_e, _l, msg) => console.log('[host]', msg))
-  win.loadFile('host.html', { query: { start: START, portal: PORTAL_CHECK ? '1' : '' } })
-  if (PORTAL_CHECK) watchPortal(win)
+  const say = (text) => win.webContents.executeJavaScript(`toast(${JSON.stringify(text)}, 3000)`).catch(() => {})
+  const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
+    if (discord) return discord.confine(guest, {
+      tell,
+      refused: () => say('Lien non ouvert : cette fenêtre reste sur Discord'),
+      // The backend gives the game back, and the next opening starts afresh.
+      crashed: () => app.exit(1),
+    })
     links.openHere(guest)
   })
   win.webContents.on('will-attach-webview', (_e, prefs, params) => {
@@ -37,6 +49,11 @@ app.whenReady().then(() => {
     prefs.spellcheck = false
     params.partition = 'persist:web'
   })
+  // A save dialog is a desktop window: no pad can answer it or close it.
+  if (discord) web.on('will-download', (e) => { e.preventDefault(); say('Téléchargement impossible depuis Discord sur la console') })
+
+  win.loadFile('host.html', { query: { start: START, portal: PORTAL_CHECK ? '1' : '', discord: discord ? '1' : '' } })
+  if (PORTAL_CHECK) watchPortal(win)
 })
 app.on('window-all-closed', () => app.quit())
 

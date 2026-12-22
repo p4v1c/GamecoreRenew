@@ -4,6 +4,7 @@ import { useWebSocket, applyIfStillCurrent } from './hooks/useWebSocket'
 import { useGamepad, onGp } from './hooks/useGamepad'
 import { useEmulatorOverlay } from './hooks/useEmulatorOverlay'
 import { useLaunchCover } from './hooks/useLaunchCover'
+import { useRestUnderDiscord } from './hooks/useRestUnderDiscord'
 import { useWakeSplash } from './hooks/useWakeSplash'
 import { useChosenSplash } from './hooks/useChosenSplash'
 import { useStore } from './store'
@@ -126,6 +127,7 @@ export default function App() {
   useEmulatorOverlay()
   // Over the emulator from the spawn until the game really runs.
   useLaunchCover()
+  useRestUnderDiscord()
 
   /**
    * The one binding no theme may own: leaving a running game.
@@ -145,11 +147,13 @@ export default function App() {
    * backend refused must not leave the interface believing the game is safely
    * frozen when it is still running behind the picture.
    */
-  useEffect(() => onGp('gp:guide', async () => {
+  useEffect(() => onGp('gp:guide', async (press) => {
     if (!sessionRef.current) {
       // The backend can suspend first for this same press. Its acknowledgement
       // must not then turn the frontend's duplicate into a navigation command.
-      if (!useStore.getState().backgroundSessions.length) goHome()
+      // Discord opened from the menu leaves no session behind: `fromGame` says it.
+      const { fromGame } = (press ?? {}) as { fromGame?: boolean }
+      if (!fromGame && !useStore.getState().backgroundSessions.length) goHome()
       return
     }
     // The answer moves the interface without waiting for the socket — but only

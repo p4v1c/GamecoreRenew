@@ -577,6 +577,11 @@ pad. A suspended session sets it to `null` — that is what gives the interface
 back to the player while the game stays alive — so anything you key off it
 keeps working unchanged.
 
+Discord is over the interface when `sdk.nav.use(s => s.discordOpen)` is true, with
+the game under it suspended. The pad is blocked and your CSS and SVG animations are
+paused for you. A loop of your own (`requestAnimationFrame`) or a sound should rest
+on `s.sessionGameKey || s.discordOpen`.
+
 ## 5h. The power menu and the controller screen — dress, don't rewrite (SDK 9)
 
 Both screens are **one markup each**, and a theme restyles it from its

@@ -104,11 +104,12 @@ emulator owns the display.
 | `_watch_device(path)` | reads one device until it disconnects or is cancelled |
 | `ActivityFilter` | in `input_activity.py`: which events mean somebody is at the pad (a button down, the d-pad hat, a quarter of an axis's travel), for `standby.on_input()` |
 | `_on_guide_pressed()` | the double-press logic; the pair means what held the screen at its **first** press (`_guide_from_game`), then `_suspend_to_interface()` |
-| `_suspend_to_interface(gesture, foreground_only, from_game)` | suspends the foreground session and broadcasts `gp:guide` (`backgrounded`, `failed`, or `home` for a pair begun in the interface) |
+| `_on_guide_held()` | the button held 0.8 s (`pad_gestures.GuideHold`): opens or closes Discord. Not on the second press of a pair, which has been answered, nor on a press that woke the box |
+| `_suspend_to_interface(gesture, foreground_only, from_game)` | suspends the foreground session and broadcasts `gp:guide` (`backgrounded`, `failed`, or `home` for a pair begun in the interface). Over Discord it hides Discord and leaves the game under it suspended |
 
-Start+Select held for a second (`ChordWatcher`) lives in `pad_gestures.py`: fed
-key events, it calls back once per hold, and letting go does not cancel an
-answer already under way.
+The two held gestures, Start+Select for a second (`ChordWatcher`) and the Guide
+button (`GuideHold`), live in `pad_gestures.py`: fed key events, they call back
+once per hold, and letting go does not cancel an answer already under way.
 
 It also drives `controller_registry` on connect/disconnect,
 `controller_profiles.apply_profile()` / `release_profile()` for the pad's
@@ -116,6 +117,34 @@ per-emulator configuration, and `standby.on_input()` — which is how a
 controller button wakes a sleeping box.
 
 ---
+
+## `discord.py` — Discord over the game
+
+Holding the Guide button suspends the game and shows Discord; holding it again
+gives the game back. The window is the gamepad browser in its Discord mode
+([Electron side](06-electron-and-overlays.md#discord-mode)).
+
+It is **not a `process_manager` session**, on purpose. A session that leaves the
+screen is frozen with SIGSTOP, and a frozen Discord drops the call. It is a
+process of its own, started the first time it is asked for, then hidden and
+shown until it is turned off or the backend stops (its stdin closes, it exits).
+
+| Function | Role |
+|---|---|
+| `show()` | tells the interface (`discord:state`, so it stops reading the pad), suspends the game, orders the window up and waits up to `SHOW_WAIT_S` for it. Refused (409) while a game is starting or the box is going to sleep (`launch.closed()`). Any failure gives the game back before it is reported, and a process that never answered is ended |
+| `hide(resume)` | resumes the session `show()` suspended, and only that one, then hides the window. `resume=False` is the way back to the interface: the game stays in the session bar |
+| `toggle()` | what the held button calls; does nothing while Discord is turned off |
+| `close(resume)` | hides it and ends the process, and a call with it. The switch turned off, and `rest_mode.close_everything()` before a sleep: left open, the box would wake on an interface that ignores the pad |
+| `set_enabled(enabled)` | the switch; off is `close(resume=True)` |
+| `is_open()` | also read by `standby.py`: the box does not fall asleep under Discord |
+
+Orders go down the child's stdin (`show`, `hide`). Its answers are the stdout
+lines that start with `gamecore-discord:`: `shown`, `close` (the pad gesture,
+seen by the page), `account in`, `account out`. If the child dies while it is on
+the screen, the game comes back.
+
+One pad, one screen: `launch.launch()` hides Discord before it starts a game, for
+the launch that was asked for just before the button was held.
 
 ## `controller_registry.py` — console-style player slots
 
@@ -168,9 +197,9 @@ HUD instead, because the React toast is hidden under the emulator.
 | Function | Role |
 |---|---|
 | `rest_mode.enter()` | close the launch gate, wait for a launch in flight, `close_everything()`, `sudo -n systemctl suspend`; `ServiceError` 409/503 |
-| `rest_mode.close_everything()` | `process_manager.kill()` per session, poll groups (`EXIT_WAIT_SECS`), SIGKILL survivors (`FORCE_WAIT_SECS`) |
+| `rest_mode.close_everything()` | `discord.close()`, `process_manager.kill()` per session, poll groups (`EXIT_WAIT_SECS`), SIGKILL survivors (`FORCE_WAIT_SECS`) |
 | `rest_mode.woke()` | reopen launches; also after `REOPEN_AFTER_SECS` if no wake is reported |
-| `launch.close_gate(reason)` / `open_gate()` / `is_launching()` | the gate `launch()` checks first |
+| `launch.close_gate(reason)` / `open_gate()` / `closed()` / `is_launching()` | the gate `launch()` checks first, and `discord.show()` too |
 | `resume.run()` | `gdbus monitor` on logind; `parse_sleep_signal(line)` is pure; holds `sleep_guard`'s lock while it listens |
 | `sleep_guard.take()` / `release()` | the logind delay lock for sleep (`systemd-inhibit … cat`; released by closing stdin) |
 | `sleep_guard.before_sleep()` | `PrepareForSleep(true)`: gate, `close_everything(6, 2)` and `bt_wake.turn_off_pads()` together (one failing does not cut the other short), bounded by `SLEEP_BUDGET_SECS` (12 s), then release, always |
@@ -677,7 +706,8 @@ detail panel shows. Override with `GAMECORE_WARM_MEDIA` — comma-separated, emp
 to warm nothing, for a box on a slow line or with a very large library.
 
 `wait_until_nobody_is_playing()` is the deferral both this worker and
-`standby_videos` use: it returns once no game is in the foreground.
+`standby_videos` use: it returns once neither a game nor Discord is on the
+screen.
 
 ## `standby_videos.py` + `standby_picks.py`
 
@@ -750,7 +780,8 @@ forcing one window into the bezel rect undoes the launcher's layout.
 
 `window_focus.py` follows the same rule on resume: one game window is raised
 and put back in fullscreen; several are raised as they are, since fullscreen
-on one of them covered the screen with a single DS screen.
+on one of them covered the screen with a single DS screen. `raise_class()`
+raises a window that belongs to no session, which is Discord's.
 
 `_WAYLAND_SESSION` disables the whole module when `WAYLAND_DISPLAY` is set.
 

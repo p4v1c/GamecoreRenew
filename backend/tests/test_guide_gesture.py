@@ -402,3 +402,98 @@ def test_the_chord_does_nothing_when_no_game_holds_the_screen(manager, guide):
     asyncio.run(gm._suspend_to_interface("start+select", foreground_only=True))
 
     assert guide.actions == []
+
+
+# ── the guide button held: Discord ───────────────────────────────────────────
+
+BTN_MODE, KEY_HOMEPAGE = sorted(pg.GUIDE_CODES, reverse=True)
+
+
+@pytest.fixture
+def discord(monkeypatch):
+    """Discord's service, with what it was asked recorded."""
+    from backend.services import discord as service
+    double = types.SimpleNamespace(toggle=AsyncMock(), hide=AsyncMock(), up=False)
+    monkeypatch.setattr(service, "toggle", double.toggle)
+    monkeypatch.setattr(service, "hide", double.hide)
+    monkeypatch.setattr(service, "is_open", lambda: double.up)
+    return double
+
+
+def _hold_guide(monkeypatch, *events, hold_s=0.0):
+    """Feed (code, value) pairs to a pad's GuideHold, wired as the monitor wires it."""
+    monkeypatch.setattr(pg, "GUIDE_HOLD_S", hold_s)
+
+    async def scenario():
+        hold = pg.GuideHold(gm._on_guide_held)
+        for code, value in events:
+            hold.feed(_key(code, value))
+            if value == gm.KEY_DOWN:
+                await gm._on_guide_pressed()
+        await _settle()
+        hold.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_a_tap_does_not(manager, guide, discord, monkeypatch):
+    _hold_guide(monkeypatch, (BTN_MODE, gm.KEY_DOWN), (BTN_MODE, pg.KEY_RELEASE), hold_s=5)
+    discord.toggle.assert_not_awaited()
+
+
+def test_one_button_on_two_codes_is_one_hold(manager, guide, discord, monkeypatch):
+    _hold_guide(monkeypatch, (BTN_MODE, gm.KEY_DOWN), (KEY_HOMEPAGE, gm.KEY_DOWN))
+    discord.toggle.assert_awaited_once()
+
+
+def test_holding_the_second_press_of_a_pair_opens_nothing(manager, guide, discord,
+                                                          monkeypatch):
+    """The pair suspended the game. Discord over the interface it asked for
+    would be a second answer to one gesture."""
+    _resident(manager, game_key="zelda.iso", system_id="dolphin")
+    guide.press()
+    guide.wait(0.4)
+    _hold_guide(monkeypatch, (BTN_MODE, gm.KEY_DOWN))
+
+    assert guide.actions == [{"action": "backgrounded", "gesture": "guide"}]
+    discord.toggle.assert_not_awaited()
+
+
+@pytest.mark.parametrize("state, opens", [("active", 1), ("sleep", 0)])
+def test_holding_the_guide_button_opens_discord_unless_it_wakes_the_box(
+        manager, guide, discord, monkeypatch, state, opens):
+    """Through the loop that reads the pad: standby hears of the press first
+    there, and must not hide that it was a wake."""
+    from backend.services import standby
+    monkeypatch.setattr(pg, "GUIDE_HOLD_S", 0)
+    monkeypatch.setattr(standby, "_state", state)
+    monkeypatch.setattr(standby, "_signal_user_activity", AsyncMock())
+    monkeypatch.setattr(standby, "_screen", AsyncMock())
+
+    async def exit_standby():
+        standby._state = "active"
+    monkeypatch.setattr(standby, "exit_standby", exit_standby)
+
+    async def held_down():
+        yield _key(BTN_MODE, gm.KEY_DOWN)
+        await _settle()
+
+    device = types.SimpleNamespace(name="pad", async_read_loop=held_down, close=lambda: None)
+    monkeypatch.setitem(sys.modules, "evdev",
+                        types.SimpleNamespace(InputDevice=lambda path: device))
+    asyncio.run(gm._watch_device("/dev/input/event0"))
+    assert discord.toggle.await_count == opens
+    assert guide.actions == []
+
+
+@pytest.mark.parametrize("gesture, chord", [("guide", False), ("start+select", True)])
+def test_leaving_from_discord_goes_to_the_interface(manager, guide, discord, gesture, chord):
+    """Both ways out of a game are ways out of Discord too, and the game that
+    was under it stays suspended: the player asked for the interface."""
+    _resident(manager, game_key="zelda.iso", system_id="dolphin", state="background")
+    discord.up = True
+    asyncio.run(gm._suspend_to_interface(gesture, foreground_only=chord))
+
+    discord.hide.assert_awaited_once_with(resume=False)
+    assert manager.foreground_session is None
+    assert guide.actions == [{"action": "backgrounded", "gesture": gesture}]

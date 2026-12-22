@@ -20,7 +20,7 @@ touched.
 | A console's library | the host's library screen in Jelly cards | host: loading, sort, △ search keyboard, Options per-game options, launch |
 | Search (△ from the dashboard) | keyboard, filters, results | Jelly |
 | Game details | jacket, metadata, playtime, Play / Resume, favourite | Jelly, launch by the host |
-| Settings (Options) | the host's ten categories, dressed | host (`createSettings`, `pager`, `detail: 'dialog'`) |
+| Settings (Options) | the host's eleven categories, dressed | host (`createSettings`, `pager`, `detail: 'dialog'`) |
 | Power (Share), controller (□), session menu (PS ×2) | dressed host markup | host |
 | Standby | your covers in jellies on the cyan floor; one grows in the centre to show its cover about every 25 s (no clips); pops deal the next game; caption and clock | Jelly (`views/standby/`); stage and wake are the host's (SDK 12, feature-detected) |
 

@@ -62,13 +62,17 @@ def test_the_demo_portal_flow_end_to_end(client, monkeypatch):
     assert client.get("/api/settings/wifi/portal/demo").status_code == 404
 
 
+ELECTRON = "electron/node_modules/electron/dist/electron"
+BROWSER = "electron/browser"
+
+
 @pytest.fixture
 def gamecore_root(tmp_path, monkeypatch):
     """An install holding GameCore's own browser — and NO Browser app tile."""
-    (tmp_path / wifi.PORTAL_ELECTRON).parent.mkdir(parents=True)
-    (tmp_path / wifi.PORTAL_ELECTRON).write_text("")
-    (tmp_path / wifi.PORTAL_APP).mkdir(parents=True)
-    (tmp_path / wifi.PORTAL_APP / "main.js").write_text("")
+    (tmp_path / ELECTRON).parent.mkdir(parents=True)
+    (tmp_path / ELECTRON).write_text("")
+    (tmp_path / BROWSER).mkdir(parents=True)
+    (tmp_path / BROWSER / "main.js").write_text("")
     monkeypatch.setattr(wifi.paths, "GAMECORE_ROOT", tmp_path)
     return tmp_path
 
@@ -85,8 +89,8 @@ def test_open_uses_gamecores_own_browser_not_the_app_pack(client, monkeypatch, g
 
     assert client.post("/api/settings/wifi/portal/open").json()["ok"] is True
     s = launched["system"]
-    assert s["path"] == str(gamecore_root / wifi.PORTAL_ELECTRON)
-    assert s["args"].startswith(str(gamecore_root / wifi.PORTAL_APP) + " ")
+    assert s["path"] == str(gamecore_root / ELECTRON)
+    assert s["args"].startswith(str(gamecore_root / BROWSER) + " ")
     assert cp.DEMO_PATH in s["args"] and "--portal-check=http://127.0.0.1:" in s["args"]
     assert "catalog" not in s["path"] + s["args"]
     assert launched["system_id"] == wifi.PORTAL_ID and launched["rom_path"] == ""
@@ -96,7 +100,7 @@ def test_open_refuses_clearly_when_the_core_browser_is_missing(client, monkeypat
     cp.simulate()
     monkeypatch.setattr(wifi.paths, "GAMECORE_ROOT", tmp_path)
     r = client.post("/api/settings/wifi/portal/open")
-    assert r.status_code == 424 and "update GameCore" in r.json()["detail"]
+    assert r.status_code == 424 and "Update GameCore" in r.json()["detail"]
 
 
 def test_open_does_nothing_when_already_online(client, monkeypatch):

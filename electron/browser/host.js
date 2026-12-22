@@ -11,6 +11,9 @@ const params = new URLSearchParams(location.search)
 const START = params.get('start') || 'https://www.google.com/'
 // Lancé par GameCore sur la page de connexion d'un Wi-Fi (hôtel, train…).
 const PORTAL = params.get('portal') === '1'
+// Kept on Discord by the backend (discord.js): no address bar, no home page.
+const DISCORD = params.get('discord') === '1'
+document.body.classList.toggle('discord', DISCORD)
 wv.setAttribute('partition', 'persist:web')
 wv.src = START
 
@@ -81,6 +84,8 @@ kb.addEventListener('ps5-submit', async e => {
     const t = (el.getAttribute('type') || '').toLowerCase()
     const f = el.form
     const texts = f ? [...f.elements].filter(x => x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && /^(text|search|email|url|tel|password|number|)$/.test((x.getAttribute('type') || '').toLowerCase()))) : []
+    // Discord writes messages in an editable element: finishing one sends it.
+    if (${DISCORD}) return el.isContentEditable
     return t === 'search' || el.getAttribute('role') === 'combobox' || (el.tagName !== 'TEXTAREA' && texts.length === 1)
   })()`).catch(() => false)
   if (value) wv.insertText(value); else key('Backspace')
@@ -96,7 +101,9 @@ wv.addEventListener('ipc-message', e => {
     // Seulement après un clic du joueur : un autofocus au chargement n'ouvre rien.
     // Délai : quand la vue reprend le focus, l'ANCIEN champ reçoit un focusin juste avant le nouveau.
     clearTimeout(openKeyboard.t)
-    openKeyboard.t = setTimeout(() => { if (edit && performance.now() - lastClickAt < 1200) openKeyboard('page') }, 160)
+    // Discord moves the focus to the message box on every channel opened: there,
+    // only a click on the box itself asks for the keyboard.
+    openKeyboard.t = setTimeout(() => { if (edit && (edit.clicked || !DISCORD) && performance.now() - lastClickAt < 1200) openKeyboard('page') }, 160)
   } else if (e.channel === 'edit-read') { edit = d; openKeyboard('page') }
   else if (e.channel === 'edit-value' && edit) edit.value = d
   else if (e.channel === 'edit-blur') edit = null
@@ -109,11 +116,19 @@ wv.addEventListener('dom-ready', () => {
   wv.setZoomFactor(zoom)
 })
 wv.addEventListener('console-message', e => console.log('[page]', e.message))
-wv.addEventListener('did-fail-load', e => { if (e.errorCode !== -3) toast('Page introuvable') })
+wv.addEventListener('did-fail-load', e => {
+  if (e.errorCode === -3) return
+  if (!DISCORD) toast('Page introuvable')
+  // No button reloads it there, and a box just woken has no network yet.
+  else if (e.isMainFrame) { toast('Discord injoignable, nouvel essai…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
+})
 
 // ---------- manette ----------
 const prev = []
 const repeatAt = {}
+// Back on the screen (Discord): a button still down was pressed for the game or the interface.
+let reappeared = false
+document.addEventListener('visibilitychange', () => { reappeared = true })
 function pad() {
   const pads = [...navigator.getGamepads()].filter(Boolean)
   return pads.sort((a, b) => b.timestamp - a.timestamp)[0] || null
@@ -138,6 +153,7 @@ function onPress(b) {
     else if (b === B.RIGHT) kb.move('right')
     return
   }
+  if (DISCORD && onDiscordPress(b)) return
   switch (b) {
     case B.X: cur.down = true; lastClickAt = performance.now(); mouse('mouseDown'); break
     case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else if (PORTAL) window.close(); else toast('Début de l’historique'); break
@@ -157,6 +173,19 @@ function onPress(b) {
     case B.RIGHT: key('Right'); break
   }
 }
+/** What a button means in Discord instead of in the browser. True when it was one of these. */
+function onDiscordPress(b) {
+  switch (b) {
+    case B.O: if (document.fullscreenElement) return false; key('Escape'); return true
+    case B.TR: key('Enter', '\r'); return true
+    case B.R3: if (edit) return false; toast('Cliquez d’abord sur un champ de texte'); return true
+    // A person's volume in a call is only in Discord's right-click menu.
+    case B.SQ: lastClickAt = 0; for (const type of ['mouseDown', 'mouseUp']) mouse(type, { button: 'right' }); return true
+    // Leaving the page would end the call.
+    case B.SHARE: return true
+    default: return false
+  }
+}
 function onRelease(b) {
   if (b === B.X && cur.down) { cur.down = false; mouse('mouseUp') }
 }
@@ -171,13 +200,15 @@ function frame(now) {
   if (p) {
     p.buttons.forEach((btn, i) => {
       const on = btn.pressed
-      if (on && !prev[i]) { onPress(i); repeatAt[i] = now + REPEAT_DELAY }
+      if (on && !prev[i] && reappeared) repeatAt[i] = Infinity
+      else if (on && !prev[i]) { onPress(i); repeatAt[i] = now + REPEAT_DELAY }
       else if (on && REPEATS.has(i) && (kb.isOpen || (i !== B.SQ && i !== B.L1 && i !== B.R1)) && now >= repeatAt[i]) { onPress(i); repeatAt[i] = now + REPEAT_RATE }
       else if (!on && prev[i]) onRelease(i)
       prev[i] = on
     })
+    reappeared = false
     // OPTIONS + SHARE maintenus 1 s : quitter (même geste que la sortie de jeu GameCore).
-    if (p.buttons[B.OPT]?.pressed && p.buttons[B.SHARE]?.pressed) { if (!chordAt) chordAt = now; else if (now - chordAt > 1000) window.close() }
+    if (p.buttons[B.OPT]?.pressed && p.buttons[B.SHARE]?.pressed) { if (!chordAt) chordAt = now; else if (now - chordAt > 1000) { chordAt = Infinity; leave() } }
     else chordAt = 0
     const lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0)
     const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0)
@@ -225,6 +256,9 @@ addEventListener('resize', () => { cur.x = Math.min(cur.x, innerWidth - 1); cur.
 
 // Appelé par main.js en mode portail Wi-Fi, juste avant de fermer.
 window.gcbConnected = () => { lastActive = -Infinity; clearTimeout(toast.t); toastEl.textContent = 'Connecté à Internet ✓'; toastEl.hidden = false; toastEl.classList.add('big') }
+
+// In Discord the window stays (discord.js): a page that closes itself cannot be kept.
+function leave() { if (DISCORD) window.gcbLeave?.(); else window.close() }
 
 // Test/debug : window.__gcb permet de piloter sans manette (tests automatiques).
 window.__gcb = { cur, onPress, onRelease, kb, wv, get edit() { return edit } }

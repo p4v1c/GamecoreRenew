@@ -1,7 +1,7 @@
 """Gestures made by holding a pad's buttons, fed evdev events by gamepad_monitor."""
 import asyncio
 
-from .gamepad_devices import EV_KEY, KEY_DOWN, KEY_RELEASE
+from .gamepad_devices import EV_KEY, GUIDE_CODES, KEY_DOWN, KEY_RELEASE
 
 # BTN_SELECT and BTN_START. Held together, they are the second way out of a
 # game — see ChordWatcher for why a pad needs one.
@@ -16,6 +16,10 @@ CHORD_CODES = frozenset({BTN_SELECT, BTN_START})
 # is not working and let go. Both are live buttons inside a game, which is the
 # whole reason this is a hold and not a chord tapped once.
 CHORD_HOLD_S = 1.0
+
+# Well past a tap, and under the double press's 1 s window: the hold is
+# answered before a second press could still pair with it.
+GUIDE_HOLD_S = 0.8
 
 
 class ChordWatcher:
@@ -36,14 +40,22 @@ class ChordWatcher:
     pad and Select on another in a two-player living room.
     """
 
+    codes = CHORD_CODES
+
     def __init__(self, fire):
         self._fire = fire                       # async callable, run on completion
         self._down: set[int] = set()
         self._task: asyncio.Task | None = None
         self._answering: asyncio.Task | None = None
 
+    def _held(self) -> bool:
+        return self._down == CHORD_CODES
+
+    def _hold_secs(self) -> float:
+        return CHORD_HOLD_S
+
     def feed(self, event) -> None:
-        if event.type != EV_KEY or event.code not in CHORD_CODES:
+        if event.type != EV_KEY or event.code not in self.codes:
             return
         if event.value == KEY_DOWN:
             self._down.add(event.code)
@@ -52,20 +64,19 @@ class ChordWatcher:
         else:
             return                              # autorepeat: nothing changed hands
 
-        if self._down == CHORD_CODES:
-            if self._task is None or self._task.done():
-                self._task = asyncio.create_task(self._hold())
-        else:
+        if not self._held():
             self.cancel()
+        elif event.value == KEY_DOWN and (self._task is None or self._task.done()):
+            self._task = asyncio.create_task(self._hold())
 
     async def _hold(self) -> None:
         try:
-            await asyncio.sleep(CHORD_HOLD_S)
+            await asyncio.sleep(self._hold_secs())
         except asyncio.CancelledError:
             return
         # Re-read rather than trust the sleep: a release during it cancels the
         # task, but a cancellation that arrives late must not still fire.
-        if self._down == CHORD_CODES:
+        if self._held():
             # Out of cancel()'s reach: letting go of the buttons is the end of
             # the gesture, not a request to stop half-way through its answer.
             self._answering, self._task = self._task, None
@@ -75,3 +86,18 @@ class ChordWatcher:
         if self._task is not None and not self._task.done():
             self._task.cancel()
         self._task = None
+
+
+class GuideHold(ChordWatcher):
+    """The guide button, held: Discord, and back (services/discord.py).
+
+    Any one of its codes is enough, because a pad may report the button on two.
+    """
+
+    codes = GUIDE_CODES
+
+    def _held(self) -> bool:
+        return bool(self._down)
+
+    def _hold_secs(self) -> float:
+        return GUIDE_HOLD_S

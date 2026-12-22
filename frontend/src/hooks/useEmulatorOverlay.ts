@@ -43,7 +43,9 @@ export function useEmulatorOverlay(): void {
       const next = s.sessionGameKey && s.sessionSystemId
         ? { key: s.sessionGameKey, system: s.sessionSystemId }
         : null
-      claim(!!s.sessionGameKey)
+      // Discord suspends the game under it, which is not the interface's turn:
+      // brought back now, it would cover Discord and ignore the pad.
+      if (!s.discordOpen) claim(!!s.sessionGameKey)
       if (shown?.key === next?.key && shown?.system === next?.system) return
       // Stop the old one before starting the new: a swap moves both slots at
       // once, and two live overlays is a bezel for a game nobody is playing.

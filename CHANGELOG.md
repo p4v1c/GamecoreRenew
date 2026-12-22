@@ -17,12 +17,17 @@ are the auto-incremented tags.
 
 ## Unreleased
 
-- Uninstalling GameCore removes the Browser's profile, with the accounts signed in
-  there. It stayed on the disk, even with `--purge`.
+- Discord: turn it on in Settings → Discord and connect an account there. Then
+  hold the Guide / PS button, in a game or in the menu, to open it over the
+  paused game, and hold it again to go back. A call goes on while you play. It is
+  driven like the Browser: stick cursor and virtual keyboard. Off by default.
 
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.
+
+- Uninstalling GameCore removes the Browser's profile, with the accounts signed in
+  there. It stayed on the disk, even with `--purge`.
 
 - The gamepad Browser no longer lets a web page use the microphone, the camera,
   the location or other programs. Electron allowed all of it without asking. A

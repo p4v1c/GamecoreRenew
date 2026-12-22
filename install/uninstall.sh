@@ -669,7 +669,7 @@ if [[ -n "$GC_HOME" ]]; then
   # real Firefox profile lives in the same parent and is not touched.
   safe_rm "$GC_HOME/.mozilla/firefox/youtube-tv" "$GC_HOME/.mozilla/firefox/twitch-tv"
   # Electron user data (caches, the accounts signed in to) — pure GameCore state.
-  safe_rm "$GC_HOME"/.config/{gamecore-electron,GameCore,gamecore-browser}
+  safe_rm "$GC_HOME"/.config/{gamecore-electron,GameCore,gamecore-browser,gamecore-discord}
   ok "launchers, kiosk profiles and Electron state removed."
 fi
 

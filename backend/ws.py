@@ -33,11 +33,14 @@ async def connect(ws: WebSocket) -> None:
     `{}` is the whole state, not the absence of one, and the client reads it as
     such.
     """
+    from .services import discord       # it imports this module
     await ws.accept()
     _clients.append(ws)
     try:
         payload = json.dumps({"event": "game:running", "data": _current_game or {}})
         await ws.send_text(payload)
+        # A page reloaded under Discord would otherwise answer the same pad.
+        await ws.send_text(json.dumps({"event": "discord:state", "data": discord.state()}))
     except Exception as e:
         log.warning("ws initial send failed: %s", e)
 

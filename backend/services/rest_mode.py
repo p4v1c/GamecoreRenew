@@ -14,7 +14,7 @@ import os
 import signal
 import time
 
-from . import launch
+from . import discord, launch
 from . import process_manager as pm
 from .errors import ServiceError
 from .process_manager import process_manager
@@ -96,7 +96,7 @@ def _force_kill(pgids: list[int]) -> None:
 
 async def close_everything(exit_wait: float | None = None,
                            force_wait: float | None = None) -> list[int]:
-    """Kill every session and wait for each group to be gone.
+    """End Discord, kill every session and wait for each group to be gone.
 
     The waits default to Rest mode's; a sleep from elsewhere passes shorter
     ones (services/sleep_guard.py). Returns the groups that outlived the forced
@@ -104,6 +104,11 @@ async def close_everything(exit_wait: float | None = None,
     """
     exit_wait = EXIT_WAIT_SECS if exit_wait is None else exit_wait
     force_wait = FORCE_WAIT_SECS if force_wait is None else force_wait
+    try:
+        # Left open, the box wakes on an interface that ignores the pad.
+        await discord.close()
+    except Exception:
+        log.exception("rest: could not close Discord")
     sessions = _resident()
     pgids = [s.pgid for s in sessions if s.pgid]
     for s in sessions:

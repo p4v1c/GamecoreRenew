@@ -442,6 +442,7 @@ async def _tick(cfg: dict) -> None:
     time for the loop to come round, which is why none of it was covered.
     """
     global _last_input, _last_activity_signal
+    from . import discord
     from .process_manager import process_manager
 
     await _ensure_timers_owned(cfg["enabled"])
@@ -455,8 +456,9 @@ async def _tick(cfg: dict) -> None:
         # because it believed nobody had touched it since lunchtime.
         _last_input = time.monotonic()
         return
-    if process_manager.is_foreground:
-        # A game counts as activity — idle starts when it exits.
+    if process_manager.is_foreground or discord.is_open():
+        # A game counts as activity — idle starts when it exits. So does
+        # Discord while it is on the screen: a stream is watched hands off.
         #
         # `is_foreground`, so a SUSPENDED game does not hold the box awake. It
         # is frozen: nobody is playing it, and holding the clock for it would

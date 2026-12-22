@@ -263,7 +263,7 @@ def test_connecting_is_told_about_the_empty_session_too():
             ws.set_current_game(None)
             empty = FakeSocket()
             await ws.connect(empty)
-            assert empty.sent == ['{"event": "game:running", "data": {}}']
+            assert empty.sent[0] == '{"event": "game:running", "data": {}}'
 
             ws.set_current_game({"game_key": "live.iso", "system_id": "ps2", "session": 4})
             live = FakeSocket()
@@ -272,6 +272,23 @@ def test_connecting_is_told_about_the_empty_session_too():
         finally:
             ws._clients[:] = before
             ws.set_current_game(None)
+
+    asyncio.run(scenario())
+
+
+def test_connecting_is_told_whether_discord_holds_the_pad(monkeypatch):
+    """A page reloaded under Discord would otherwise answer the same pad."""
+    from backend.services import discord
+    monkeypatch.setattr(discord, "_open", True)
+
+    async def scenario():
+        before = list(ws._clients)
+        try:
+            late = FakeSocket()
+            await ws.connect(late)
+            assert '"discord:state"' in late.sent[1] and '"open": true' in late.sent[1]
+        finally:
+            ws._clients[:] = before
 
     asyncio.run(scenario())
 

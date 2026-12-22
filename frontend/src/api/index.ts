@@ -2,6 +2,8 @@ import type { RosterPad, UsbDevice, AutoconfigPack, AutoconfigState, MappingStep
 export type { RosterPad, UsbDevice, AutoconfigPack, AutoconfigState, MappingStep, MappingSession, MappingCommit, SavedMapping } from './controllers'
 import type { StorageVolume } from './storage'
 export type { StorageVolume } from './storage'
+import { discord } from './discord'
+export type { DiscordState } from './discord'
 import { logs } from './logs'
 export type { LogsUsage } from './logs'
 import { profiles } from './profiles'
@@ -516,6 +518,7 @@ export const api = {
     unmount: (device: string) =>
       postDetailed<{ ok: boolean; detail: string }>('/storage/unmount', { device }),
   },
+  discord,
   logs,
   profiles,
   power,

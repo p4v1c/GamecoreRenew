@@ -335,6 +335,7 @@ is why. See also the open decision on Flatpak saves below.
 | `theme.json` | `services/themes.set_active()`, atomically | `services/themes.get_active()` | no |
 | `addons.json` | `gamecore-addon` CLI | `routers/addons.py` | no |
 | `standby.json` | `POST /api/standby/config`, atomically | `services/standby.py` | no |
+| `discord.json` | `services/discord.py`, atomically | idem | no |
 | `session.json` | `services/process_manager.py`, atomically | idem, at startup | no |
 | `auth.json`, `auth_secret` | `services/auth.py`, mode 0600 | idem | no |
 | `playtime.db` | backend (SQLite) | backend | no |
@@ -348,7 +349,7 @@ is data loss:
   bundled themes) are versioned. `install/arch.sh` regenerates the first two from
   `install/generated/*.dist` on **every** run, so editing them in place is not durable —
   edit the `.dist` files.
-- The **state** (`theme.json`, `addons.json`, `standby.json`, `session.json`,
+- The **state** (`theme.json`, `addons.json`, `standby.json`, `discord.json`, `session.json`,
   `auth.json`, `auth_secret`, `playtime.db`, `profiles/`) is never in git and exists only on
   the box. That is its identity: credentials, installed addons, play history,
   the selected theme. Treat overwriting one as data loss.
@@ -535,6 +536,14 @@ player would have no way to tell why.
 the `StandbyConfig` pydantic model in `routers/standby.py`. `wake_settle_secs`
 (0-8, default 2.5) is how long the screen stays black after a wake once the TV
 link is back (`services/display_ready.py`); Settings → System edits it.
+
+## `config/discord.json`
+
+`{enabled, signed_in}`, both false when the file is absent or unreadable.
+`signed_in` is what Discord's window last reported, for the Settings label. The
+sign-in itself is in that window's browser profile,
+`~/.config/gamecore-discord`, and never passes through GameCore. The uninstaller
+removes it.
 
 ## `config/auth.json` + `auth_secret`
 

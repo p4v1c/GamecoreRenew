@@ -90,6 +90,7 @@ RUNTIME_GENERATED = {
     "config/session.json",    # which session the box boots into
     "config/theme.json",      # the selected theme
     "config/standby.json",    # sleep/wake schedule
+    "config/discord.json",    # Discord on or off, and whether it is signed in
     "config/addons.json",     # installed addons registry
     "config/display.json",    # the confirmed display mode, written by /confirm
     "config/ui-scale.json",   # the interface zoom chosen in Display

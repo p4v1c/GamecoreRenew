@@ -9,7 +9,7 @@ import asyncio
 
 import pytest
 
-from backend.services import launch, rest_mode, sleep_guard
+from backend.services import discord, launch, rest_mode, sleep_guard
 
 
 @pytest.fixture
@@ -55,7 +55,8 @@ def test_a_sleep_closes_everything_then_lets_go(guard):
 
 def test_the_sweep_fits_under_loginds_delay():
     """The drop-in raises InhibitDelayMaxSec to 15 s; the sweep must end first."""
-    worst = sleep_guard.SLEEP_EXIT_WAIT_SECS + sleep_guard.SLEEP_FORCE_WAIT_SECS
+    worst = (discord.QUIT_WAIT_S + sleep_guard.SLEEP_EXIT_WAIT_SECS
+             + sleep_guard.SLEEP_FORCE_WAIT_SECS)
     assert worst < sleep_guard.SLEEP_BUDGET_SECS < 15
 
 

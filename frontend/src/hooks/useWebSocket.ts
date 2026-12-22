@@ -276,6 +276,10 @@ export function useWebSocket() {
     })
     const off8 = onWsEvent('game:foregrounded', snapshot)
 
+    // Sent on every connection too: a page reloaded under Discord must not
+    // answer the pad that is driving it.
+    const off11 = onWsEvent('discord:state', (d) => useStore.getState().setDiscordOpen(d.open === true))
+
     // Standby, into the store rather than into whatever is drawing the
     // screensaver. The input bus reads it to decide whether a press is a
     // command or a wake, and that has to hold for a theme that draws its own
@@ -292,7 +296,7 @@ export function useWebSocket() {
     return () => {
       if (suspendBeat.timer) clearTimeout(suspendBeat.timer)
       if (useStore.getState().transition === 'suspend') useStore.getState().setTransition(null)
-      off1(); off1b(); off2(); off4(); off5(); off6(); off7(); off8(); off9(); off10()
+      off1(); off1b(); off2(); off4(); off5(); off6(); off7(); off8(); off9(); off10(); off11()
     }
   }, [])
 }

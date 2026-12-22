@@ -57,7 +57,7 @@ afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers()
   FakeSocket.instances = []
   useStore.setState({ sessionGameKey: null, sessionSystemId: null,
-                      backgroundSessions: [], transition: null })
+                      backgroundSessions: [], transition: null, discordOpen: false })
 })
 
 function mountView() {
@@ -101,6 +101,18 @@ describe('the pad while a game is suspended', () => {
 
     expect(isPlaying()).toBe(true)
     expect(useStore.getState().backgroundSessions).toEqual([])
+  })
+
+  it('stays blocked while Discord is over it, and comes back when Discord leaves', () => {
+    const socket = mount()
+    send(socket, 'game:started', GAME)
+    send(socket, 'discord:state', { enabled: true, signed_in: true, open: true })
+    send(socket, 'game:backgrounded',
+         { ...SUSPENDED, state_snapshot: state(null, [SUSPENDED]) })
+    expect(isPlaying()).toBe(true)
+
+    send(socket, 'discord:state', { open: false })
+    expect(isPlaying()).toBe(false)
   })
 })
 

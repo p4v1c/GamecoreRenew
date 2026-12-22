@@ -6,3 +6,6 @@
   --gc-ink-2: rgba(255, 255, 255, 0.78);
   --gc-ink-3: rgba(255, 255, 255, 0.6);
 }
+
+/* Set by hooks/useRestUnderDiscord.ts. */
+.under-discord *, .under-discord ::before, .under-discord ::after { animation-play-state: paused !important; }

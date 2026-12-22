@@ -41,6 +41,7 @@ from .routers import pergame as pergame_router
 from .routers import ready as ready_router
 from .routers import standby as standby_router
 from .routers import controllers as controllers_router
+from .routers import discord as discord_router
 from .routers import themes as themes_router
 from .routers import storage as storage_router
 from .routers import logs as logs_router
@@ -298,6 +299,7 @@ app.include_router(catalog.router, prefix="/api")
 app.include_router(bios_router.router, prefix="/api")
 app.include_router(standby_router.router, prefix="/api")
 app.include_router(controllers_router.router, prefix="/api")
+app.include_router(discord_router.router, prefix="/api")
 app.include_router(storage_router.router, prefix="/api")
 app.include_router(logs_router.router, prefix="/api")
 app.include_router(profiles_router.router, prefix="/api")

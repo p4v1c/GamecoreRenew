@@ -25,11 +25,12 @@ import { createBiosPage, biosSummary } from './bios.js'
 import { createThemesPage } from './themes.js'
 import { createSystemPage } from './system.js'
 import { createProfilesPage } from './profiles.js'
+import { createDiscordPage } from './discord.js'
 import { PadKey } from '../lib/padKey.js'
 import { ICONS } from './icons.js'
 
 /**
- * The rail. The capture's nine rows, then Profiles.
+ * The rail. The capture's nine rows, then Profiles and Discord.
  *
  * `Display` was absent for a long time, refused on the reasoning that its
  * "revert unless confirmed" would have to run inside the surface a bad mode
@@ -57,6 +58,7 @@ const CATS = [
   { id: 'themes',      n: '08', label: 'Themes',           page: 'themes',      group: 'Collection' },
   { id: 'system',      n: '09', label: 'System',                                group: 'Console' },
   { id: 'profiles',    n: '10', label: 'Profiles',                              group: 'Console' },
+  { id: 'discord',     n: '11', label: 'Discord',                               group: 'Console' },
 ]
 
 // `update`, `standby`, `storage` and `desktop` no longer have rail rows of
@@ -125,6 +127,7 @@ export const createSettings = (sdk, ownPages = {}, parts = {}) => {
     themes: createThemesPage(sdk, Rows),
     system: createSystemPage(sdk, Rows),
     profiles: createProfilesPage(sdk, Rows, Dialog),
+    discord: createDiscordPage(sdk, Rows),
     ...ownPages.inline,
   }
 
@@ -209,6 +212,12 @@ export const createSettings = (sdk, ownPages = {}, parts = {}) => {
       api.profiles.list()
         .then((s) => { const p = s.profiles.find((x) => x.id === s.active); put('profiles', p && p.name) })
         .catch(() => {})
+      const discord = (d) => {
+        keep('discord', d)
+        put('discord', !d.enabled ? 'Off' : d.signed_in ? 'Connected' : 'Not connected')
+      }
+      api.discord.get().then(discord).catch(() => {})
+      const offDiscord = sdk.system.onWsEvent('discord:state', discord)
 
       // Pads come from the Gamepad API, not from sysinfo: that list is
       // `read_batteries()`, a sysfs scan that cannot see a wired pad, and this
@@ -226,7 +235,7 @@ export const createSettings = (sdk, ownPages = {}, parts = {}) => {
         .then((a) => { if (!a.enabled) put('controllers', 'Auto setup off') })
         .catch(() => {})
 
-      return () => { alive = false }
+      return () => { alive = false; offDiscord() }
     }, [])
 
     const list = CATS

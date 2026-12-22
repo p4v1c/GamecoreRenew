@@ -8,6 +8,9 @@ When the PS/guide button is pressed twice within DOUBLE_PRESS_WINDOW seconds
     lands back in the interface with the game frozen and intact
   - Otherwise             → broadcast gp:guide (frontend can choose to ignore)
 
+Held down instead, it opens Discord over whatever is on the screen, and closes
+it again (services/discord.py).
+
 Start+Select held together for CHORD_HOLD_S is the same escape, for the pads
 whose guide button the kernel never reports at all. It acts only while a game
 holds the screen — see pad_gestures.ChordWatcher.
@@ -25,7 +28,7 @@ from .gamepad_devices import (EV_KEY, GUIDE_CODES, KEY_DOWN, _can_read,
                               _event_sort_key, _find_gamepad_devices, dup_indexes,
                               pads_by_key)
 from .input_activity import ActivityFilter
-from .pad_gestures import ChordWatcher
+from .pad_gestures import ChordWatcher, GuideHold
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +60,9 @@ _guide_armed = False
 # browser sees the same presses and can suspend the game before the second one
 # lands here; the pair still means what the player began it over.
 _guide_from_game = False
+# Whether that press found the box asleep. It is a wake and nothing else, so
+# holding it down must not open anything.
+_guide_woke = False
 
 
 async def _watch_device(path: str) -> None:
@@ -75,6 +81,7 @@ async def _watch_device(path: str) -> None:
     log.info("gamepad_monitor: watching %s (%s)", path, dev.name)
     activity = ActivityFilter(dev)
     chord = ChordWatcher(lambda: _suspend_to_interface("start+select", foreground_only=True))
+    hold = GuideHold(_on_guide_held)
     try:
         async for event in dev.async_read_loop():
             # Anything that means somebody is there — a button, the d-pad,
@@ -87,6 +94,7 @@ async def _watch_device(path: str) -> None:
             # Before the KEY_DOWN filter below: a chord that is *held* has to
             # see the release that ends it, and a release is not a key down.
             chord.feed(event)
+            hold.feed(event)
             if event.type != EV_KEY or event.value != KEY_DOWN:
                 continue
             if event.code in GUIDE_CODES:
@@ -102,6 +110,7 @@ async def _watch_device(path: str) -> None:
         log.debug("gamepad_monitor: device %s disconnected or error", path)
     finally:
         chord.cancel()
+        hold.cancel()
         try:
             dev.close()
         except Exception:
@@ -119,7 +128,7 @@ async def _on_guide_pressed() -> None:
     KEY_HOMEPAGE, a double press suspended the game and armed the next single
     press to suspend or resume again on its own.
     """
-    global _last_guide_press, _guide_armed, _guide_from_game
+    global _last_guide_press, _guide_armed, _guide_from_game, _guide_woke
 
     now = time.monotonic()
     elapsed = None if _last_guide_press is None else now - _last_guide_press
@@ -133,14 +142,34 @@ async def _on_guide_pressed() -> None:
 
     if not (_guide_armed and elapsed is not None and elapsed <= DOUBLE_PRESS_WINDOW):
         from . import process_manager as pm_module
+        from . import standby
         _guide_armed = True
         _guide_from_game = pm_module.process_manager.is_foreground
+        _guide_woke = standby.get_state() != "active"
         log.info("gamepad_monitor: guide pressed once — press again within %.1fs to exit",
                  DOUBLE_PRESS_WINDOW)
         return
 
     _guide_armed = False
     await _suspend_to_interface("guide", from_game=_guide_from_game)
+
+
+async def _on_guide_held() -> None:
+    """The guide button held down: Discord, or back from it.
+
+    Only when the hold is a lone first press. The second press of a pair has
+    been answered already, and opening something over that answer would undo it.
+    """
+    global _guide_armed
+
+    if not _guide_armed or _guide_woke:
+        return
+    _guide_armed = False
+    from . import discord
+    try:
+        await discord.toggle()
+    except Exception:
+        log.exception("gamepad_monitor: could not open or close Discord")
 
 
 async def _suspend_running(pm, gesture: str) -> str:
@@ -179,12 +208,17 @@ async def _suspend_to_interface(gesture: str, foreground_only: bool = False,
     and holding them there should not quietly send anybody home. `from_game`
     says a game held the screen when the gesture began.
     """
-    from . import process_manager as pm_module
+    from . import discord, process_manager as pm_module
     from .. import ws
 
     pm = pm_module.process_manager
 
-    if foreground_only and not pm.is_foreground:
+    if discord.is_open():
+        # The game under it is suspended already: leaving it that way is what
+        # "back to the interface" means here too.
+        await discord.hide(resume=False)
+        from_game = True
+    elif foreground_only and not pm.is_foreground:
         return
 
     # Double-Home used to KILL the running game, and that was the only thing it

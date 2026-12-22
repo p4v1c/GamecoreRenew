@@ -38,9 +38,9 @@ its screenshots either way.
 
 ── And one that is new ──────────────────────────────────────────────────────
 
-**Nothing is fetched while a game is running.** Adding a ROM must not set off a
-burst of downloads under someone's session. `process_manager` knows, so it is
-asked rather than guessed at.
+**Nothing is fetched while a game is running, or Discord is open.** Adding a ROM
+must not set off a burst of downloads under someone's session. `process_manager`
+knows, so it is asked rather than guessed at.
 
 The choice is to **defer entirely until the game exits**, not to lower the
 concurrency further. Three reasons, in order of weight: nobody is looking at
@@ -59,7 +59,7 @@ import threading
 from ..config import resolve_path
 from .systems import list_all
 from ..utils import rom_in_root
-from . import cover_encode, gamemedia
+from . import cover_encode, discord, gamemedia
 from .cover_pipeline import resolve as resolve_cover
 from .metadata import resolve as resolve_metadata
 from .paths import covers_dir
@@ -143,8 +143,13 @@ def _startup_jobs() -> list[tuple[dict, str]]:
     return jobs
 
 
+def _screen_taken() -> bool:
+    """By a game, or by Discord: a call shares the uplink a scrape would use."""
+    return process_manager.is_foreground or discord.is_open()
+
+
 async def wait_until_nobody_is_playing() -> None:
-    """Hold the batch while a game is on screen — see the module docstring.
+    """Hold the batch while a game or Discord is on screen — see the module docstring.
 
     Public because the standby clip downloader (`standby_videos`) defers on
     exactly the same condition.
@@ -154,12 +159,12 @@ async def wait_until_nobody_is_playing() -> None:
     mean a box that stops fetching covers for as long as a game sits in the
     background, which is a library that silently stops filling in.
     """
-    if not process_manager.is_foreground:
+    if not _screen_taken():
         return
-    log.info("prefetch: a game is running — deferring until it exits")
-    while process_manager.is_foreground:
+    log.info("prefetch: a game or Discord is on the screen — deferring")
+    while _screen_taken():
         await asyncio.sleep(_IDLE_POLL)
-    log.info("prefetch: the game exited — resuming")
+    log.info("prefetch: the screen is free — resuming")
 
 
 async def _warm(batch: list[tuple[dict, str]]) -> None:
@@ -218,7 +223,7 @@ async def _migrate_covers() -> None:
     try:
         await asyncio.to_thread(
             cover_encode.migrate, covers_dir(),
-            should_continue=lambda: not process_manager.is_foreground)
+            should_continue=lambda: not _screen_taken())
     except Exception:
         log.exception("prefetch: cover migration failed")
 

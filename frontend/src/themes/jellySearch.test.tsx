@@ -235,7 +235,7 @@ describe('the settings', () => {
     await settle()
     const screen = r.container.querySelector('.gcs-set.jelly-settings') as HTMLElement
     expect(screen.dataset.pager).toBe('1')
-    expect(r.container.querySelectorAll('.gcs-set-row')).toHaveLength(10)
+    expect(r.container.querySelectorAll('.gcs-set-row')).toHaveLength(11)
     await press('gp:r1')
     expect((r.container.querySelector('.gcs-set-page') as HTMLElement).dataset.cat).toBe('bluetooth')
   })

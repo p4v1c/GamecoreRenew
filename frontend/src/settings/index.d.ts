@@ -75,6 +75,13 @@ declare module '*/settings/system' {
   ): (props: { active: boolean; onLeave: () => void }) => import('react').ReactNode
 }
 
+declare module '*/settings/discord' {
+  export function createDiscordPage(
+    sdk: unknown,
+    Rows: unknown,
+  ): (props: { active: boolean; onLeave: () => void }) => import('react').ReactNode
+}
+
 declare module '*/settings/rows' {
   export function createRows(sdk: unknown): unknown
 }

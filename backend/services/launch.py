@@ -399,6 +399,11 @@ def is_launching() -> bool:
     return _launching
 
 
+def closed() -> str:
+    """Why nothing new may take the screen just now, or "" when it may."""
+    return _gate_reason or ("A game is still starting" if _launching else "")
+
+
 def close_gate(reason: str) -> None:
     """Refuse every new launch with `reason` until `open_gate()`."""
     global _gate_reason
@@ -412,15 +417,18 @@ def open_gate() -> None:
 
 async def launch(system: dict, system_id: str, rom_path: str, game_key: str) -> dict:
     """Launch `rom_path` (or the app) for `system`. Raises LaunchRefused."""
+    from . import discord       # it asks this module whether a game is starting
     global _launching
-    if _gate_reason:
-        raise LaunchRefused(409, _gate_reason)
+    if reason := closed():
+        raise LaunchRefused(409, reason)
     # Checked and claimed with no await between: a second launch slipping past
     # ran _prepare over the first, then released the running game's saves.
-    if _launching or process_manager.is_foreground:
+    if process_manager.is_foreground:
         raise LaunchRefused(409, "A game is already running")
     _launching = True
     try:
+        # Opened since the press that asked for this game. One pad, one screen.
+        await discord.hide(resume=False)
         return await _launch(system, system_id, rom_path, game_key)
     finally:
         _launching = False

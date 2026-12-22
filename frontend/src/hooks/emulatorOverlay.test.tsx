@@ -37,8 +37,28 @@ afterEach(() => {
   cleanup()
   delete (window as unknown as { gamecore?: unknown }).gamecore
   useStore.setState({ sessionGameKey: null, sessionSystemId: null,
-                      backgroundSessions: [] })
+                      backgroundSessions: [], discordOpen: false })
   vi.restoreAllMocks()
+})
+
+describe('the interface stays where it was while Discord is open', () => {
+  it('hidden over a suspended game, until Discord closes', () => {
+    mount()
+    setState({ sessionGameKey: 'Zelda.iso', sessionSystemId: 'dolphin' })
+    setState({ discordOpen: true })
+    setState({ sessionGameKey: null, sessionSystemId: null, backgroundSessions: [HELD] })
+    // Shown now, it would cover Discord and ignore the pad.
+    expect(screenClaim).toHaveBeenLastCalledWith(true)
+    setState({ discordOpen: false })
+    expect(screenClaim).toHaveBeenLastCalledWith(false)
+  })
+
+  it('on the screen when Discord opens from it', () => {
+    mount()
+    setState({ discordOpen: true })
+    // Hidden now, it would leave a bare desktop until Discord's window comes.
+    expect(screenClaim).not.toHaveBeenCalledWith(true)
+  })
 })
 
 describe('the bezel follows the session on the screen', () => {

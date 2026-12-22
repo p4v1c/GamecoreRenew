@@ -182,14 +182,14 @@ directions.
 ## The gamepad browser
 
 `electron/browser/` is a second Electron app, run by the backend on the UI's own
-Electron: the Browser tile and the Wi-Fi sign-in page. `main.js` opens
+Electron: the Browser tile, the Wi-Fi sign-in page and Discord. `main.js` opens
 one fullscreen window holding `host.html`, which holds the page in a `<webview>`.
 `host.js` turns the pad into a cursor, a scroll wheel, clicks and a virtual
 keyboard (`clavier-ps5.js`); `guest-preload.js` runs in every page and reports
 when a text field takes the focus. R3 asks it what the field holds before the
 keyboard opens: a chat empties its box without an event once a message is sent.
 
-`permissions.js` answers every permission request. Electron
+`permissions.js` answers every permission request, in every mode. Electron
 grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and
 storage, and nothing else.
@@ -200,6 +200,33 @@ one page: anything else is an advert, and it would replace what is being read. A
 form sent to a new window loses its data, and a sign-in that reports back to the
 page that opened it does not complete. The `<webview>` needs `allowpopups`, or
 Electron drops the request before `main.js` hears of it.
+
+### Discord mode
+
+`--discord` keeps the same window on Discord, driven by
+[`services/discord.py`](04-backend-services.md#discordpy--discord-over-the-game).
+`discord.js` holds what differs:
+
+- **Its own profile**, `~/.config/gamecore-discord`, where the sign-in lives.
+  Two processes on one profile lose what the second one saves.
+- **Hidden, never closed.** A closed window ends the call. Hidden, the page
+  stops drawing and stops reading the pad, and the sound goes on. Shown again, it
+  ignores a button that is already down: it was pressed for the game.
+- **It stays on Discord.** Another page in the view would end the call, so links
+  out of it, new windows and downloads are refused with a message. Frames inside
+  Discord (captchas, video embeds) may load other sites.
+- **The microphone is allowed, for Discord's own pages only.** Never the camera
+  or the screen.
+- **○ is Escape, △ is Enter, □ is a right click** (a person's volume in a call
+  is only in that menu). Finishing a message on the virtual keyboard sends it.
+  The keyboard opens when the box itself was clicked: Discord moves the focus
+  there on every channel opened.
+- **It recovers by itself**, since no button reloads the page. Discord that cannot
+  be reached is tried again every 5 s; a page that crashes ends the process, so
+  the game comes back and the next opening starts afresh.
+
+It leaves with `app.exit()` when stdin closes: Discord in a call answers a
+polite quit with "are you sure?".
 
 ## Backend fallback
 

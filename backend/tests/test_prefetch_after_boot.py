@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO))
 
 import pytest
 
-from backend.services import prefetch
+from backend.services import discord, prefetch  # noqa: E402
 
 SYSTEM = {"id": "ppsspp", "kind": "emulator", "romsPath": "emu/ppsspp/"}
 
@@ -179,8 +179,10 @@ def test_the_home_screen_boots_without_competition(monkeypatch, wired):
 
 # ── The one the queue makes necessary ────────────────────────────────────────
 
-def test_nothing_is_fetched_while_a_game_is_running(monkeypatch, wired):
-    """Adding a ROM must not set off a download burst under someone's session.
+@pytest.mark.parametrize("on_screen", ["a game", "Discord"])
+def test_nothing_is_fetched_while_a_game_is_running(monkeypatch, wired, on_screen):
+    """Adding a ROM must not set off a download burst under someone's session,
+    nor under the call they paused it for.
 
     Deferred rather than throttled: nobody is looking at the library while a
     game is on screen, so the work has no deadline — and the box plays over the
@@ -191,9 +193,10 @@ def test_nothing_is_fetched_while_a_game_is_running(monkeypatch, wired):
     class FakePM:
         @property
         def is_foreground(self):
-            return playing["yes"]
+            return on_screen == "a game" and playing["yes"]
 
     monkeypatch.setattr(prefetch, "process_manager", FakePM())
+    monkeypatch.setattr(discord, "is_open", lambda: on_screen == "Discord" and playing["yes"])
 
     async def scenario():
         worker = asyncio.create_task(prefetch.run())

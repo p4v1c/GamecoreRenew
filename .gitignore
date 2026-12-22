@@ -92,6 +92,7 @@ config/auth_secret
 # machine's choice on every install, and an update would overwrite the
 # player's. The backend treats a missing file as "default theme".
 config/theme.json
+config/discord.json
 # Who plays on this box: the player's own, like theme.json.
 config/profiles/
 # Measured bezel holes, keyed by ABSOLUTE path. Pure cache — the backend

@@ -480,9 +480,6 @@ async def disconnect_wifi():
 # network reads as "offline" and nobody is told anything.
 PORTAL_SETTLE_S = 3.0
 
-# GameCore's own gamepad browser — the Browser app's tile points here too.
-PORTAL_ELECTRON = "electron/node_modules/electron/dist/electron"
-PORTAL_APP = "electron/browser"
 PORTAL_ID = "wifi-portal"
 
 
@@ -507,10 +504,7 @@ async def portal_open():
     # The browser is part of GameCore itself (electron/browser, on the UI's own
     # Electron), never the optional Browser app: getting online in a hotel
     # must not depend on a tile somebody chose to install.
-    root = paths.GAMECORE_ROOT
-    electron, app_dir = root / PORTAL_ELECTRON, root / PORTAL_APP
-    if not electron.exists() or not (app_dir / "main.js").exists():
-        raise HTTPException(424, "GameCore's browser is missing from this install — update GameCore")
+    electron, app_dir = paths.browser_app()
     args = " ".join(shlex.quote(a) for a in (
         str(app_dir), result["url"],
         # Where to ask whether we are online yet: it closes itself then.

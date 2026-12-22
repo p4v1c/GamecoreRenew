@@ -61,5 +61,12 @@ module.exports = function rig(search = '') {
     kb: elements.kb, field, page, sent, frame,
     down: (button) => { buttons[button].pressed = true; frame() },
     up: (button) => { buttons[button].pressed = false; frame() },
+    // The page stops drawing in between, so no frame sees what the pad did.
+    hiddenWhile: (button) => {
+      document.emit('visibilitychange')
+      buttons[button].pressed = true
+      document.emit('visibilitychange')
+      frame()
+    },
   }
 }

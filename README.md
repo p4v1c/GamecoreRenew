@@ -388,6 +388,7 @@ GameCore is designed for full gamepad control — no mouse or keyboard needed.
 | B / Circle | Back |
 | Start / Options | Open Settings; on a game in the library, open that game's options (bezel) |
 | Guide / PS, twice | In a game: suspend it and return to GameCore. In the menu: manage suspended games |
+| Guide / PS, held | Open or close [Discord](#discord), once it is turned on in Settings |
 | Select / Share | Open Power menu, which also lists suspended games |
 
 L2 and R2 belong to the theme (Shelf turns and restacks its boxes with them);
@@ -413,6 +414,30 @@ pad alone.
 | L2 / R2 | Zoom out / in |
 | Start | Show or hide the button hints |
 | Start + Select, held | Close it |
+
+### Discord
+
+Turn it on in **Settings → Discord**, then press **Connect my account** and scan
+the code with the Discord app on your phone (or type your password).
+
+From then on, **hold the Guide / PS button** in a game or in the menu. The game
+pauses and Discord opens over it; hold the button again to go back to the game.
+A call goes on while you play. Pressing Guide / PS twice in Discord goes to the
+GameCore menu instead, with the game suspended.
+
+| In Discord | Action |
+|--------|--------|
+| Left stick, A / Cross | Move the cursor, click |
+| Right stick | Scroll |
+| Click a text box, or R3 | Open the virtual keyboard; finishing a message sends it |
+| X / Square | Right click: a person's volume in a call, message options |
+| Y / Triangle | Enter |
+| B / Circle | Escape |
+
+- An online game may drop you while it is paused.
+- In a call the microphone stays on while you play (voice activity): mute
+  yourself in Discord. There is no push-to-talk, camera or screen sharing.
+- Links, downloads and file uploads do not open from Discord.
 
 ### Nintendo DS with friends
 
@@ -445,6 +470,7 @@ Open Settings from the top-right icon or press **Start** on the controller.
 - **System**: update, standby and screensaver timers, wait for the TV after
   waking, logs, storage
 - **Profiles**: who plays on this box: add, rename, recolour, delete, switch
+- **Discord**: turn it on and connect your account; see [Discord](#discord)
 
 **Profiles.** A box starts with no profiles and behaves exactly as before:
 controllers are P1 to P4. **Settings → Profiles → Set up profiles** names the
@@ -1032,7 +1058,7 @@ config/           never touched by OTA. Two kinds of file live here:
                     every install — systems.json, apps.json, overlays.json
                   · per-box state, never in git — auth.json, auth_secret,
                     addons.json, standby.json, theme.json, session.json,
-                    playtime.db
+                    discord.json, playtime.db
   themes/         installed themes — an update adds ones you do not have,
                   and never touches ones you do
 assets/           logos/, overlays/
