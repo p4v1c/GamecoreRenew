@@ -28,7 +28,9 @@ than no map.
 | `release.yml`, `update/`, OTA content | `docs/architecture/13-release-and-ota.md` |
 | theme SDK / `config/themes/**` | `docs/themes/README.md` |
 | tests, markers, conftest | `docs/TESTING.md` |
-| user-visible feature | `README.md` (user manual) + `CHANGELOG.md` |
+| user-visible feature | `README.md` (user manual) + `docs/index.html` (the website) + `CHANGELOG.md` |
+| a theme's look (home, controller screen) | re-shoot the website and README images, then look at each one: `node .claude/skills/gamecore-legibility/scripts/shoot-site.mjs --themes <id>` |
+| a system, an app or a theme added or removed | the counts, tables and gallery in `docs/index.html` and `README.md` |
 | a session's decisions / measurements | new `docs/reports/<topic>-YYYY-MM-DD.md` + row in `docs/reports/README.md` |
 
 New area with no home? Add a numbered file in `docs/architecture/` and a row

@@ -1,7 +1,9 @@
 # GameCore
 
-A retro gaming frontend built for kiosk / living-room use.  
-React + Electron shell + FastAPI backend — plug in a controller and play.
+A living-room console for Arch Linux, built around the recent consoles (PS3,
+PS4, Switch, Wii U, Xbox 360), with 30 more systems and your PC games beside
+them. React and Electron in front, a FastAPI backend behind: plug in a
+controller and play.
 
 ![GameCore in the Orbit theme: a Nintendo 3DS picked in a row of consoles](docs/img/themes/orbit-home.webp)
 
@@ -20,16 +22,19 @@ Website: [p4v1c.github.io/GamecoreRenew](https://p4v1c.github.io/GamecoreRenew/)
 3. [Installation (device)](#installation-device)
 4. [Uninstallation](#uninstallation)
 5. [Development setup](#development-setup)
-5. [First launch](#first-launch)
-6. [Adding ROMs](#adding-roms)
-7. [Controller navigation](#controller-navigation)
-8. [Settings & Wi-Fi](#settings--wi-fi)
-9. [Themes](#themes)
-10. [Overlays (bezels)](#overlays-bezels)
-11. [OTA updates](#ota-updates)
-12. [Adding an emulator or an app](#adding-an-emulator-or-an-app)
-13. [Living-room box setup](#living-room-box-setup)
-14. [Project structure](#project-structure)
+6. [First launch](#first-launch)
+7. [Adding ROMs](#adding-roms)
+8. [Controller navigation](#controller-navigation)
+9. [Settings & Wi-Fi](#settings--wi-fi)
+10. [Themes](#themes)
+11. [Addons](#addons)
+12. [Overlays (bezels)](#overlays-bezels)
+13. [Cover art and game media](#cover-art-and-game-media)
+14. [Standby](#standby)
+15. [OTA updates](#ota-updates)
+16. [Adding an emulator or an app](#adding-an-emulator-or-an-app)
+17. [Living-room box setup](#living-room-box-setup)
+18. [Project structure](#project-structure)
 
 ---
 
@@ -38,7 +43,9 @@ Website: [p4v1c.github.io/GamecoreRenew](https://p4v1c.github.io/GamecoreRenew/)
 GameCore is a full-screen game launcher designed to run on a dedicated machine connected to a TV.  
 You navigate with a gamepad, launch emulators, and never touch a keyboard.
 
-**Supported emulators (out of the box):**
+**Systems:** 35 emulated systems, plus PC games through Lutris. These have an
+emulator of their own; 17 older ones run through RetroArch.
+[Adding ROMs](#adding-roms) lists them all, with the folder and file types for each.
 
 | ID | Emulator | System |
 |----|----------|--------|
@@ -57,6 +64,7 @@ You navigate with a gamepad, launch emulators, and never touch a keyboard.
 | `gba` | mGBA | Game Boy Advance |
 | `melonds` | melonDS | Nintendo DS |
 | `gopher64` | Rosalie's Mupen GUI (Mupen64Plus core) | Nintendo 64 |
+| `snes9x` | Snes9x | Super Nintendo |
 | `xenia` | Xenia Canary | Xbox 360 |
 | `shadps4` | shadPS4 | PlayStation 4 |
 
@@ -120,22 +128,25 @@ What the installer does:
 - Creates a Python virtual environment and installs backend dependencies
 - Builds the React frontend, installs Node modules for Electron
 - Creates the Linux user you named (or reuses it if it exists)
-- Configures SDDM auto-login into that user's **KDE Plasma X11 session**, with
-  the GameCore kiosk drawn over it
+- Configures SDDM auto-login into **GameCore's own X11 session** (`gamecore`,
+  with KWin as its window manager); KDE Plasma stays installed as the desktop
+  you can leave to
 - Registers two systemd services: `gamecore-backend` and `gamecore-ui`
 - The machine boots straight into GameCore after a reboot
 
-Closing GameCore from Settings → Desktop drops you on that Plasma desktop. To
-keep the desktop across reboots — and put the kiosk back later:
+**Return to desktop** in the Power menu takes you to
+the Plasma desktop. To choose which session the box logs into at boot:
 
 ```bash
-sudo gamecore-session-select desktop     # kiosk off, it stops starting at boot
-sudo gamecore-session-select gamecore    # kiosk back on
+sudo gamecore-session-select desktop     # boot into the desktop from now on
+sudo gamecore-session-select gamecore    # boot into GameCore again
+sudo gamecore-session-select desktop --restart-dm   # …and apply it now
 gamecore-session-select status           # which mode, and the sessions available
 ```
 
-There is one session, so this changes no login configuration: it enables or
-disables `gamecore-ui.service`, nothing else.
+It rewrites the SDDM auto-login (`/etc/sddm.conf.d/zz-gamecore-autologin.conf`)
+and remembers the desktop session the box used before, so `desktop` goes back
+to it.
 
 Verify an install from the outside — it changes nothing:
 
@@ -226,12 +237,11 @@ Set both to `false` before deploying to a device.
 
 ## First launch
 
-On first boot the splash screen appears, then the **Home** screen.
+On first boot the theme's boot animation plays, then its **Home** screen. A
+new box starts on Shelf (see [Themes](#themes)). Home shows your consoles; pick
+one to open its library.
 
-- **Home** — shows your recently played games and quick-launch apps
-- **Library** — full list of all systems and their ROMs, navigate with the D-pad
-
-If no ROMs are found, the library will be empty until you add some (see below).
+A console with no games shows an empty library until you add some (see below).
 
 ---
 
@@ -307,12 +317,12 @@ regenerated from `install/generated/systems.json.dist` on every install;
 
 ### PC games (Lutris)
 
-Tick **PC** in the installer (or install it from Settings → Catalog). That brings
+Tick **PC** in the installer (or install it from Settings → Emulators & apps). That brings
 Lutris (Flatpak), gamemode, and within a minute of the next login the latest
 GE-Proton, set as Lutris's default with DXVK, VKD3D, esync, fsync and gamemode on.
 
-Games are installed in Lutris itself, which needs a mouse and keyboard: Settings →
-Desktop, open **Lutris** from the menu, install the game (a GOG offline installer,
+Games are installed in Lutris itself, which needs a mouse and keyboard: Power
+menu → Return to desktop, open **Lutris** from the menu, install the game (a GOG offline installer,
 itch.io, Epic or GOG through Lutris's sources, a disc), then come back to GameCore.
 The first time Lutris opens it downloads its own runtime (umu, DXVK); let it
 finish. New games install to `emu/lutris-games/` unless you choose another folder.
@@ -386,6 +396,24 @@ the buttons above do the same thing on every theme.
 A pad whose Guide button never reaches the box can hold **Start + Select** for
 a second to leave a game, and reach suspended games from the Power menu.
 
+### The Browser app
+
+Install **Browser** from Settings → Emulators & apps to open any website with the
+pad alone.
+
+| In the Browser | Action |
+|--------|--------|
+| Left stick, A / Cross | Move the cursor, click |
+| Right stick | Scroll |
+| Click a text box, or R3 | Open the virtual keyboard |
+| B / Circle | Back; leaves a video's full screen |
+| Y / Triangle | Type an address or a search |
+| X / Square | Reload the page |
+| L1 / R1 | Previous / next page |
+| L2 / R2 | Zoom out / in |
+| Start | Show or hide the button hints |
+| Start + Select, held | Close it |
+
 ### Nintendo DS with friends
 
 Start a DS game with two to four controllers connected and each player gets
@@ -403,14 +431,20 @@ With one controller nothing changes.
 
 Open Settings from the top-right icon or press **Start** on the controller.
 
-- **Wi-Fi** — turn Wi-Fi on or off, scan and connect to networks. Turning it
-  off with no cable plugged in takes the box offline, so it asks for a second press
-- **Audio** — volume control
-- **Bluetooth** — pair controllers
-- **Themes** — change the look of the whole UI
-- **Update** — check for and apply OTA updates
-- **System** — reboot / shutdown
-- **Profiles** — who plays on this box: add, rename, recolour, delete, switch
+- **Wi-Fi**: turn Wi-Fi on or off, scan and connect to networks. Turning it
+  off with no cable plugged in takes the box offline, so it asks for a second press.
+  A network with a sign-in page (hotel, train) opens it in the gamepad browser,
+  which closes once you are online
+- **Bluetooth**: pair controllers
+- **Display**: resolution, refresh rate and interface scale, reverted unless you keep them
+- **Audio**: volume and interface sounds
+- **Controllers**: automatic controller setup per emulator, rumble
+- **Emulators & apps**: install or remove a system or an app from the catalogue
+- **BIOS**: which files each system needs, and which are missing
+- **Themes**: change the look of the whole UI
+- **System**: update, standby and screensaver timers, wait for the TV after
+  waking, logs, storage
+- **Profiles**: who plays on this box: add, rename, recolour, delete, switch
 
 **Profiles.** A box starts with no profiles and behaves exactly as before:
 controllers are P1 to P4. **Settings → Profiles → Set up profiles** names the
@@ -457,7 +491,7 @@ Five themes ship with the box. Same screens, same pad controls, different looks.
 
 | Jelly: a cyan playground in jelly tiles |
 |---|
-| ![Jelly theme consoles](docs/img/themes/jelly-home.webp) |
+| ![Jelly theme home](docs/img/themes/jelly-home.webp) |
 | ![Jelly theme controller screen](docs/img/themes/jelly-controller.webp) |
 
 In Jelly, focus a game in Collection and press **Options** to choose its overlay. On Play and Consoles, Options opens Settings. The game options menu is also available in a console's library.
@@ -815,7 +849,7 @@ If no key is set, the scraper silently falls back to libretro only.
 
 ## Standby
 
-After a configurable idle time (Settings → Standby), GameCore shows a
+After a configurable idle time (Settings → System → Standby mode), GameCore shows a
 screensaver (Orbit and Shelf: a room at night where a CRT plays short videos
 of the games you play most; Jelly: your covers floating in jellies on the cyan
 floor, one of them growing now and then to play its game's video; other
@@ -864,7 +898,7 @@ paired Bluetooth pads by itself, at every boot and after an update.
 
 ## OTA updates
 
-Via the UI: **Settings → Update → Check for update → Install**
+Via the UI: **Settings → System → System update**
 
 Or manually on the device:
 ```bash
