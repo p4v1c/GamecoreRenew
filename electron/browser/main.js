@@ -1,5 +1,5 @@
 // GameCore Browser — fenêtre plein écran ; toute la logique manette vit dans host.js.
-const { app, BrowserWindow, session } = require('electron')
+const { app, BrowserWindow, desktopCapturer, screen, session } = require('electron')
 const path = require('path')
 const links = require('./links.js')
 const permissions = require('./permissions.js')
@@ -21,7 +21,8 @@ const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) ||
 app.whenReady().then(() => {
   const web = session.fromPartition('persist:web')
   web.setUserAgent(app.userAgentFallback)
-  permissions.guard(web, discord?.isDiscord)
+  let pressed = () => false     // in Discord, just now
+  permissions.guard(web, discord?.isDiscord, (url) => !!discord?.isDiscord(url) && pressed())
   const win = new BrowserWindow({
     fullscreen: !process.env.GCB_WINDOWED,
     width: 1920, height: 1080,
@@ -33,16 +34,18 @@ app.whenReady().then(() => {
   if (process.env.GCB_DEBUG) win.webContents.on('console-message', (_e, _l, msg) => console.log('[host]', msg))
   const say = (text) => win.webContents.executeJavaScript(`toast(${JSON.stringify(text)}, 3000)`).catch(() => {})
   const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
+  discord?.shareScreen(web, { win, screen, desktopCapturer })
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
     pointer.throughRouter(win.webContents, guest)
-    if (discord) return discord.confine(guest, {
+    if (!discord) return links.openHere(guest)
+    pressed = links.presses(guest)
+    discord.confine(guest, {
       tell,
       refused: () => say('Lien non ouvert : cette fenêtre reste sur Discord'),
       // The backend gives the game back, and the next opening starts afresh.
       crashed: () => app.exit(1),
     })
-    links.openHere(guest)
   })
   win.webContents.on('will-attach-webview', (_e, prefs, params) => {
     prefs.preload = path.join(__dirname, 'guest-preload.js')   // seul preload autorisé dans la page

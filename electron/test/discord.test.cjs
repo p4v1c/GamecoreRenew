@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { PassThrough } = require('node:stream')
 const { test } = require('node:test')
-const { isDiscord, account, drive, confine } = require('../browser/discord.js')
+const { isDiscord, account, drive, confine, shareScreen } = require('../browser/discord.js')
 
 const settle = () => new Promise((done) => setImmediate(done))
 const event = (more = {}) => ({ stopped: false, preventDefault() { this.stopped = true }, ...more })
@@ -101,4 +101,21 @@ test('the view stays on Discord, but what is embedded in it may go anywhere', ()
 
   guest.emit('render-process-gone', {}, { reason: 'oom' })
   assert.equal(crashed, 1, 'a dead page has no way back by itself')
+})
+
+test('sharing shows the whole screen the console plays on, without asking which', async () => {
+  const session = { setDisplayMediaRequestHandler(fn) { this.asks = fn } }
+  const win = { getBounds: () => 'the television' }
+  const screen = { getDisplayMatching: (where) => ({ id: where === 'the television' ? 60 : 1 }) }
+  let screens = Promise.resolve([{ id: 'screen:1:0', display_id: '1' }, { id: 'screen:2:0', display_id: '60' }])
+  shareScreen(session, { win, screen, desktopCapturer: { getSources: () => screens } })
+  const shared = () => new Promise((done) => session.asks({}, done))
+
+  assert.equal((await shared()).video.id, 'screen:2:0')
+  screens = Promise.resolve([{ id: 'screen:0:0', display_id: '' }])
+  assert.equal((await shared()).video.id, 'screen:0:0', 'one that does not say which it is')
+  for (const none of [Promise.resolve([]), Promise.reject(new Error('Failed to get sources.'))]) {
+    screens = none
+    assert.equal(await shared(), null, 'refused: an error here would open a dialog no pad can close')
+  }
 })

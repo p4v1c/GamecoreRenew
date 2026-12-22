@@ -34,6 +34,10 @@ are the auto-incremented tags.
   stick still moves now clicks it. It used to freeze every click in the page
   until Discord or the Browser was started again.
 
+- Discord: you can share your screen in a call. Your friends see everything the
+  console shows, the game included, and still do when Discord is behind the game.
+  Without the sound for now.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.

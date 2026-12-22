@@ -234,8 +234,15 @@ Electron drops the request before `main.js` hears of it.
 - **It stays on Discord.** Another page in the view would end the call, so links
   out of it, new windows and downloads are refused with a message. Frames inside
   Discord (captchas, video embeds) may load other sites.
-- **The microphone is allowed, for Discord's own pages only.** Never the camera
-  or the screen.
+- **The microphone is allowed, for Discord's own pages only.** Never the camera.
+- **The screen can be shared, the game included.** There is no picker, which no
+  pad could answer: the page gets the whole screen the window is on. Only
+  Discord's own page may ask, never a frame, within 5 s of a press on it, one
+  share for one press. `permissions.js` checks all of that, because the older way
+  to capture a screen (`chromeMediaSource`) asks nothing else. It goes on while
+  Discord is hidden. Chromium encodes it on the processor: 720p took one and a
+  half cores on a busy laptop. Without the sound: Chromium could only take all
+  that the console plays, and friends would hear themselves.
 - **○ is Escape, △ is Enter, □ is a right click** (a person's volume in a call
   is only in that menu). Finishing a message on the virtual keyboard sends it.
   The keyboard opens when the box itself was clicked: Discord moves the focus

@@ -86,4 +86,20 @@ function confine(guest, { tell, refused, crashed }) {
   guest.on('render-process-gone', crashed)
 }
 
-module.exports = { START, isDiscord, account, prepare, drive, confine }
+/**
+ * What a page that may share the screen gets (permissions.js): all of it, so
+ * the game is seen. No pad could answer a picker.
+ *
+ * No sound: Chromium can only take all that the console plays, and friends
+ * would hear themselves.
+ */
+function shareScreen(session, { win, screen, desktopCapturer }) {
+  session.setDisplayMediaRequestHandler(async (_request, answer) => {
+    const { id } = screen.getDisplayMatching(win.getBounds())
+    const screens = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).catch(() => [])
+    const video = screens.find((s) => s.display_id === String(id)) || screens[0]
+    answer(video ? { video } : null)
+  })
+}
+
+module.exports = { START, isDiscord, account, prepare, drive, confine, shareScreen }

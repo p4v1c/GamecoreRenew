@@ -436,7 +436,10 @@ GameCore menu instead, with the game suspended.
 
 - An online game may drop you while it is paused.
 - In a call the microphone stays on while you play (voice activity): mute
-  yourself in Discord. There is no push-to-talk, camera or screen sharing.
+  yourself in Discord. There is no push-to-talk or camera.
+- Sharing your screen shows all of it, whatever you do next: the game, the menus,
+  and what you type on the virtual keyboard. Your friends see it without the
+  sound, and it uses the processor while you play.
 - Links, downloads and file uploads do not open from Discord.
 
 ### Nintendo DS with friends
