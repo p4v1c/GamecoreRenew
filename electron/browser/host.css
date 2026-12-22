@@ -2,6 +2,8 @@
 * { box-sizing:border-box; }
 /* Popovers = couche du dessus : restent visibles par-dessus une vidéo en plein écran. */
 [popover] { margin:0; padding:0; border:0; inset:auto; overflow:visible; background:none; color:inherit; }
+/* Only drawn over the page: a click there is for the page, a hidden help bar included. */
+[popover], #progress { pointer-events:none; }
 html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color:var(--txt);
   font:500 22px/1.3 "Inter","Noto Sans","DejaVu Sans",sans-serif; cursor:none; user-select:none; }
 #wv { position:absolute; background:#fff; left:0; top:0; width:100%; height:100%; transition:height .18s ease; }
@@ -10,7 +12,7 @@ html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color
 #progress.on { opacity:1; width:70%; transition:width 6s cubic-bezier(.1,.7,.2,1), opacity .2s; }
 #progress.done { opacity:0; width:100%; }
 
-#cursor { position:fixed; left:0; top:0; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; z-index:50; pointer-events:none;
+#cursor { position:fixed; left:0; top:0; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:50%; z-index:50;
   background:rgba(255,255,255,.55); border:2px solid rgba(255,255,255,.95); box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.35);
   transition:width .12s, height .12s, margin .12s, background .12s, opacity .35s; will-change:transform; }
 #cursor.link { width:34px; height:34px; margin:-17px 0 0 -17px; background:rgba(255,255,255,.22); }

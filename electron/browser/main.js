@@ -3,6 +3,7 @@ const { app, BrowserWindow, session } = require('electron')
 const path = require('path')
 const links = require('./links.js')
 const permissions = require('./permissions.js')
+const pointer = require('./pointer.js')
 
 // `--discord`: the same window and pad control, kept on Discord and driven by the backend.
 const discord = process.argv.includes('--discord') ? require('./discord.js') : null
@@ -34,6 +35,7 @@ app.whenReady().then(() => {
   const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
+    pointer.throughRouter(win.webContents, guest)
     if (discord) return discord.confine(guest, {
       tell,
       refused: () => say('Lien non ouvert : cette fenêtre reste sur Discord'),

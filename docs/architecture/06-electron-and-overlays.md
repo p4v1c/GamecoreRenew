@@ -189,6 +189,14 @@ keyboard (`clavier-ps5.js`); `guest-preload.js` runs in every page and reports
 when a text field takes the focus. R3 asks it what the field holds before the
 keyboard opens: a chat empties its box without an event once a message is sent.
 
+`pointer.js` sends the cursor's moves and clicks through DevTools' `Input`
+domain, opened on GameCore's own window. `<webview>.sendInputEvent` reaches the
+page's process only, and a frame from another site (a captcha, a video) runs in
+another one: the click was lost. The router behind `Input` looks at the position
+alone, so `pointer.js` keeps a drag with whoever was pressed, as a mouse does.
+What `host.html` draws over the page needs `pointer-events: none`, or it takes
+the click. If DevTools cannot be opened, events go the old way.
+
 `permissions.js` answers every permission request, in every mode. Electron
 grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and

@@ -22,6 +22,10 @@ are the auto-incremented tags.
   paused game, and hold it again to go back. A call goes on while you play. It is
   driven like the Browser: stick cursor and virtual keyboard. Off by default.
 
+- Discord and Browser: the pad can now click and drag in a captcha, and in any
+  other frame that comes from another site. The click was lost, so nobody could
+  sign in to Discord when it asked for one.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.
