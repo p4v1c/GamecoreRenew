@@ -10,7 +10,7 @@ When the PS/guide button is pressed twice within DOUBLE_PRESS_WINDOW seconds
 
 Start+Select held together for CHORD_HOLD_S is the same escape, for the pads
 whose guide button the kernel never reports at all. It acts only while a game
-holds the screen — see ChordWatcher.
+holds the screen — see pad_gestures.ChordWatcher.
 
 Permissions: the process must be able to open /dev/input/event* files.
 Either add the user to the 'input' group OR deploy the udev rule from install.sh.
@@ -21,10 +21,11 @@ import logging
 import time
 
 from . import controller_profiles, controller_registry
-from .gamepad_devices import (EV_KEY, GUIDE_CODES, KEY_DOWN, KEY_RELEASE, _can_read,
+from .gamepad_devices import (EV_KEY, GUIDE_CODES, KEY_DOWN, _can_read,
                               _event_sort_key, _find_gamepad_devices, dup_indexes,
                               pads_by_key)
 from .input_activity import ActivityFilter
+from .pad_gestures import ChordWatcher
 
 log = logging.getLogger(__name__)
 
@@ -38,80 +39,6 @@ log = logging.getLogger(__name__)
 # exists for: SDL not yet seeing a Bluetooth pad that has just connected. A
 # DualShock 4's Ryujinx slot was lost exactly that way, and never recreated.
 PROFILE_RETRIES = 5
-
-# BTN_SELECT and BTN_START. Held together, they are the second way out of a
-# game — see ChordWatcher for why a pad needs one.
-BTN_SELECT = 0x13A
-BTN_START = 0x13B
-CHORD_CODES = frozenset({BTN_SELECT, BTN_START})
-
-# How long Start+Select must be held before it counts.
-#
-# Long enough that an emulator's own use of the two buttons cannot reach it by
-# accident, short enough that somebody trying to get out does not conclude it
-# is not working and let go. Both are live buttons inside a game, which is the
-# whole reason this is a hold and not a chord tapped once.
-CHORD_HOLD_S = 1.0
-
-
-class ChordWatcher:
-    """Start+Select, held together, as a second way back to the interface.
-
-    Some pads report no guide button at all — neither BTN_MODE nor
-    KEY_HOMEPAGE reaches the kernel — and on those the double-press gesture
-    does not exist, which leaves a player with no way out of a game whatsoever.
-    This is that way out.
-
-    Held rather than tapped, because Start and Select are both live buttons
-    inside a game and a tapped chord is something an emulator's own bindings
-    can produce by accident; a full second of both is not. And *because* it is
-    held, it needs a timer: evdev speaks only when something changes, so
-    nothing else would ever come back to ask whether the second had passed.
-
-    Per device, so the chord means one pad's two buttons — not Start on one
-    pad and Select on another in a two-player living room.
-    """
-
-    def __init__(self, fire):
-        self._fire = fire                       # async callable, run on completion
-        self._down: set[int] = set()
-        self._task: asyncio.Task | None = None
-        self._answering: asyncio.Task | None = None
-
-    def feed(self, event) -> None:
-        if event.type != EV_KEY or event.code not in CHORD_CODES:
-            return
-        if event.value == KEY_DOWN:
-            self._down.add(event.code)
-        elif event.value == KEY_RELEASE:
-            self._down.discard(event.code)
-        else:
-            return                              # autorepeat: nothing changed hands
-
-        if self._down == CHORD_CODES:
-            if self._task is None or self._task.done():
-                self._task = asyncio.create_task(self._hold())
-        else:
-            self.cancel()
-
-    async def _hold(self) -> None:
-        try:
-            await asyncio.sleep(CHORD_HOLD_S)
-        except asyncio.CancelledError:
-            return
-        # Re-read rather than trust the sleep: a release during it cancels the
-        # task, but a cancellation that arrives late must not still fire.
-        if self._down == CHORD_CODES:
-            # Out of cancel()'s reach: letting go of the buttons is the end of
-            # the gesture, not a request to stop half-way through its answer.
-            self._answering, self._task = self._task, None
-            await self._fire()
-
-    def cancel(self) -> None:
-        if self._task is not None and not self._task.done():
-            self._task.cancel()
-        self._task = None
-
 
 # Guide button must be pressed twice within this window (seconds) to trigger.
 DOUBLE_PRESS_WINDOW = 1.0
@@ -216,6 +143,31 @@ async def _on_guide_pressed() -> None:
     await _suspend_to_interface("guide", from_game=_guide_from_game)
 
 
+async def _suspend_running(pm, gesture: str) -> str:
+    """Freeze the session on the screen. Returns the `action` of `gp:guide`."""
+    try:
+        await pm.background()
+    except Exception:
+        # **Nothing is closed here, and that is the correction.**
+        #
+        # This used to fall back to `pm.kill()`, reasoning that a player must
+        # never be trapped in a game because the polite way out failed. The
+        # reasoning was right and the call was wrong: `kill()` with no
+        # argument means "the one on the screen, else the suspended one",
+        # and the way a suspend fails is that the foreground has *just
+        # exited*. So by the time the fallback ran there was frequently no
+        # foreground left, and it reached past it to destroy a suspended
+        # game the player had never pointed at.
+        #
+        # A failed suspend is not consent to end anything. And the premise
+        # was false anyway: if the signal did not land, the process is gone,
+        # so there is no game left to be trapped in.
+        log.exception("gamepad_monitor: could not suspend — session kept")
+        return "failed"
+    log.info("gamepad_monitor: suspended the running session (%s)", gesture)
+    return "backgrounded"
+
+
 async def _suspend_to_interface(gesture: str, foreground_only: bool = False,
                                 from_game: bool = False) -> None:
     """Give the screen back: freeze whatever is running, and say so.
@@ -252,27 +204,7 @@ async def _suspend_to_interface(gesture: str, foreground_only: bool = False,
     # game. What a theme draws is the session bar that follows.
     action = "home"
     if pm.is_foreground:
-        try:
-            await pm.background()
-            action = "backgrounded"
-            log.info("gamepad_monitor: suspended the running session (%s)", gesture)
-        except Exception:
-            # **Nothing is closed here, and that is the correction.**
-            #
-            # This used to fall back to `pm.kill()`, reasoning that a player must
-            # never be trapped in a game because the polite way out failed. The
-            # reasoning was right and the call was wrong: `kill()` with no
-            # argument means "the one on the screen, else the suspended one",
-            # and the way a suspend fails is that the foreground has *just
-            # exited*. So by the time the fallback ran there was frequently no
-            # foreground left, and it reached past it to destroy a suspended
-            # game the player had never pointed at.
-            #
-            # A failed suspend is not consent to end anything. And the premise
-            # was false anyway: if the signal did not land, the process is gone,
-            # so there is no game left to be trapped in.
-            action = "failed"
-            log.exception("gamepad_monitor: could not suspend — session kept")
+        action = await _suspend_running(pm, gesture)
     elif from_game:
         # Already suspended by the browser's view of the same presses. `home`
         # would open the session menu on a request to leave the game.

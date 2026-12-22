@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from backend.services import gamepad_monitor as gm    # noqa: E402
+from backend.services import pad_gestures as pg    # noqa: E402
 from backend.services.gamepad_devices import EV_ABS  # noqa: E402
 from backend.services import process_manager as pm    # noqa: E402
 
@@ -256,20 +257,20 @@ async def _settle():
 @pytest.fixture
 def chord(monkeypatch):
     """A ChordWatcher whose hold is instant, so a test is not a wait."""
-    monkeypatch.setattr(gm, "CHORD_HOLD_S", 0)
+    monkeypatch.setattr(pg, "CHORD_HOLD_S", 0)
     fired: list[int] = []
 
     async def fire():
         fired.append(1)
 
-    return types.SimpleNamespace(watcher=lambda: gm.ChordWatcher(fire), fired=fired)
+    return types.SimpleNamespace(watcher=lambda: pg.ChordWatcher(fire), fired=fired)
 
 
 def test_holding_start_and_select_together_fires_once(chord):
     async def scenario():
         w = chord.watcher()
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         await _settle()
         w.cancel()
 
@@ -282,10 +283,10 @@ def test_either_button_on_its_own_is_not_the_gesture(chord):
     player presses on purpose, and neither may be an escape by itself."""
     async def scenario():
         w = chord.watcher()
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
         await _settle()
-        w.feed(_key(gm.BTN_START, gm.KEY_RELEASE))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, pg.KEY_RELEASE))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         await _settle()
         w.cancel()
 
@@ -296,18 +297,18 @@ def test_either_button_on_its_own_is_not_the_gesture(chord):
 def test_letting_go_before_the_hold_is_up_cancels_it(monkeypatch):
     """The whole point of a hold: a player who taps both together while
     playing has not asked to leave the game."""
-    monkeypatch.setattr(gm, "CHORD_HOLD_S", 5)
+    monkeypatch.setattr(pg, "CHORD_HOLD_S", 5)
     fired: list[int] = []
 
     async def fire():
         fired.append(1)
 
     async def scenario():
-        w = gm.ChordWatcher(fire)
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w = pg.ChordWatcher(fire)
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         await _settle()
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_RELEASE))
+        w.feed(_key(pg.BTN_SELECT, pg.KEY_RELEASE))
         await _settle()
         w.cancel()
 
@@ -320,12 +321,12 @@ def test_an_autorepeat_is_not_a_second_press(chord):
     is down, and taking it for a press would re-arm the chord for ever."""
     async def scenario():
         w = chord.watcher()
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         await _settle()
         for _ in range(5):
-            w.feed(_key(gm.BTN_START, 2))
-            w.feed(_key(gm.BTN_SELECT, 2))
+            w.feed(_key(pg.BTN_START, 2))
+            w.feed(_key(pg.BTN_SELECT, 2))
         await _settle()
         w.cancel()
 
@@ -336,11 +337,11 @@ def test_an_autorepeat_is_not_a_second_press(chord):
 def test_holding_it_again_after_a_release_fires_again(chord):
     async def scenario():
         w = chord.watcher()
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         await _settle()
-        w.feed(_key(gm.BTN_START, gm.KEY_RELEASE))
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, pg.KEY_RELEASE))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
         await _settle()
         w.cancel()
 
@@ -351,7 +352,7 @@ def test_holding_it_again_after_a_release_fires_again(chord):
 def test_other_buttons_are_not_part_of_the_chord(chord):
     async def scenario():
         w = chord.watcher()
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
         w.feed(_key(BTN_SOUTH, gm.KEY_DOWN))
         w.feed(_key(EV_ABS, gm.KEY_DOWN))
         await _settle()
@@ -364,7 +365,7 @@ def test_other_buttons_are_not_part_of_the_chord(chord):
 def test_letting_go_does_not_undo_the_answer(monkeypatch):
     """The release always comes while the box is still answering: freezing a
     game and raising a window outlast a thumb."""
-    monkeypatch.setattr(gm, "CHORD_HOLD_S", 0)
+    monkeypatch.setattr(pg, "CHORD_HOLD_S", 0)
     steps: list[str] = []
 
     async def fire():
@@ -374,12 +375,12 @@ def test_letting_go_does_not_undo_the_answer(monkeypatch):
         steps.append("done")
 
     async def scenario():
-        w = gm.ChordWatcher(fire)
-        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        w = pg.ChordWatcher(fire)
+        w.feed(_key(pg.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(pg.BTN_SELECT, gm.KEY_DOWN))
         while not steps:
             await asyncio.sleep(0)
-        w.feed(_key(gm.BTN_SELECT, gm.KEY_RELEASE))
+        w.feed(_key(pg.BTN_SELECT, pg.KEY_RELEASE))
         for _ in range(6):
             await asyncio.sleep(0)
 

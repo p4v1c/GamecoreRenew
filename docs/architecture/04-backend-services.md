@@ -106,6 +106,10 @@ emulator owns the display.
 | `_on_guide_pressed()` | the double-press logic; the pair means what held the screen at its **first** press (`_guide_from_game`), then `_suspend_to_interface()` |
 | `_suspend_to_interface(gesture, foreground_only, from_game)` | suspends the foreground session and broadcasts `gp:guide` (`backgrounded`, `failed`, or `home` for a pair begun in the interface) |
 
+Start+Select held for a second (`ChordWatcher`) lives in `pad_gestures.py`: fed
+key events, it calls back once per hold, and letting go does not cancel an
+answer already under way.
+
 It also drives `controller_registry` on connect/disconnect,
 `controller_profiles.apply_profile()` / `release_profile()` for the pad's
 per-emulator configuration, and `standby.on_input()` — which is how a
