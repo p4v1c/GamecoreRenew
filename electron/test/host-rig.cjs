@@ -29,7 +29,8 @@ module.exports = function rig(search = '') {
   const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
   const sent = []
   const orders = target()
-  let next, now = 0
+  const timers = []
+  let next, now = 0, landsOn
 
   const field = {
     tagName: 'TEXTAREA', value: '', getAttribute: () => null, contains: () => true,
@@ -37,12 +38,12 @@ module.exports = function rig(search = '') {
   }
   const elements = {
     kb: element({ isOpen: false, open(shown) { this.isOpen = true; this.shown = shown } }),
-    wv: element({ sendInputEvent: ({ type }) => sent.push(type), send: (channel) => orders.emit(channel) }),
+    wv: element({ sendInputEvent: async ({ type }) => { sent.push(type); return landsOn }, send: (channel) => orders.emit(channel) }),
   }
   const document = target({ body: element(), getElementById: (id) => (elements[id] ??= element()) })
   run('host.js', {
     document, URLSearchParams, location: { search }, innerWidth: 1920, innerHeight: 1080, console,
-    performance: { now: () => now }, setTimeout() {}, clearTimeout() {}, addEventListener() {},
+    performance: { now: () => now }, setTimeout: (fn) => timers.push(fn), clearTimeout() {}, addEventListener() {},
     navigator: { getGamepads: () => [{ timestamp: 0, axes: [], buttons }] },
     requestAnimationFrame: (fn) => { next = fn },
   })
@@ -59,6 +60,10 @@ module.exports = function rig(search = '') {
   const frame = () => next(now += 16)
   return {
     kb: elements.kb, field, page, sent, frame,
+    // Where the next presses land, as pointer.js answers: 'page' or 'frame'.
+    landOn: (where) => { landsOn = where },
+    // Let what was put off happen, answers to a press included.
+    later: async () => { await new Promise(setImmediate); for (const fn of timers.splice(0)) fn() },
     down: (button) => { buttons[button].pressed = true; frame() },
     up: (button) => { buttons[button].pressed = false; frame() },
     // The page stops drawing in between, so no frame sees what the pad did.

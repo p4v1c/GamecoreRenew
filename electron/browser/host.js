@@ -36,7 +36,14 @@ let lastActive = performance.now()
 
 // ---------- sortie vers la page ----------
 function mouse(type, extra = {}) {
-  wv.sendInputEvent({ type, x: Math.round(cur.x), y: Math.round(cur.y), button: 'left', clickCount: 1, ...extra })
+  return wv.sendInputEvent({ type, x: Math.round(cur.x), y: Math.round(cur.y), button: 'left', clickCount: 1, ...extra })
+}
+async function press() {
+  cur.down = true
+  const at = lastClickAt = performance.now()
+  // In a captcha (pointer.js), it does not ask for the keyboard: the page often
+  // takes the focus back to its own field, and the keyboard would cover it all.
+  if (await mouse('mouseDown') === 'frame' && lastClickAt === at) lastClickAt = -Infinity
 }
 function key(code, char) {
   wv.sendInputEvent({ type: 'keyDown', keyCode: code })
@@ -155,7 +162,7 @@ function onPress(b) {
   }
   if (DISCORD && onDiscordPress(b)) return
   switch (b) {
-    case B.X: cur.down = true; lastClickAt = performance.now(); mouse('mouseDown'); break
+    case B.X: press(); break
     case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else if (PORTAL) window.close(); else toast('Début de l’historique'); break
     case B.TR: openKeyboard('url'); break
     case B.SQ: wv.reload(); break

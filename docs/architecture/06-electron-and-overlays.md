@@ -194,7 +194,9 @@ domain, opened on GameCore's own window. `<webview>.sendInputEvent` reaches the
 page's process only, and a frame from another site (a captcha, a video) runs in
 another one: the click was lost. The router behind `Input` looks at the position
 alone, so `pointer.js` does the rest of what a mouse does: a drag stays with
-whoever was pressed, and the page is told when the cursor goes into a frame.
+whoever was pressed, and the page is told when the cursor goes into a frame. It
+tells `host.js` where a press landed: a page often takes the focus back to its
+own field after a captcha, and that must not bring the keyboard up over it.
 What `host.html` draws over the page needs `pointer-events: none`, or it takes
 the click. If DevTools cannot be opened, events go the old way.
 

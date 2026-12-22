@@ -34,3 +34,22 @@ test('R3 opens the keyboard on what the field holds now', () => {
     assert.equal(kb.shown?.value, '', 'or the same message is sent twice')
   }
 })
+
+test('a press in a captcha does not bring the keyboard, wherever the page puts the focus next', async () => {
+  for (const mode of ['', '?discord=1']) {
+    const { kb, page, field, down, up, landOn, later } = rig(mode)
+    page.emit('mousedown', { target: field })       // the password was the last thing clicked in the page
+    landOn('frame')
+    down(CROSS)
+    page.emit('focusin', { target: field })         // the captcha is done: the page takes the focus back
+    await later()
+    assert.ok(!kb.isOpen, 'it would cover the captcha, or what follows it')
+
+    up(CROSS)
+    landOn('page')
+    down(CROSS)
+    page.emit('focusin', { target: field })
+    await later()
+    assert.ok(kb.isOpen, 'a press on the field itself still does')
+  }
+})

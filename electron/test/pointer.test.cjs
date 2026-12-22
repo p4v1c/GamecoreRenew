@@ -119,6 +119,12 @@ test('what the page is dragging stays the page\'s, over a frame too', async () =
   assert.equal(frame.length, 1, 'the next press is a new one')
 })
 
+test('a press says where it landed: the keyboard is only for the page\'s own', async () => {
+  const { send } = rig()
+  assert.equal(await send('mouseDown', 600, 400), 'frame')
+  assert.equal(await send('mouseDown', 100, 100), 'page')
+})
+
 test('no DevTools session: the page is still driven, as it was before', () => {
   const { send, page } = rig({ refuses: true })
   for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) send(type, 100, 100)

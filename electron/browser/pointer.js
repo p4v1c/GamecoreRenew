@@ -99,7 +99,8 @@ function throughRouter({ debugger: devtools }, guest, now = Date.now) {
     if (type === 'mouseUp') return send(event)
     const mine = press = {}
     boxAt(guest, event).then((box) => { mine.box = box }, () => { /* nothing there to hold it to */ })
-    return send(event)
+    await send(event)
+    return mine.byPage ? 'page' : 'frame'
   }
 }
 
