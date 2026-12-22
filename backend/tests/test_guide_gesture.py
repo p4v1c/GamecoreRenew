@@ -361,6 +361,32 @@ def test_other_buttons_are_not_part_of_the_chord(chord):
     assert chord.fired == []
 
 
+def test_letting_go_does_not_undo_the_answer(monkeypatch):
+    """The release always comes while the box is still answering: freezing a
+    game and raising a window outlast a thumb."""
+    monkeypatch.setattr(gm, "CHORD_HOLD_S", 0)
+    steps: list[str] = []
+
+    async def fire():
+        steps.append("begun")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        steps.append("done")
+
+    async def scenario():
+        w = gm.ChordWatcher(fire)
+        w.feed(_key(gm.BTN_START, gm.KEY_DOWN))
+        w.feed(_key(gm.BTN_SELECT, gm.KEY_DOWN))
+        while not steps:
+            await asyncio.sleep(0)
+        w.feed(_key(gm.BTN_SELECT, gm.KEY_RELEASE))
+        for _ in range(6):
+            await asyncio.sleep(0)
+
+    asyncio.run(scenario())
+    assert steps == ["begun", "done"]
+
+
 def test_the_chord_suspends_a_running_game(manager, guide):
     _resident(manager, game_key="zelda.iso", system_id="dolphin")
     asyncio.run(gm._suspend_to_interface("start+select", foreground_only=True))

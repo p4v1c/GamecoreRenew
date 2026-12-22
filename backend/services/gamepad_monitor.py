@@ -76,6 +76,7 @@ class ChordWatcher:
         self._fire = fire                       # async callable, run on completion
         self._down: set[int] = set()
         self._task: asyncio.Task | None = None
+        self._answering: asyncio.Task | None = None
 
     def feed(self, event) -> None:
         if event.type != EV_KEY or event.code not in CHORD_CODES:
@@ -101,6 +102,9 @@ class ChordWatcher:
         # Re-read rather than trust the sleep: a release during it cancels the
         # task, but a cancellation that arrives late must not still fire.
         if self._down == CHORD_CODES:
+            # Out of cancel()'s reach: letting go of the buttons is the end of
+            # the gesture, not a request to stop half-way through its answer.
+            self._answering, self._task = self._task, None
             await self._fire()
 
     def cancel(self) -> None:
