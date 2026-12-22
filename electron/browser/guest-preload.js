@@ -1,5 +1,8 @@
 // Tourne dans chaque page web : signale au navigateur quand un champ texte prend le focus.
 const { ipcRenderer } = require('electron')
+// It runs in the page's frames too, for the drags below. The rest is the page's
+// only: host.js would take a frame's field for one of the page's.
+const tell = (...said) => { if (window.top === window) ipcRenderer.sendToHost(...said) }
 
 const EDIT_TYPES = /^(text|search|email|url|tel|password|number|)$/
 function editable(el) {
@@ -15,7 +18,7 @@ const text = el => 'value' in el ? el.value : el.textContent.replace(/\uFEFF/g, 
 let clicked = null
 addEventListener('mousedown', e => { clicked = e.target }, true)
 function report(kind, el) {
-  ipcRenderer.sendToHost(kind, {
+  tell(kind, {
     clicked: el.contains(clicked),
     type: (el.getAttribute && el.getAttribute('type')) || el.tagName.toLowerCase(),
     value: text(el),
@@ -23,21 +26,32 @@ function report(kind, el) {
     rect: (({ left, top, bottom }) => ({ left, top, bottom }))(el.getBoundingClientRect()),
   })
 }
-// shortcut: seul le document principal est suivi (pas les iframes) ; activer nodeIntegrationInSubFrames si un site en a besoin.
 addEventListener('focusin', e => { if (editable(e.target)) report('edit-focus', e.target) }, true)
 addEventListener('click', e => { const a = document.activeElement; if (editable(a)) report('edit-focus', a) }, true)
-addEventListener('focusout', e => { if (editable(e.target)) setTimeout(() => { if (!editable(document.activeElement)) ipcRenderer.sendToHost('edit-blur') }, 50) }, true)
-addEventListener('input', e => { if (editable(e.target)) ipcRenderer.sendToHost('edit-value', text(e.target)) }, true)
+addEventListener('focusout', e => { if (editable(e.target)) setTimeout(() => { if (!editable(document.activeElement)) tell('edit-blur') }, 50) }, true)
+addEventListener('input', e => { if (editable(e.target)) tell('edit-value', text(e.target)) }, true)
 // Asked before the keyboard reopens: a page changes its own field with no event (a chat, once a message is sent).
-ipcRenderer.on('edit-read', () => { const a = document.activeElement; if (editable(a)) report('edit-read', a); else ipcRenderer.sendToHost('edit-blur') })
+ipcRenderer.on('edit-read', () => { const a = document.activeElement; if (editable(a)) report('edit-read', a); else tell('edit-blur') })
 
 // Survol : nos mouseMove synthétiques arrivent comme de vrais mousemove ; on prévient l'hôte quand ça change.
 const CLICKABLE = 'a[href],button,input,textarea,select,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])'
 let over = false
 addEventListener('mousemove', e => {
   const now = !!(e.target.closest && e.target.closest(CLICKABLE))
-  if (now !== over) { over = now; ipcRenderer.sendToHost('hover', now) }
+  if (now !== over) { over = now; tell('hover', now) }
 }, true)
+
+// A drag belongs to the desktop as well, and only a real mouse can end it: after
+// one, no click reached the page any more. The page must not think it began.
+const noDrag = e => { e.preventDefault(); e.stopImmediatePropagation() }
+// No preload runs in a frame without an address, as adverts are: the page it
+// belongs to looks after it. Another site's frame throws here, and has its own.
+const entered = e => { try { refuseDrags(e.composedPath()[0].contentWindow) } catch { /* not such a frame */ } }
+function refuseDrags(w) {
+  w.addEventListener('dragstart', noDrag, true)
+  w.addEventListener('mouseover', entered, true)
+}
+refuseDrags(window)
 
 // A file picker is a desktop window that no pad can answer or close, and it
 // would stay over the game once Discord is hidden.

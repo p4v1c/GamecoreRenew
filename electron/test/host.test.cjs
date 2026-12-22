@@ -53,3 +53,38 @@ test('a press in a captcha does not bring the keyboard, wherever the page puts t
     assert.ok(kb.isOpen, 'a press on the field itself still does')
   }
 })
+
+const PAGE_ABOVE = {}
+
+test('a press that pulls a link or a picture along starts no system drag, in a frame either', () => {
+  for (const top of [undefined, PAGE_ABOVE]) {
+    const { page } = rig('', { top })
+    const done = []
+    page.emit('dragstart', { preventDefault: () => done.push('refused'), stopImmediatePropagation: () => done.push('kept from the page') })
+    assert.deepEqual(done, ['refused', 'kept from the page'], 'only a real mouse could end it')
+  }
+})
+
+test('nor in an advert: frames with no address of their own, one in another', () => {
+  const { page } = rig()
+  const [advert, inside] = [rig.target(), rig.target()]
+  const enter = (w, element) => w.emit('mouseover', { composedPath: () => [element] })
+  enter(page, {})
+  enter(page, { get contentWindow() { throw new Error('another site') } })
+  enter(page, { contentWindow: advert })
+  enter(advert, { contentWindow: inside })
+  for (const frame of [advert, inside]) {
+    let refused = 0
+    frame.emit('dragstart', { preventDefault: () => refused++, stopImmediatePropagation() {} })
+    assert.equal(refused, 1)
+  }
+})
+
+test('a frame says nothing to the window: only the page is followed', async () => {
+  const { kb, field, page, down, later } = rig('', { top: PAGE_ABOVE })
+  page.emit('mousedown', { target: field })
+  down(CROSS)
+  page.emit('focusin', { target: field })
+  await later()
+  assert.ok(!kb.isOpen, 'its field is not where the text would go')
+})

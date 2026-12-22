@@ -22,10 +22,11 @@ const element = (extra) => target({
 const run = (file, globals) => {
   const context = vm.createContext(globals)
   context.window = context
+  context.top ??= context
   vm.runInContext(readFileSync(path.join(__dirname, '../browser', file), 'utf8'), context)
 }
 
-module.exports = function rig(search = '') {
+module.exports = function rig(search = '', { top } = {}) {
   const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
   const sent = []
   const orders = target()
@@ -50,7 +51,7 @@ module.exports = function rig(search = '') {
 
   const page = target({ document: { activeElement: field }, location: { hostname: 'example.org' }, setTimeout() {} })
   run('guest-preload.js', {
-    ...page,
+    ...page, top,
     require: () => ({ ipcRenderer: {
       on: (channel, fn) => orders.addEventListener(channel, fn),
       sendToHost: (channel, ...args) => elements.wv.emit('ipc-message', { channel, args }),
@@ -75,3 +76,4 @@ module.exports = function rig(search = '') {
     },
   }
 }
+module.exports.target = target

@@ -30,6 +30,10 @@ are the auto-incremented tags.
   again. The address of the libretro images had stopped answering; GameCore now
   asks for the same images on GitHub.
 
+- Discord and Browser: pressing X on a server icon, a link or a picture while the
+  stick still moves now clicks it. It used to freeze every click in the page
+  until Discord or the Browser was started again.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.

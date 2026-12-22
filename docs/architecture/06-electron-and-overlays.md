@@ -200,6 +200,14 @@ own field after a captcha, and that must not bring the keyboard up over it.
 What `host.html` draws over the page needs `pointer-events: none`, or it takes
 the click. If DevTools cannot be opened, events go the old way.
 
+The preload runs in the page's frames too, for one thing: it refuses the drag
+that Chromium starts when a link, a picture, selected text or a `draggable`
+element is pulled. That drag is the desktop's, and only a real mouse ends it:
+until then the page gets no click, even reloaded. Refused, the press stays a
+click, which it nearly always is with a stick that still drifts. It costs about
+2 MB for each frame of a page. A frame with no address, as adverts are, gets no
+preload: the page it belongs to refuses the drag there, once the cursor enters.
+
 `permissions.js` answers every permission request, in every mode. Electron
 grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and

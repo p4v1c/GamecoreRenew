@@ -47,6 +47,7 @@ app.whenReady().then(() => {
   win.webContents.on('will-attach-webview', (_e, prefs, params) => {
     prefs.preload = path.join(__dirname, 'guest-preload.js')   // seul preload autorisé dans la page
     prefs.nodeIntegration = false
+    prefs.nodeIntegrationInSubFrames = true   // no Node there either: it only runs the preload in frames
     prefs.contextIsolation = true
     prefs.spellcheck = false
     params.partition = 'persist:web'
