@@ -96,9 +96,9 @@
   --gc-kb-key-edge:   rgba(var(--set-ink-rgb), 0.14);
   --gc-kb-ink:        var(--set-ink);
   --gc-kb-field-ink:  var(--set-ink);
-  /* Stays white: it is the lettering on the focused key, which wears the
-     accent fill. */
-  --gc-kb-ink-strong: var(--set-key);
+  /* The focused key is a wash of the accent over the card, so what reads on it
+     is the card's own ink: light on a dark one, dark on paper. */
+  --gc-kb-ink-strong: var(--set-ink);
   --gc-kb-ink-dim:    var(--set-ink-2);
   --gc-kb-ink-faint:  var(--set-ink-3);
   /* The settings screen is teal, not the shelf's gold: the focus ring and the

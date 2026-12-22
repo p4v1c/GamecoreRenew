@@ -52,16 +52,11 @@
 
 .gcs-who-hint { font-size: 16px; color: var(--set-ink-2); }
 
-/* The keyboard for a new profile: a scrim over the tiles, the panel centred. */
+/* The keyboard for a new profile: a scrim over the tiles, the panel centred. Its
+   keys' colours are in wifi.css. */
 .gcs-who-kb {
   position: fixed; inset: 0; display: grid; place-items: center;
   background: rgba(4, 4, 8, 0.82);
-  /* Keyboard tokens: shared with `.gcs-set-kb` in wifi.css, except the focused
-     key's letter (`--set-key` is near-transparent here) and the accent keys'
-     ink, which needs the light ember on this dark panel. */
-  --gc-kb-ink-strong: #fff;
-  --gc-accent-soft: #f2a46a;
-  --gc-accent-bright: #f8cfa9;
 }
 
 .gcs-who-kb-panel {

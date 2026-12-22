@@ -115,7 +115,7 @@
   --gc-kb-key-edge: rgba(23, 23, 26, 0.14);
   --gc-kb-ink: var(--set-ink);
   --gc-kb-field-ink: var(--set-ink);
-  /* Stays white: it is the lettering on the focused key, which wears the accent fill. */ --gc-kb-ink-strong: #FFFFFF;
+  --gc-kb-ink-strong: var(--set-ink);
   --gc-kb-ink-dim: var(--set-ink-2);
   --gc-kb-ink-faint: var(--set-ink-3);
   --gc-accent-soft: var(--set-acc-deep);
