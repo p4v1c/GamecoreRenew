@@ -13,9 +13,12 @@
 .gcs-pwr-scrim.gcs-skin-default,
 .gcs-who.gcs-skin-default,
 .gcs-who-kb.gcs-skin-default {
-  /* Ember, the built-in UI's accent. */
+  /* Ember, the built-in UI's accent. `-deep` writes text, so it is light on this
+     near-black card (5:1 and up); `-fill` goes under white button text. On paper
+     one dark colour does both, and a theme sets `-deep` alone. */
   --set-acc:        #b8501b;
-  --set-acc-deep:   #9a3f12;
+  --set-acc-deep:   color-mix(in srgb, var(--set-acc) 45%, #fff);
+  --set-acc-fill:   #9a3f12;
 
   /* Ink. `--set-ink-rgb` is the channel triplet on its own, because the shared
      rules ask for this colour at a dozen different alphas and a token can only
@@ -40,7 +43,8 @@
   --set-kbd-ink:    #0a0a12;
 
   --set-danger:     #ef4444;
-  --set-danger-deep:#b91c1c;
+  --set-danger-deep: #f87171;
+  --set-danger-fill: #b91c1c;
   --set-danger-rgb: 239, 68, 68;
 
   /* Status. The themes' versions are tuned for a light card; these are the
@@ -60,14 +64,6 @@
   --font-mono:    var(--gc-font-code);
   --r-chip:       999px;
 }
-
-/* `--set-acc-deep` is also the fill under white button text, so it stays dark;
-   as text on this near-black card it reads 2.7:1. Accent text gets the light
-   ember instead (about 8:1). */
-.gcs-set.gcs-skin-default .gcs-wifi-state,
-.gcs-set.gcs-skin-default .gcs-wifi-conn,
-.gcs-set.gcs-skin-default .gcs-wifi-msg,
-.gcs-set.gcs-skin-default .gcs-set-kicker { color: color-mix(in srgb, var(--set-acc) 45%, #fff); }
 
 /* ── the layout, shared by all three surfaces ─────────────────────────────── */
 
@@ -228,7 +224,7 @@
 
 .gcs-set-cta {
   margin-top: auto; width: 100%; padding: 15px; border: 0; cursor: pointer;
-  border-radius: 14px; background: var(--set-acc-deep); color: #fff;
+  border-radius: 14px; background: var(--set-acc-fill, var(--set-acc-deep)); color: #fff;
   font-family: var(--font-body); font-size: 16px; font-weight: 600;
 }
 

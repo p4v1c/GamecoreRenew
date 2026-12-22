@@ -47,9 +47,9 @@
   color: var(--set-ink); font-family: var(--font-body); font-size: 16px; font-weight: 600;
 }
 
-.gcs-dlg-btn[data-primary="1"] { background: var(--set-acc-deep); border-color: transparent; color: #fff; }
+.gcs-dlg-btn[data-primary="1"] { background: var(--set-acc-fill, var(--set-acc-deep)); border-color: transparent; color: #fff; }
 
-.gcs-dlg-btn[data-danger="1"] { background: var(--set-danger-deep); border-color: transparent; color: #fff; }
+.gcs-dlg-btn[data-danger="1"] { background: var(--set-danger-fill, var(--set-danger-deep)); border-color: transparent; color: #fff; }
 
 .gcs-dlg-btn[data-on="1"], .gcs-dlg-row[data-on="1"] {
   outline: 3px solid var(--set-acc); outline-offset: 3px;
