@@ -17,6 +17,9 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Uninstalling GameCore removes the Browser's profile, with the accounts signed in
+  there. It stayed on the disk, even with `--purge`.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.
