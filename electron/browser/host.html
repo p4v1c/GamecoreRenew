@@ -8,7 +8,8 @@
 </head>
 <body>
   <div id="progress"></div>
-  <webview id="wv"></webview>
+  <!-- allowpopups: without it, a link that asks for a new window is dropped before main.js hears of it. -->
+  <webview id="wv" allowpopups></webview>
 
 
   <div id="cursor" popover="manual"></div>

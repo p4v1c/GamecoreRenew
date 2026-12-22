@@ -1,6 +1,7 @@
 // GameCore Browser — fenêtre plein écran ; toute la logique manette vit dans host.js.
 const { app, BrowserWindow, session } = require('electron')
 const path = require('path')
+const links = require('./links.js')
 const permissions = require('./permissions.js')
 
 app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge reste en passthrough
@@ -27,8 +28,7 @@ app.whenReady().then(() => {
   if (PORTAL_CHECK) watchPortal(win)
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
-    // Pas de nouvelles fenêtres sur une console : target=_blank s'ouvre dans la même vue.
-    guest.setWindowOpenHandler(({ url }) => { guest.loadURL(url); return { action: 'deny' } })
+    links.openHere(guest)
   })
   win.webContents.on('will-attach-webview', (_e, prefs, params) => {
     prefs.preload = path.join(__dirname, 'guest-preload.js')   // seul preload autorisé dans la page

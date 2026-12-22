@@ -193,6 +193,13 @@ grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and
 storage, and nothing else.
 
+`links.js` opens a link that asks for a new window in the same view, since a pad
+cannot change windows. It has to follow a press, within 5 s, and one press opens
+one page: anything else is an advert, and it would replace what is being read. A
+form sent to a new window loses its data, and a sign-in that reports back to the
+page that opened it does not complete. The `<webview>` needs `allowpopups`, or
+Electron drops the request before `main.js` hears of it.
+
 ## Backend fallback
 
 | Function | Role |

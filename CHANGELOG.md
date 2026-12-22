@@ -17,6 +17,10 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Browser: a link that opens a new tab now opens, in the same view (○ goes back).
+  It did nothing before. One press opens one page, so an advert cannot take its
+  place.
+
 - The gamepad Browser no longer lets a web page use the microphone, the camera,
   the location or other programs. Electron allowed all of it without asking. A
   site that needs one of these will say that access is blocked.
