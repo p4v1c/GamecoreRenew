@@ -13,7 +13,10 @@ const settle = () => new Promise((done) => setImmediate(done))
 function rig({ refuses = false, zoom = 1.25 } = {}) {
   const page = []
   const frame = []
+  const waiting = []
   let attached = false
+  let busy = false
+  let now = 0
   const guest = Object.assign(new EventEmitter(), {
     getZoomFactor: () => zoom,
     sendInputEvent(event) { page.push(event.type); this.emit('input-event', {}, event) },
@@ -27,14 +30,23 @@ function rig({ refuses = false, zoom = 1.25 } = {}) {
     async sendCommand(method, e) {
       assert.equal(method, 'Input.dispatchMouseEvent')
       const { left, top, right, bottom } = FRAME
-      if (e.x >= left && e.x < right && e.y >= top && e.y < bottom) return frame.push(e)
-      page.push(e.type)
-      guest.emit('input-event', {}, { type: { mousePressed: 'mouseDown', mouseReleased: 'mouseUp', mouseMoved: 'mouseMove' }[e.type] })
+      if (e.x >= left && e.x < right && e.y >= top && e.y < bottom) frame.push(e)
+      else {
+        page.push(e.type)
+        guest.emit('input-event', {}, { type: { mousePressed: 'mouseDown', mouseReleased: 'mouseUp', mouseMoved: 'mouseMove' }[e.type] })
+      }
+      // It answers once whoever got the event has dealt with it.
+      if (busy) await new Promise((done) => waiting.push(done))
     },
   } }
-  throughRouter(window, guest)
+  throughRouter(window, guest, () => now)
   const send = (type, x, y, more) => guest.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, ...more })
-  return { send, page, frame, cut: () => { attached = false } }
+  return {
+    send, page, frame, cut: () => { attached = false },
+    hang: () => { busy = true },
+    wait: (ms) => { now += ms },
+    answer: async () => { busy = false; for (const done of waiting.splice(0)) done(); await settle() },
+  }
 }
 const HELD = { modifiers: ['leftButtonDown'] }
 
@@ -61,6 +73,38 @@ test('a piece dragged past the edge of its frame is still let go in it', async (
   assert.deepEqual(frame.map((e) => [e.type, e.x, e.y, e.buttons]), [
     ['mousePressed', 600, 400, 1], ['mouseMoved', 899, 400, 1], ['mouseReleased', 899, 699, 0]])
   assert.deepEqual(page, [], 'or the piece stays stuck to the cursor')
+})
+
+test('behind a busy page moves do not pile up, and a press waits for none of them', async () => {
+  const { send, frame, hang, answer } = rig()
+  hang()
+  for (let x = 600; x < 660; x++) send('mouseMove', x, 400)
+  send('mouseDown', 660, 400)
+  send('mouseUp', 660, 400)
+  for (let x = 660; x > 600; x--) send('mouseMove', x, 400)
+  await answer()
+  assert.deepEqual(frame.map((e) => [e.type, e.x]), [
+    ['mouseMoved', 600], ['mouseMoved', 659], ['mousePressed', 660], ['mouseReleased', 660], ['mouseMoved', 601]],
+  'the first, the last before the press, the last of all')
+})
+
+test('a frame that is gone never answers, and the cursor goes on', async () => {
+  const { send, page, hang, answer, wait } = rig()
+  hang()
+  send('mouseMove', 600, 400)         // the captcha is solved: its frame is removed
+  wait(300)
+  send('mouseMove', 100, 400)
+  assert.deepEqual(page, ['mouseMoved'])
+  await answer()
+  send('mouseMove', 110, 400)
+  assert.equal(page.length, 2, 'the late answer changes nothing')
+})
+
+test('the page sees the cursor go into a frame, once: a link it left does not stay lit', async () => {
+  const { send, page, frame } = rig()
+  for (const x of [100, 600, 610, 620]) { send('mouseMove', x, 400); await settle() }
+  assert.equal(frame.length, 3)
+  assert.deepEqual(page, ['mouseMoved', 'mouseMove'])
 })
 
 test('what the page is dragging stays the page\'s, over a frame too', async () => {

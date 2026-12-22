@@ -193,7 +193,8 @@ keyboard opens: a chat empties its box without an event once a message is sent.
 domain, opened on GameCore's own window. `<webview>.sendInputEvent` reaches the
 page's process only, and a frame from another site (a captcha, a video) runs in
 another one: the click was lost. The router behind `Input` looks at the position
-alone, so `pointer.js` keeps a drag with whoever was pressed, as a mouse does.
+alone, so `pointer.js` does the rest of what a mouse does: a drag stays with
+whoever was pressed, and the page is told when the cursor goes into a frame.
 What `host.html` draws over the page needs `pointer-events: none`, or it takes
 the click. If DevTools cannot be opened, events go the old way.
 
