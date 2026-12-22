@@ -97,7 +97,8 @@ wv.addEventListener('ipc-message', e => {
     // Délai : quand la vue reprend le focus, l'ANCIEN champ reçoit un focusin juste avant le nouveau.
     clearTimeout(openKeyboard.t)
     openKeyboard.t = setTimeout(() => { if (edit && performance.now() - lastClickAt < 1200) openKeyboard('page') }, 160)
-  } else if (e.channel === 'edit-value' && edit) edit.value = d
+  } else if (e.channel === 'edit-read') { edit = d; openKeyboard('page') }
+  else if (e.channel === 'edit-value' && edit) edit.value = d
   else if (e.channel === 'edit-blur') edit = null
   else if (e.channel === 'hover') { hover = d; cursorEl.classList.toggle('link', d) }
 })
@@ -147,7 +148,7 @@ function onPress(b) {
     case B.L2: setZoom(zoom - 0.1); break
     case B.R2: setZoom(zoom + 0.1); break
     // Raccourci : rouvre le clavier sur le champ sélectionné (autofocus, clavier fermé avec ○…).
-    case B.R3: openKeyboard(edit ? 'page' : 'url'); break
+    case B.R3: if (edit) wv.send('edit-read'); else openKeyboard('url'); break
     case B.OPT: help.classList.toggle('off'); break
     case B.SHARE: wv.loadURL('https://www.google.com/'); break
     case B.UP: key('Up'); break

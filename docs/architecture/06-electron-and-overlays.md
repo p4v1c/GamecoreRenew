@@ -186,7 +186,8 @@ Electron: the Browser tile and the Wi-Fi sign-in page. `main.js` opens
 one fullscreen window holding `host.html`, which holds the page in a `<webview>`.
 `host.js` turns the pad into a cursor, a scroll wheel, clicks and a virtual
 keyboard (`clavier-ps5.js`); `guest-preload.js` runs in every page and reports
-when a text field takes the focus.
+when a text field takes the focus. R3 asks it what the field holds before the
+keyboard opens: a chat empties its box without an event once a message is sent.
 
 `permissions.js` answers every permission request. Electron
 grants them all when nobody does, the microphone and the camera included. A page

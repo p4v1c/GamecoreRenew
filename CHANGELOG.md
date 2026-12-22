@@ -19,7 +19,7 @@ are the auto-incremented tags.
 
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
-  place.
+  place. R3 no longer brings back a message that was already sent.
 
 - The gamepad Browser no longer lets a web page use the microphone, the camera,
   the location or other programs. Electron allowed all of it without asking. A

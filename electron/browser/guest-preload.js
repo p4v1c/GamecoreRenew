@@ -22,6 +22,8 @@ addEventListener('focusin', e => { if (editable(e.target)) report('edit-focus', 
 addEventListener('click', e => { const a = document.activeElement; if (editable(a)) report('edit-focus', a) }, true)
 addEventListener('focusout', e => { if (editable(e.target)) setTimeout(() => { if (!editable(document.activeElement)) ipcRenderer.sendToHost('edit-blur') }, 50) }, true)
 addEventListener('input', e => { if (editable(e.target)) ipcRenderer.sendToHost('edit-value', 'value' in e.target ? e.target.value : e.target.textContent) }, true)
+// Asked before the keyboard reopens: a page changes its own field with no event (a chat, once a message is sent).
+ipcRenderer.on('edit-read', () => { const a = document.activeElement; if (editable(a)) report('edit-read', a); else ipcRenderer.sendToHost('edit-blur') })
 
 // Survol : nos mouseMove synthétiques arrivent comme de vrais mousemove ; on prévient l'hôte quand ça change.
 const CLICKABLE = 'a[href],button,input,textarea,select,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])'
