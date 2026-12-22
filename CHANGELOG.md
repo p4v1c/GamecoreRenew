@@ -26,6 +26,10 @@ are the auto-incremented tags.
   other frame that comes from another site. The click was lost, so nobody could
   sign in to Discord when it asked for one.
 
+- Covers: a game without a ScreenScraper or TheGamesDB account gets its cover
+  again. The address of the libretro images had stopped answering; GameCore now
+  asks for the same images on GitHub.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.

@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -147,12 +148,17 @@ def fetch_systems(force: bool = False) -> list[dict]:
 
 
 _registry: dict | None = None
+_registry_at = 0.0
+# An empty list is a refusal, or a network that is not up yet (a first boot
+# before Wi-Fi): asked again after this many seconds, never kept until a restart.
+_EMPTY_RETRY = 300
 
 
 def registry() -> dict:
     """{by_name: {alias→id}, by_ext: {ext→[id…]}, info: {id→{…}}}."""
-    global _registry
-    if _registry is not None:
+    global _registry, _registry_at
+    if _registry is not None and (_registry["info"]
+                                  or time.monotonic() - _registry_at < _EMPTY_RETRY):
         return _registry
     by_name: dict[str, int] = {}
     by_ext: dict[str, list[int]] = {}
@@ -190,6 +196,7 @@ def registry() -> dict:
                         by_name.setdefault(alias, sid)
 
     _registry = {"by_name": by_name, "by_ext": by_ext, "info": info}
+    _registry_at = time.monotonic()
     return _registry
 
 

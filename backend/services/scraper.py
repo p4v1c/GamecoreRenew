@@ -1,9 +1,9 @@
-"""Async cover scraper — libretro thumbnails CDN with TheGamesDB fallback."""
+"""Async cover scraper — libretro's thumbnail repositories with TheGamesDB fallback."""
 import logging
 import re
 import time
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 import httpx
 
@@ -85,10 +85,13 @@ _TGDB_IMG_CDN = "https://cdn.thegamesdb.net/images/medium/"
 
 PLATFORM_MAP: dict[str, list[str]] = {**_EXTRA_LIBRETRO, **_CATALOG_LIBRETRO}
 
-_LIBRETRO_BASE = "https://thumbnails.libretro.com/{system}/Named_Boxarts/{name}.png"
-_LIBRETRO_INDEX = "https://thumbnails.libretro.com/{system}/Named_Boxarts/"
+# GitHub, where libretro keeps the images: thumbnails.libretro.com answers 404
+# for every console.
+_LIBRETRO_BASE = ("https://raw.githubusercontent.com/libretro-thumbnails/{system}"
+                  "/master/Named_Boxarts/{name}.png")
+_LIBRETRO_INDEX = ("https://api.github.com/repos/libretro-thumbnails/{system}"
+                   "/git/trees/master:Named_Boxarts")
 _LANG_RE = re.compile(r"\(((?:En|Fr|De|Es|It|Ja|Ko|Ru|Pt){2,})\)")
-_INDEX_HREF_RE = re.compile(r'href="([^"]+\.png)"')
 
 # Cache for directory listings: { "Nintendo - Nintendo 3DS": (fetched_at, ["Game (USA).png", ...]) }
 # TTL so a long-lived backend eventually sees new CDN entries.
@@ -120,6 +123,21 @@ def _name_variants(base: str) -> list[str]:
     return variants
 
 
+def _repo(system_name: str) -> str:
+    """'Nintendo - Game Boy' -> 'Nintendo_-_Game_Boy', the name of its repository."""
+    return quote(system_name.replace(" ", "_"), safe="")
+
+
+async def _get_boxart(client: httpx.AsyncClient, system_name: str, name: str) -> httpx.Response:
+    url = _LIBRETRO_BASE.format(system=_repo(system_name), name=quote(name, safe=""))
+    r = await client.get(url)
+    if r.status_code == 200 and r.content.endswith(b".png"):
+        # A link in the repository: the body is the name of the image it stands for.
+        r = await client.get(_LIBRETRO_BASE.format(
+            system=_repo(system_name), name=quote(Path(r.text).stem, safe="")))
+    return r
+
+
 async def _get_index(client: httpx.AsyncClient, system_name: str) -> tuple[list[str], bool, bool]:
     """Fetch and cache the Libretro directory listing.
 
@@ -131,12 +149,13 @@ async def _get_index(client: httpx.AsyncClient, system_name: str) -> tuple[list[
     if cached and time.time() - cached[0] < _INDEX_TTL:
         return cached[1], True, False
 
-    url = _LIBRETRO_INDEX.format(system=quote(system_name))
+    url = _LIBRETRO_INDEX.format(system=_repo(system_name))
     try:
         r = await client.get(url)
-        if r.status_code == 200:
-            # Extract filenames from hrefs, unquoting them
-            files = [unquote(f) for f in _INDEX_HREF_RE.findall(r.text)]
+        if r.status_code in (200, 404):
+            # 404: libretro has nothing for this console. Kept like a list, for
+            # GitHub's API allows 60 requests an hour.
+            files = [e["path"] for e in r.json().get("tree", []) if e["path"].endswith(".png")]
             _INDEX_CACHE[system_name] = (time.time(), files)
             return files, True, False
         # Refresh failed — keep serving the stale listing rather than nothing
@@ -179,18 +198,13 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
         for platform in platforms:
             # 1. Try heuristics first (fast, no index fetch needed if match)
             for name in variants:
-                url = _LIBRETRO_BASE.format(
-                    system=quote(platform, safe=""),
-                    name=quote(name, safe=""),
-                )
                 try:
-                    r = await client.head(url)
+                    r = await _get_boxart(client, platform, name)
                     reached = True
                     if _is_transient(r.status_code):
                         transient = True
                         continue
                     if r.status_code == 200:
-                        r = await client.get(url)
                         cached.write_bytes(r.content)
                         return str(cached)
                 except httpx.RequestError:
@@ -236,12 +250,8 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
                 best_match = cross_region_matches[0]
 
             if best_match:
-                url = _LIBRETRO_BASE.format(
-                    system=quote(platform, safe=""),
-                    name=quote(best_match, safe=""),
-                )
                 try:
-                    r = await client.get(url)
+                    r = await _get_boxart(client, platform, best_match)
                     reached = True
                     if _is_transient(r.status_code):
                         transient = True
@@ -254,7 +264,9 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
     # ── Fallback: TheGamesDB ──────────────────────────────────────────────────
     if THEGAMESDB_API_KEY:
         # Raises Unreachable itself if it could not get an answer.
-        result = await _fetch_tgdb_cover(base, system_id, cached)
+        # Without its tags, as services.metadata does: the server looks for the
+        # name inside its titles, and no title holds "(Europe) (En,Fr)".
+        result = await _fetch_tgdb_cover(clean_base or base, system_id, cached)
         if result:
             return result
         reached = True

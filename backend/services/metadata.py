@@ -52,7 +52,7 @@ _genres: dict[str, str] | None = None
 
 async def _genre_names(client: httpx.AsyncClient) -> dict[str, str]:
     global _genres
-    if _genres is None:
+    if not _genres:     # an empty table is a refused reply: asked again, never kept
         try:
             r = await client.get(_TGDB_GENRES, params={"apikey": THEGAMESDB_API_KEY})
             data = r.json().get("data", {}).get("genres", {})

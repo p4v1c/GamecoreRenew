@@ -329,13 +329,11 @@ def ss_everything(parsed: dict, rom_path: Path | None,
     # console, which is precisely when it is worth it.
     dropped_platform = False
 
-    def sweep(romnom: str, *, no_hash: bool = False,
+    def sweep(romnom: str, tries: list[tuple[int | None, bool]],
               want: str | None = None) -> tuple[float, dict, bool] | None:
         """The candidate loop for ONE spelling of the name. Best answer, or None."""
         found: tuple[float, dict, bool] | None = None
-        for sid, use_hash in attempts:
-            if no_hash:
-                use_hash = False
+        for sid, use_hash in tries:
             p = dict(params)
             p["romnom"] = romnom
             if sid:
@@ -365,7 +363,7 @@ def ss_everything(parsed: dict, rom_path: Path | None,
                 break
         return found
 
-    best = sweep(params["romnom"])
+    best = sweep(params["romnom"], attempts)
 
     # GameCore: a second chance, on the name and nothing else.
     #
@@ -399,12 +397,18 @@ def ss_everything(parsed: dict, rom_path: Path | None,
             # comparison costs a perfect answer 7 points and puts it under
             # NAME_ACCEPT, which is the whole difference between this working
             # and quietly doing nothing.
-            again = sweep(reduced, no_hash=True, want=Path(reduced).stem)
+            # Its own tries: `attempts` starts with the hash alone, and without
+            # its hash that request is a 400 that ends the whole lookup.
+            again = sweep(reduced, [(sid, False) for sid in cands if sid],
+                          want=Path(reduced).stem)
             if again and (best is None or again[0] > best[0]):
                 best = again
                 dropped_platform = True
 
     if best is None:
+        if not any(cands) and not registry()["info"]:
+            # Only the hash could be asked: "could not ask", not "no such game".
+            raise ScreenScraperUnreachable("the list of consoles did not load")
         return None
     # Kept even when nothing was convincing: a weak match is still far more
     # useful than a blank card, and `matched_by` carries the doubt so it can be

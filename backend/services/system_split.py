@@ -187,7 +187,7 @@ def _plan_playtime(split: Split, by_ext: dict[str, str]) -> None:
     db = paths.config_dir() / "playtime.db"
     if not db.is_file():
         return
-    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as con:
+    with sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True) as con:
         keys = [k for (k,) in con.execute(
             "SELECT game_key FROM playtime WHERE system_id = ?", (split.old,))]
     for key in keys:

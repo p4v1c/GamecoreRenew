@@ -83,8 +83,11 @@ class _Limiter:
 
 _ss_limiter = _Limiter(SS_MIN_INTERVAL)
 # Requests left for the day, known from the first response. None = not yet
-# known. 0 = stop insisting.
+# known. 0 = stop insisting, for an hour: the quota comes back every day, and a
+# console sleeps more often than it restarts.
 ss_remaining: int | None = None
+_CLOSED_FOR = 3600
+_closed_at: float | None = None
 
 
 def ss_request(endpoint: str, params: dict, verbose: bool = False) -> dict | None:
@@ -94,13 +97,16 @@ def ss_request(endpoint: str, params: dict, verbose: bool = False) -> dict | Non
     Raises ScreenScraperClosed / ScreenScraperUnreachable in every other failure
     case, so the caller knows whether it is allowed to cache.
     """
-    global ss_remaining
+    global ss_remaining, _closed_at
     import urllib.error
     import urllib.parse
     import urllib.request
 
     if ss_remaining == 0:
-        raise ScreenScraperClosed("daily quota spent")
+        _closed_at = _closed_at or time.time()
+        if time.time() - _closed_at < _CLOSED_FOR:
+            raise ScreenScraperClosed("quota spent or login refused less than an hour ago")
+        ss_remaining = _closed_at = None
 
     url = gs.SS_API + endpoint + "?" + urllib.parse.urlencode(params)
     last = "no response"
@@ -116,14 +122,19 @@ def ss_request(endpoint: str, params: dict, verbose: bool = False) -> dict | Non
             if code == 404 or "non trouv" in head:
                 return None
             last = f"HTTP {code} — {head.strip()[:120]}"
-            # 401/403 credentials, 426 API closed, 429/430/431 quota reached.
-            # Without those last three, a 429 with an empty body triggered 3
-            # attempts at 1.2 s — 3 requests burned on an already spent quota,
-            # for every game in the library.
-            if code in (401, 403, 426, 429, 430, 431):
-                if code in (426, 429, 430, 431):
+            # 401 closed to non-members, 403 login refused, 426 software
+            # refused, 430/431 quota reached. Without those last two, an empty
+            # body triggered 3 attempts at 1.2 s — 3 requests burned on an
+            # already spent quota, for every game in the library.
+            if code in (401, 403, 426, 430, 431):
+                if code != 401:
                     ss_remaining = 0                   # short-circuits the rest
                 raise ScreenScraperClosed(last)
+            if code == 429:
+                # Too many threads, or requests this minute: "slow down" in the
+                # documentation. It passes, so it must not close the day.
+                time.sleep(2.0 * (attempt + 1))
+                continue
         except (urllib.error.URLError, OSError) as e:
             last = str(e)
             time.sleep(1.5 * (attempt + 1))
@@ -138,7 +149,8 @@ def ss_request(endpoint: str, params: dict, verbose: bool = False) -> dict | Non
         low = head.lower()
         if "non trouv" in low:
             return None
-        for fatal in ("api totalement ferm", "quota de scrape est",
+        # systemesListe.php refuses a login with a 200.
+        for fatal in ("api totalement ferm", "quota de scrape est", "erreur de login",
                       "blacklist", "closed for non-registered"):
             if fatal in low:
                 ss_remaining = 0

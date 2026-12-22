@@ -105,6 +105,26 @@ def test_the_console_name_is_dropped_and_the_game_is_found(spy):
     assert asked.index(FIFA) < asked.index(FIFA_REDUCED), "the retry must be second"
 
 
+def test_a_file_with_a_hash_gets_its_second_chance_too(spy, monkeypatch):
+    """The first try is the hash alone. Without its hash it named neither the file
+    nor the console: HTTP 400, and the lookup ended before the good request."""
+    asked, table = spy
+    answer = gm.ss_request
+
+    def strict(endpoint, params, verbose=False):
+        if "systemeid" not in params and "crc" not in params:
+            raise gm.ScreenScraperUnreachable("Champ systemeid obligatoire si aucun CRC")
+        return answer(endpoint, params, verbose)
+    monkeypatch.setattr(gm, "ss_request", strict)
+    monkeypatch.setattr(gm, "hashes_for", lambda p: {"crc": "1", "md5": "2", "sha1": "3", "romtaille": "4"})
+    table[FIFA_REDUCED] = _jeu("FIFA 22 Legacy Edition")
+
+    out = gm.ss_everything(_parsed(FIFA), Path(FIFA), False)
+
+    assert out["meta"]["title"] == "FIFA 22 Legacy Edition"
+    assert asked.count(FIFA_REDUCED) == 1       # one console, one request
+
+
 def test_the_match_says_the_console_name_had_to_go(spy):
     """Otherwise the match is a puzzle. It points at the fix: rename the file."""
     _, table = spy

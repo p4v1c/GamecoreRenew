@@ -219,7 +219,8 @@ def lb_index_ready() -> bool:
     if not common.DB_PATH.is_file():
         return False
     try:
-        db = sqlite3.connect(f"file:{common.DB_PATH}?mode=ro", uri=True)
+        # as_uri(): a `#` or a `%` in the folder's name would cut the path.
+        db = sqlite3.connect(common.DB_PATH.absolute().as_uri() + "?mode=ro", uri=True)
     except sqlite3.Error:
         return False
     try:

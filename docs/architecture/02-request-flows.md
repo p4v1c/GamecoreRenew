@@ -109,7 +109,7 @@ flowchart TD
     t4 -->|"GC/Wii header · PS1/PS2 SYSTEM.CNF"| fetch["_fetch_by_id() → GameTDB / xlenore"]
     fetch -->|hit| serve
     fetch -->|miss| t5["scraper.fetch_cover()"]
-    t5 -->|"libretro CDN (_name_variants)"| serve
+    t5 -->|"libretro thumbnails (_name_variants)"| serve
     t5 -->|"then TheGamesDB if key set"| serve
     t5 -->|nothing| write["write .miss"] --> none
 ```

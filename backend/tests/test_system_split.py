@@ -45,7 +45,7 @@ def _tile(sid, extensions, **kw):
 
 @pytest.fixture
 def box(tmp_path, monkeypatch):
-    data = tmp_path / "userdata"
+    data = tmp_path / "userdata #1"      # a `#` ends an SQLite address
     emu, cfg = data / "emu", data / "config"
     (emu / "dolphin").mkdir(parents=True)
     (emu / "mgba").mkdir()
