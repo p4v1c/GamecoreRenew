@@ -17,6 +17,10 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- The gamepad Browser no longer lets a web page use the microphone, the camera,
+  the location or other programs. Electron allowed all of it without asking. A
+  site that needs one of these will say that access is blocked.
+
 - Wi-Fi sign-in pages (hotel, train, Wifirst…): after joining a network, and
   when the interface starts, the box checks for a captive portal and offers to
   open its sign-in page in the gamepad Browser, which closes itself once the

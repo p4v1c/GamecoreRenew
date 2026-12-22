@@ -1,6 +1,7 @@
 // GameCore Browser — fenêtre plein écran ; toute la logique manette vit dans host.js.
 const { app, BrowserWindow, session } = require('electron')
 const path = require('path')
+const permissions = require('./permissions.js')
 
 app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge reste en passthrough
 // Sans le jeton "Electron/x", Google & co servent la version desktop normale.
@@ -11,7 +12,9 @@ const START = process.argv.find(a => /^https?:\/\//.test(a)) || 'https://www.goo
 const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) || '').slice('--portal-check='.length)
 
 app.whenReady().then(() => {
-  session.fromPartition('persist:web').setUserAgent(app.userAgentFallback)
+  const web = session.fromPartition('persist:web')
+  web.setUserAgent(app.userAgentFallback)
+  permissions.guard(web)
   const win = new BrowserWindow({
     fullscreen: !process.env.GCB_WINDOWED,
     width: 1920, height: 1080,

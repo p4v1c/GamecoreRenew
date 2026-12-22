@@ -179,6 +179,20 @@ A subprocess rather than a module because the watcher blocks on X11 and must
 not be able to wedge the Electron main thread. One JSON object per line, both
 directions.
 
+## The gamepad browser
+
+`electron/browser/` is a second Electron app, run by the backend on the UI's own
+Electron: the Browser tile and the Wi-Fi sign-in page. `main.js` opens
+one fullscreen window holding `host.html`, which holds the page in a `<webview>`.
+`host.js` turns the pad into a cursor, a scroll wheel, clicks and a virtual
+keyboard (`clavier-ps5.js`); `guest-preload.js` runs in every page and reports
+when a text field takes the focus.
+
+`permissions.js` answers every permission request. Electron
+grants them all when nobody does, the microphone and the camera included. A page
+gets fullscreen, pointer lock, protected video, writing to the clipboard and
+storage, and nothing else.
+
 ## Backend fallback
 
 | Function | Role |
