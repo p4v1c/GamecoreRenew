@@ -36,14 +36,16 @@ if [[ -z "$USER_NAME" ]]; then
   exit 1
 fi
 
-# As an application (CONSOLE_MODE=0) the backend runs only while GameCore is
-# open: an update typed in a terminal must not start it.
+userctl() { systemctl --user -M "${USER_NAME}@" "$@"; }
+# As an application (CONSOLE_MODE=0) both run only while GameCore is open: an
+# update typed in a terminal, or ending while it closes, must not start them.
 if grep -qsx 'CONSOLE_MODE=0' "$manifest"; then
   systemctl try-restart gamecore-backend.service
-else
-  systemctl restart gamecore-backend.service
+  userctl daemon-reload || true     # no user manager: nobody is signed in
+  userctl try-restart gamecore-ui.service || true
+  exit 0
 fi
-userctl() { systemctl --user -M "${USER_NAME}@" "$@"; }
+systemctl restart gamecore-backend.service
 # Preserve desktop mode: restart the UI only if one is already running, or
 # if the console session owns it. Never start an inactive legacy kiosk.
 if userctl is-active --quiet gamecore-session.target || userctl is-active --quiet gamecore-ui.service; then

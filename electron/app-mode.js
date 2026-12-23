@@ -24,6 +24,7 @@ function watchShow({ dir, getWindow, sessionOwnsScreen }) {
     return fs.watch(dir, (_event, file) => {
       const win = getWindow()
       if (file !== SHOW_FILE || !win || sessionOwnsScreen()) return
+      if (win.isMinimized()) win.restore()
       win.show()
       win.focus()
     })

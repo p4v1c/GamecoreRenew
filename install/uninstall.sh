@@ -194,7 +194,7 @@ KDE_SDDM_CONF_PATCHED=0
 KDE_SDDM_BACKUP=""
 USER_CREATED=0
 INPUT_GROUP_ADDED=0
-# 0: installed as an application, so the console's parts were never there.
+# 0: an application. The console's parts were never there, or already given back.
 CONSOLE_MODE=1
 LINGER_ENABLED=0
 BRIDGE_VENV_CREATED=""
@@ -531,14 +531,14 @@ done
 safe_rm "${KDE_SDDM_CONF}.pre-gamecore"
 if [[ -n "${KDE_SDDM_RESTORED:-}" ]]; then
   :
-elif [[ "$KDE_SDDM_CONF_PATCHED" == "1" ]]; then
+elif [[ "$CONSOLE_MODE" != 0 && "$KDE_SDDM_CONF_PATCHED" == "1" ]]; then
   warn "kde_settings.conf was modified but its backup is gone — check your login settings."
 fi
 if [[ "$CONSOLE_MODE" != 0 ]]; then
   ok "SDDM drop-ins removed — the distribution defaults apply again."
   warn "The login screen will ask for a password again on the next boot."
 else
-  info "Nothing to undo: GameCore was an application, the login was never changed."
+  info "Nothing to undo: without console mode, GameCore has no part in the login."
 fi
 
 # ================================================================

@@ -14,7 +14,7 @@ function fakeWindow() {
   const calls = []
   const on = {}
   return { calls, on: (ev, fn) => { on[ev] = fn }, emit: (ev) => on[ev]?.(),
-    show: () => calls.push('show'), focus: () => calls.push('focus') }
+    isMinimized: () => true, restore: () => calls.push('restore'), show: () => calls.push('show'), focus: () => calls.push('focus') }
 }
 
 async function touch(t, file, playing = false) {
@@ -28,7 +28,7 @@ async function touch(t, file, playing = false) {
 }
 
 test('a second start brings the window to the front', async (t) => {
-  assert.deepEqual((await touch(t, SHOW_FILE)).slice(0, 2), ['show', 'focus'])
+  assert.deepEqual((await touch(t, SHOW_FILE)).slice(0, 3), ['restore', 'show', 'focus'])
 })
 
 test('a second start does not cover the game being played', async (t) => {

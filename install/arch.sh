@@ -93,8 +93,8 @@ manifest_owned() {  # manifest_owned <KEY> <0|1> — "did THIS install create it
 # taken out of console mode gives back only what was ours.
 enable_service() {  # enable_service <unit> <KEY>
   if ! systemctl is-enabled --quiet "$1" 2>/dev/null; then manifest_owned "$2" 1
-  # On a second run, "already on" may be our own first run: leave it unknown.
-  elif [[ -z "$PREV_CONSOLE_MODE" ]]; then manifest_owned "$2" 0; fi
+  # On a console's second run, "already on" may be our own first run: unknown.
+  elif [[ "$PREV_CONSOLE_MODE" != 1 ]]; then manifest_owned "$2" 0; fi
   systemctl enable --now "$1"
 }
 
@@ -301,7 +301,7 @@ if $UNATTENDED; then
   [[ -n "${USER_NAME:-}" ]] || die "USER_NAME missing in $CONF"
   GAMECORE_PATH="${GAMECORE_PATH:-/opt/GameCore}"
   WEB_PORT="${WEB_PORT:-8765}"
-  CONSOLE_MODE="${CONSOLE_MODE:-1}"
+  CONSOLE_MODE="${CONSOLE_MODE:-${PREV_CONSOLE_MODE:-1}}"
   MODE="${MODE:-full}"
   [[ "$MODE" == "full" || "$MODE" == "minimal" ]] || die "MODE must be full or minimal"
   APPS="${APPS-all}"
@@ -355,9 +355,15 @@ else
 fi
 
 console() { [[ "$CONSOLE_MODE" == 1 ]]; }
-# As an application it lives in somebody's desktop: that account must exist.
-console || id "$USER_NAME" >/dev/null 2>&1 \
-  || die "Without console mode, USER_NAME must be the account whose desktop opens GameCore. '$USER_NAME' does not exist."
+# As an application it lives in somebody's desktop: an account that exists and
+# can sign in. The one GameCore creates has no password, only the auto-login.
+check_application_user() {
+  id "$USER_NAME" >/dev/null 2>&1 \
+    || die "Without console mode, USER_NAME must be the account whose desktop opens GameCore. '$USER_NAME' does not exist."
+  [[ "$(passwd -S "$USER_NAME" 2>/dev/null | awk '{print $2}')" != L ]] \
+    || die "'$USER_NAME' has no password, and without console mode this PC no longer signs in by itself. Give it one first: sudo passwd $USER_NAME"
+}
+console || check_application_user
 
 want_emu() { [[ "$EMULATORS" == "all" || " $EMULATORS " == *" $1 "* ]]; }
 want_app() { [[ "$MODE" == "full" ]] && [[ "$APPS" == "all" || " $APPS " == *" $1 "* ]]; }
@@ -471,7 +477,9 @@ manifest_set GAMECORE_PATH  "$GAMECORE_PATH"
 manifest_set GAMECORE_DATA  "$GAMECORE_DATA"
 manifest_set WEB_PORT       "$WEB_PORT"
 manifest_set MODE           "$MODE"
-manifest_set CONSOLE_MODE   "$CONSOLE_MODE"
+# A change of mode is recorded when it is made, further down: cut short before
+# that, the next run must still know what this PC was.
+[[ -n "$PREV_CONSOLE_MODE" ]] || manifest_set CONSOLE_MODE "$CONSOLE_MODE"
 manifest_owned USER_CREATED   "$USER_CREATED"
 manifest_set INSTALLED_AT   "$(date -Iseconds)"
 # Create the list files up front, even empty. "We installed no Flatpaks" and
@@ -1264,14 +1272,15 @@ WorkingDirectory=$GAMECORE_PATH
 # Wait (max 20 s, always exit 0) for an X display that ANSWERS, not just a
 # socket: on a cold boot the backend starts before X, and the first socket
 # (X0) can appear before the only usable display (X1). Each socket is tried
-# with each cookie location, as session.py's probe does.
+# with each cookie location, as session.py's probe does. An application skips
+# it: gamecore-app has already written down which display it opens on.
 #
 # The doubled dollar is load-bearing: systemd expands the braced form in an
 # Exec line itself, before bash sees it. Undoubled, DISPLAY became ":" and the
 # loop always ran its full 20 s at boot.
 # NOTE: this comment is inside the heredoc that writes the unit: keep it free
 # of sigils, they would be expanded on the way in.
-ExecStartPre=/bin/bash -c 'command -v xdpyinfo >/dev/null || exit 0; for i in \$(seq 1 20); do for s in /tmp/.X11-unix/X*; do [ -S "\$s" ] || continue; for c in /run/user/\$(id -u)/xauth_* /tmp/xauth_* "\$HOME/.Xauthority" ""; do DISPLAY=":\$\${s##*/X}" XAUTHORITY="\$c" xdpyinfo >/dev/null 2>&1 && exit 0; done; done; sleep 1; done; exit 0'
+ExecStartPre=/bin/bash -c '[ "\$GAMECORE_CONSOLE_MODE" = 0 ] && exit 0; command -v xdpyinfo >/dev/null || exit 0; for i in \$(seq 1 20); do for s in /tmp/.X11-unix/X*; do [ -S "\$s" ] || continue; for c in /run/user/\$(id -u)/xauth_* /tmp/xauth_* "\$HOME/.Xauthority" ""; do DISPLAY=":\$\${s##*/X}" XAUTHORITY="\$c" xdpyinfo >/dev/null 2>&1 && exit 0; done; done; sleep 1; done; exit 0'
 ExecStart=$GAMECORE_PATH/.venv/bin/python3 -m uvicorn backend.main:app --host 127.0.0.1 --port $WEB_PORT
 Restart=on-failure
 RestartSec=5
@@ -1327,6 +1336,7 @@ fi
 # The interface is a USER unit belonging to a session of its own now. One
 # script installs it, and the OTA calls the same one: a migration written apart
 # from the installation is a migration that drifts from it.
+manifest_set CONSOLE_MODE   "$CONSOLE_MODE"
 bash "$GAMECORE_PATH/install/steps/setup-gamecore-session.sh" \
      "$USER_NAME" "$GAMECORE_PATH" "$GAMECORE_DATA" "$WEB_PORT" \
   || die "the console session could not be installed"

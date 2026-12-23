@@ -280,7 +280,8 @@ sign-in. No line in the manifest means `1`: every box installed before the setti
 `install/bin/gamecore-app` is what the menu entry runs. In order, it:
 
 1. takes a lock. A second start finds it held, touches `app-show` in
-   `$XDG_RUNTIME_DIR/gamecore`, and exits; `electron/app-mode.js` raises the window;
+   `$XDG_RUNTIME_DIR/gamecore`, and exits; `electron/app-mode.js` raises the window.
+   Another program on GameCore's port is said, and nothing starts;
 2. writes `session.env`, as `gamecore-session` does, for the backend to read;
 3. moves the packs' and addons' user units from the sign-in targets to
    `gamecore-session.target`, and starts that target: the interface and them;
@@ -293,7 +294,8 @@ sign-in. No line in the manifest means `1`: every box installed before the setti
 
 The interface and the updater read the mode from `GAMECORE_CONSOLE_MODE`, set in
 both units. Changing it is running the installer again, in either direction:
-`install/steps/leave-console-mode.sh` takes the console's files away.
+`install/steps/leave-console-mode.sh` takes the console's files away. The installer
+refuses `0` for an account without a password, which only the auto-login opens.
 
 ## Environment reconstruction
 

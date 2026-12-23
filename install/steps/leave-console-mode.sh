@@ -30,6 +30,7 @@ for f in \
     "$DESTDIR/usr/share/xsessions/gamecore.desktop" \
     "$UNITS/gamecore-rearm-console.service" \
     "$UNITS/graphical.target.wants/gamecore-rearm-console.service" \
+    "$UNITS/graphical.target.wants/gamecore-ui.service" \
     "$STATE/rearm-console" \
     "$UNITS/gamecore-wake.service" "$UNITS/multi-user.target.wants/gamecore-wake.service" \
     "$DESTDIR/usr/local/bin/gamecore-wake-setup" \

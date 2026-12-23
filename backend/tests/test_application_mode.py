@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import os
 import re
+import socket
 import subprocess
 import textwrap
 import time
@@ -190,6 +191,18 @@ def test_a_backend_that_cannot_start_closes_the_interface(desktop):
     assert desktop["active"]() == set()
 
 
+def test_a_port_taken_by_another_program_is_said_and_starts_nothing(desktop):
+    """The backend would restart for ever behind a boot screen no pad leaves."""
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+        (desktop["user"] / "gamecore-ui.service").write_text(f"Environment=GAMECORE_BACKEND_PORT={port}\n")
+        p = desktop["open"]()
+        out = p.communicate(timeout=20)[0]
+    assert p.returncode == 1
+    assert f"port {port}" in out
+    assert desktop["active"]() == set()
+
+
 def test_an_interface_restarted_by_an_update_is_not_a_closed_one(desktop):
     p = _opened(desktop)
     ui = desktop["units"] / "gamecore-ui.service"
@@ -279,12 +292,16 @@ def test_a_console_becomes_an_application_and_back(pc):
     boot = root / "etc/systemd/system/multi-user.target.wants"
     boot.mkdir(exist_ok=True)
     (boot / "gamecore-backend.service").symlink_to("/etc/systemd/system/gamecore-backend.service")
+    # The kiosk of the first releases, on a box never moved to the console session.
+    kiosk = root / "etc/systemd/system/graphical.target.wants/gamecore-ui.service"
+    kiosk.symlink_to("../gamecore-ui.service")
 
     pc["install"]("0")
     assert pc["console"]() == []
     assert [p.name for p in sddm.iterdir()] == ["kde_settings.conf"]
     assert "User=owner" in (sddm / "kde_settings.conf").read_text()
     assert not list(boot.iterdir())
+    assert not kiosk.is_symlink()
 
     # gamecore-app had moved this one: a console starts it at boot.
     (pc["user"] / "gamecore-session.target.wants" / "embertv.service").symlink_to("../embertv.service")
@@ -304,7 +321,10 @@ def test_an_update_does_not_open_a_closed_application(tmp_path, mode, verb):
     """)
     subprocess.run(["bash", str(RESTART)], check=True, timeout=30,
                    env={"PATH": f"{tmp_path}:/usr/bin:/bin", "GAMECORE_MANIFEST": str(tmp_path / "manifest.env")})
-    assert (tmp_path / "calls").read_text().splitlines()[0] == f"{verb} gamecore-backend.service"
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls[0] == f"{verb} gamecore-backend.service"
+    # Asked while it closes, its target is still up: only a running interface comes back.
+    assert ("--user -M player@ try-restart gamecore-ui.service" in calls) is (mode == "0")
 
 
 # ── the installer ───────────────────────────────────────────────────────────
@@ -345,6 +365,34 @@ def test_leaving_console_mode_gives_back_only_our_services(tmp_path, was_enabled
     subprocess.run(["bash", "-c", script], check=True, timeout=30)
     calls = (tmp_path / "calls").read_text()
     assert ("disable --now sshd.service" in calls) is given_back
+
+
+@pytest.mark.parametrize("before, recorded", [("", "0"), ("0", "0"), ("1", None)])
+def test_a_service_already_on_is_the_owners_unless_a_console_was_here(tmp_path, before, recorded):
+    script = (f"MANIFEST_DIR={tmp_path}; MANIFEST={tmp_path}/m; touch $MANIFEST; PREV_CONSOLE_MODE={before}\n"
+              "systemctl() { :; }\n" + "".join(_fn(f) for f in ("manifest_set", "manifest_owned", "enable_service"))
+              + "enable_service sshd.service SSHD_ENABLED")
+    subprocess.run(["bash", "-c", script], check=True, timeout=30)
+    assert (tmp_path / "m").read_text() == (f"SSHD_ENABLED={recorded}\n" if recorded else "")
+
+
+@pytest.mark.parametrize("status, ok", [("P", True), ("NP", True), ("", True), ("L", False)])
+def test_an_account_nobody_can_sign_in_to_is_refused(status, ok):
+    """GameCore creates its own with no password: without auto-login that PC is shut."""
+    script = ('die() { echo "$*" >&2; exit 1; }; console() { false; }; id() { :; }; USER_NAME=player\n'
+              f'passwd() {{ echo "player {status} 2026-12-23"; }}\n' + _fn("check_application_user")
+              + "check_application_user")
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+    assert (r.returncode == 0) is ok
+    assert ok or "sudo passwd player" in r.stderr
+
+
+def test_an_install_cut_short_does_not_forget_it_was_a_console():
+    """The next run gives back what the console took only if the manifest still says console."""
+    text = ARCH.read_text(encoding="utf-8")
+    recorded = text.index('manifest_set CONSOLE_MODE   "$CONSOLE_MODE"\nbash "$GAMECORE_PATH/install/steps/setup-gamecore-session.sh"')
+    assert recorded > text.index("pacman -Syu")
+    assert '[[ -n "$PREV_CONSOLE_MODE" ]] || manifest_set CONSOLE_MODE' in text
 
 
 def test_every_root_command_of_the_application_is_granted():

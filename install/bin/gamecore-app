@@ -39,10 +39,17 @@ complain() {
   command -v notify-send >/dev/null 2>&1 && notify-send -a GameCore "GameCore" "$*" || true
 }
 
+PORT="$(sed -n 's/^Environment=GAMECORE_BACKEND_PORT=//p' "$UNIT_DIR/$UI" 2>/dev/null)"
+PORT="${PORT:-8765}"
+
 api() {  # api <curl args…> <path>
-  local port
-  port="$(sed -n 's/^Environment=GAMECORE_BACKEND_PORT=//p' "$UNIT_DIR/$UI" 2>/dev/null)"
-  curl -sf "${@:1:$#-1}" "http://127.0.0.1:${port:-8765}${*: -1}"
+  curl -sf "${@:1:$#-1}" "http://127.0.0.1:${PORT}${*: -1}"
+}
+
+# The backend would restart for ever behind a boot screen that no pad leaves.
+port_is_taken() {
+  ! systemctl is-active --quiet gamecore-backend.service \
+    && (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
 }
 
 system_unit() { sudo -n /usr/bin/systemctl "$1" "$2"; }
@@ -129,9 +136,13 @@ if ! flock -n 9; then
     exit 0
   fi
   # Opened again while it is still closing: after it, not beside it.
-  flock -w 60 9 || exit 0
+  flock -w 60 9 || { complain "GameCore is still closing. Try again in a moment."; exit 1; }
 fi
 rm -f "$CLOSING_MARK"
+if port_is_taken; then
+  complain "Another program uses port $PORT, which GameCore needs. Close it, then open GameCore again."
+  exit 1
+fi
 
 # What the backend, a system unit, cannot see for itself (services/session.py).
 ( umask 077
