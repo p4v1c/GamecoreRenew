@@ -414,6 +414,29 @@ def test_a_bare_kill_closes_the_suspended_one_when_the_screen_is_empty(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("leaves", [True, False])
+def test_retroarch_is_asked_to_leave_before_it_is_killed(
+        manager, signals, monkeypatch, leaves):
+    """Killed at once, it lost the last 10 s of saves and every Mega CD save.
+    Frozen, it never reads the request: it is woken first."""
+    monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2)
+
+    async def scenario():
+        proc = await _launch(manager, [FakeProcess(pid=77)], game_key="a.chd",
+                             system_id="megacd", monkeypatch=monkeypatch)
+        await manager.background()
+        signals.clear()
+        if leaves:
+            monkeypatch.setattr(pm.asyncio, "sleep", AsyncMock(
+                side_effect=lambda _s: setattr(proc, "returncode", 0)))
+        await manager.kill()
+        asked = [(77, signal.SIGCONT), (77, signal.SIGTERM)]
+        assert signals[:2] == asked
+        assert signals[2:] == ([] if leaves else [(77, signal.SIGKILL)] * 2)
+
+    asyncio.run(scenario())
+
+
 def test_killing_a_lutris_session_also_closes_its_flatpak_app(
         manager, signals, monkeypatch):
     """The Lutris pack starts `flatpak run` from a python script, so the

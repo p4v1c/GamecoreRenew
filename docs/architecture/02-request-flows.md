@@ -89,8 +89,10 @@ Why it is built this way:
   (`GUIDE_DOUBLE_PRESS_MS`, mirrored in the frontend hook).
 - **`flatpak kill` first.** SIGTERM to the `flatpak` wrapper never reaches the
   sandboxed app.
-- **SIGKILL, never SIGTERM.** Several emulators answer SIGTERM with a
-  confirmation dialog nobody can click from a gamepad.
+- **SIGKILL, not SIGTERM.** Several emulators answer SIGTERM with a
+  confirmation dialog nobody can click from a gamepad. A pack whose emulator
+  leaves without a question and writes saves as it does (`launch.savesOnClose`:
+  RetroArch) gets SIGTERM first, and 3 s.
 - **The 5 s floor.** An emulator that dies instantly is not a play session.
 
 ## 3. Resolving a cover

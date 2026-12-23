@@ -52,6 +52,9 @@ are the auto-incremented tags.
   were missing), has sound on a bare Arch, and starts Ryujinx under its new
   Flathub name, `app.ryujinx.Ryujinx`. A box that has the old one keeps it.
 
+- RetroArch games: a save made just before closing a game is kept. The last ten
+  seconds were lost, and on Mega CD and Famicom Disk every save made in the game.
+
 - Uninstalling GameCore also removes its services, helpers and rules added since
   the uninstaller was written.
 

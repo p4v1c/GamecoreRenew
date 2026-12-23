@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 from .. import ws
 from . import logs, playtime_rows, process_identity, profile_saves
+from .catalog import load_catalog
 from .paths import config_dir
 from ..db import get_db
 from .session import display_env
@@ -20,6 +21,9 @@ log = logging.getLogger(__name__)
 # config/ survives the OTA rsync, and this file is state rather than settings —
 # it is removed as soon as the game exits.
 SESSION_FILE = config_dir() / "session.json"
+
+# RetroArch leaves in half a second. Past this it is killed.
+CLOSE_CAP_SECS = 3
 
 
 async def kill_process_group(proc) -> None:
@@ -39,6 +43,16 @@ async def kill_process_group(proc) -> None:
             proc.kill()
         except (ProcessLookupError, OSError):
             pass
+
+
+def _saves_on_close(system_id: str) -> bool:
+    """Its emulator writes some saves only as it leaves, and asks nothing then.
+
+    RetroArch writes a battery save every 10 s, and a Mega CD's or a disk
+    system's only as it closes: killed at once, it lost both.
+    """
+    pack = load_catalog().get(system_id)
+    return bool(pack and (pack.data.get("launch") or {}).get("savesOnClose"))
 
 
 def _pgid_alive(pgid: int) -> bool:
@@ -811,6 +825,11 @@ class ProcessManager:
             self._signal(target, signal.SIGCONT)
         if self._flatpak_app_id(target):
             await self._flatpak_kill(target)
+        elif _saves_on_close(target.system_id):
+            self._signal(target, signal.SIGTERM)
+            end = time.monotonic() + CLOSE_CAP_SECS
+            while target.alive() and time.monotonic() < end:
+                await asyncio.sleep(0.05)
         if target.alive():
             self._signal(target, signal.SIGKILL)  # reaches a wrapped sandbox too
         if target.orphan_pgid:

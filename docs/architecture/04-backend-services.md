@@ -41,7 +41,9 @@ Decisions that look odd until you know why:
 2. **`start_new_session=True`** puts the child in its own process group. Without
    it, `killpg` would reach the backend itself.
 3. **SIGKILL, no SIGTERM.** Several emulators answer SIGTERM with a
-   confirmation dialog that cannot be clicked from a gamepad.
+   confirmation dialog that cannot be clicked from a gamepad. RetroArch does
+   not, and writes some saves only as it leaves: its packs declare
+   `launch.savesOnClose`, and it gets SIGTERM and 3 s first.
 4. **The display probe is memoised.** Under systemd neither `DISPLAY` nor
    `XAUTHORITY` is set, so `_probe_display()` ran on *every* launch and *every*
    standby transition — with synchronous `subprocess.run(timeout=5)` calls, on

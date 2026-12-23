@@ -133,6 +133,10 @@
             "timeoutSec": { "type": "integer", "minimum": 1, "maximum": 300 }
           }
         },
+        "savesOnClose": {
+          "description": "Its emulator writes some saves only as it leaves, and leaves on SIGTERM without a question (RetroArch: a Mega CD's or a disk system's save). GameCore asks first, waits 3 s at most, then kills. Absent: killed at once, because several emulators answer with a dialog no pad can click.",
+          "type": "boolean"
+        },
         "gamepadTrigger": {
           "description": "Re-fire udev after launch. A Flatpak app that opens its own window only sees a pad plugged in before it started; this makes one plugged in after it appear. Needs the udevadm sudoers rule.",
           "type": "boolean"

@@ -277,6 +277,13 @@ the game
   `handOverSec` ceiling.
 - A pack that `sharesEmulator` declares the same block (`launch` must match).
 
+### `launch.savesOnClose` — an emulator that saves as it leaves
+
+A game is killed, never asked to close: several emulators answer with a dialog
+no pad can click. RetroArch asks nothing, writes a battery save every 10 s, and a
+Mega CD's or a disk system's save only as it leaves. Its packs say
+`"savesOnClose": true`: SIGTERM first, SIGKILL after 3 s.
+
 ### `launch.formerArgs` — a system that changed emulator
 
 `switch` kept its id, its tile and `emu/switch/` when it went from Eden back

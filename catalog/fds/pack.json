@@ -16,7 +16,8 @@
   },
   "launch": {
     "path": "/usr/bin/python3",
-    "args": "'@GAMECORE_PATH@/scripts/gamecore-retroarch-launch.py' --config '@HOME@/.config/gamecore-retroarch/fds.cfg' --core /usr/lib/libretro/mesen_libretro.so --"
+    "args": "'@GAMECORE_PATH@/scripts/gamecore-retroarch-launch.py' --config '@HOME@/.config/gamecore-retroarch/fds.cfg' --core /usr/lib/libretro/mesen_libretro.so --",
+    "savesOnClose": true
   },
   "roms": {
     "dir": "emu/fds",
