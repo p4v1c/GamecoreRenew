@@ -14,6 +14,7 @@
   "launch": {
     "path": "flatpak",
     "args": "run @APPID@ -f",
+    "savesOnClose": true,
     "preferIfPresent": {
       "path": "lib/melon",
       "args": "-f"

@@ -20,6 +20,7 @@ import asyncio
 import logging
 import os
 
+from . import process_identity
 from .session import open_x_display
 from .wm_class import class_matches
 
@@ -214,6 +215,19 @@ def _hide_sync(system_id: str, pgid: int) -> bool:
         disp.close()
 
 
+def _close_sync(system_id: str, pgid: int) -> bool:
+    disp = _open()
+    try:
+        pids = _pids_of(pgid) | {pid for pid, _group in process_identity.descendants(pgid)}
+        wins = _find_all_by_pids(disp, pids)
+        for win in wins:
+            _send(disp, win, "_NET_CLOSE_WINDOW", [X.CurrentTime, 2, 0, 0, 0])
+        log.info("window_focus[%s]: %d window(s) asked to close", system_id, len(wins))
+        return bool(wins)
+    finally:
+        disp.close()
+
+
 def _raise_class_sync(wm_class: str) -> bool:
     disp = _open()
     try:
@@ -248,6 +262,11 @@ async def raise_class(wm_class: str) -> bool:
 async def activate(system_id: str, pgid: int) -> bool:
     """Bring a resumed session's window back to the front."""
     return await _attempt(system_id, _activate_sync, system_id, pgid)
+
+
+async def close(system_id: str, pgid: int) -> bool:
+    """Ask a session's windows to close. False: it has none to ask."""
+    return await _attempt(system_id, _close_sync, system_id, pgid)
 
 
 async def hide(system_id: str, pgid: int) -> bool:

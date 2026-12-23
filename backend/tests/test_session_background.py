@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import signal
+import time
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -437,22 +438,25 @@ def test_retroarch_is_asked_to_leave_before_it_is_killed(
     asyncio.run(scenario())
 
 
-def test_a_flatpak_emulator_is_asked_inside_its_sandbox(manager, signals, monkeypatch):
+@pytest.mark.parametrize("window", [True, False])
+def test_a_flatpak_emulator_is_asked_through_its_window(manager, signals, monkeypatch, window):
     """`flatpak kill` is a SIGKILL, and bwrap told to end kills what it holds:
     every Super Nintendo save was lost, however long the player waited."""
-    monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2)
-    monkeypatch.setattr(pm.process_identity, "sandboxed", lambda pid: [pid + 1])
+    monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2 if window else 60)
     monkeypatch.setattr(pm.kept_config, "read", lambda _id: None)
-    asked = []
-    monkeypatch.setattr(pm.os, "kill", lambda pid, sig: asked.append((pid, sig)))
+    from backend.services import window_focus
+    close = AsyncMock(return_value=window)
+    monkeypatch.setattr(window_focus, "close", close)
 
     async def scenario():
         spawn = AsyncMock(return_value=FakeProcess(pid=77))
         monkeypatch.setattr(pm.asyncio, "create_subprocess_exec", spawn)
         await manager.launch("flatpak", "run com.snes9x.Snes9x", "/roms/a.sfc",
                              game_key="a.sfc", system_id="snes9x")
+        started = time.monotonic()
         await manager.kill()
-        assert asked == [(78, signal.SIGTERM)]
+        assert close.await_args.args == ("snes9x", 77)
+        assert time.monotonic() - started < 10       # no window, nobody to wait for
         assert (77, signal.SIGTERM) not in signals
         assert ("flatpak", "kill", "com.snes9x.Snes9x") in [c.args[:3] for c in spawn.call_args_list]
 

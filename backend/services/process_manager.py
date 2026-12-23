@@ -48,7 +48,7 @@ async def kill_process_group(proc) -> None:
 def _saves_on_close(system_id: str) -> bool:
     """Its emulator asks nothing as it leaves, and writes some saves only then:
     RetroArch, a Mega CD's or a disk system's, and the last 10 s of the others;
-    Snes9x, every one of them."""
+    Snes9x, every one of them; melonDS, the last 2 s."""
     pack = load_catalog().get(system_id)
     return bool(pack and (pack.data.get("launch") or {}).get("savesOnClose"))
 
@@ -804,18 +804,14 @@ class ProcessManager:
             log.debug("could not raise the interface over the frozen session",
                       exc_info=True)
 
-    def _ask_to_leave(self, session: Session) -> bool:
-        """SIGTERM for the emulator alone: a Flatpak's own processes take their
-        program down with them, its save unwritten."""
+    async def _ask_to_leave(self, session: Session) -> bool:
+        """SIGTERM, or for a Flatpak its window: bwrap told to end kills what it
+        holds, and melonDS leaves on a signal with its save unwritten."""
         if not self._flatpak_app_id(session):
             return self._signal(session, signal.SIGTERM)
+        from . import window_focus
         session.kept_config = kept_config.read(session.system_id)
-        for pid in process_identity.sandboxed(session.pgid):
-            try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
-        return True
+        return await window_focus.close(session.system_id, session.pgid)
 
     # ── killing ──────────────────────────────────────────────────────────────
 
@@ -838,9 +834,10 @@ class ProcessManager:
             self._signal(target, signal.SIGCONT)
         if _saves_on_close(target.system_id):
             if not target.asked_to_leave:  # asked twice, it leaves without saving
-                target.asked_to_leave = self._ask_to_leave(target)
+                target.asked_to_leave = True
+                target.asked_to_leave = await self._ask_to_leave(target)
             end = time.monotonic() + CLOSE_CAP_SECS
-            while target.alive() and time.monotonic() < end:
+            while target.asked_to_leave and target.alive() and time.monotonic() < end:
                 await asyncio.sleep(0.05)
         if self._flatpak_app_id(target):
             await self._flatpak_kill(target)

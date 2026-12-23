@@ -92,7 +92,8 @@ Why it is built this way:
 - **SIGKILL, not SIGTERM.** Several emulators answer SIGTERM with a
   confirmation dialog nobody can click from a gamepad. A pack whose emulator
   leaves without a question and writes saves as it does (`launch.savesOnClose`:
-  RetroArch) gets SIGTERM first, and 3 s.
+  RetroArch, Snes9x, melonDS) is asked first, and has 3 s: SIGTERM, or for a
+  Flatpak its window.
 - **The 5 s floor.** An emulator that dies instantly is not a play session.
 
 ## 3. Resolving a cover

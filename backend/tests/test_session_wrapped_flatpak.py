@@ -42,7 +42,6 @@ def test_a_child_that_left_the_group_is_found():
         assert _wait_for(lambda: process_identity.descendant_groups(wrapper.pid))
         (group,) = process_identity.descendant_groups(wrapper.pid)
         assert group != wrapper.pid
-        assert process_identity.sandboxed(wrapper.pid)
     finally:
         for group in process_identity.descendant_groups(wrapper.pid) | {wrapper.pid}:
             os.killpg(group, signal.SIGKILL)

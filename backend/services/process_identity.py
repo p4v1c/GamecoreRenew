@@ -33,22 +33,16 @@ def start_time(pid: int) -> str:
     return rest[index] if len(rest) > index else ""
 
 
-# What holds a Flatpak's program: ended, the program is killed with it.
-SANDBOX = {"bwrap", "flatpak", "flatpak-spawn", "xdg-dbus-proxy"}
-
-
-def _descendants(pid: int) -> list[tuple[int, int, str]]:
-    """(pid, process group, name) of every descendant of `pid`."""
-    children: dict[int, list[tuple[int, int, str]]] = {}
+def descendants(pid: int) -> list[tuple[int, int]]:
+    """(pid, process group) of every descendant of `pid`."""
+    children: dict[int, list[tuple[int, int]]] = {}
     for stat_file in PROC_DIR.glob("[0-9]*/stat"):
         try:
-            head, _, tail = stat_file.read_text().rpartition(")")
-            fields = tail.split()
+            fields = stat_file.read_text().rsplit(")", 1)[-1].split()
             ppid, pgid = int(fields[1]), int(fields[2])
         except (OSError, ValueError, IndexError):
             continue
-        children.setdefault(ppid, []).append(
-            (int(stat_file.parent.name), pgid, head.partition("(")[2]))
+        children.setdefault(ppid, []).append((int(stat_file.parent.name), pgid))
     found, todo = [], [pid]
     while todo:
         for child in children.get(todo.pop(), []):
@@ -64,12 +58,7 @@ def descendant_groups(pid: int) -> set[int]:
     Lutris session) moves the sandbox into a group of its own, so a signal to
     the wrapper's group never reaches the game.
     """
-    return {pgid for _pid, pgid, _name in _descendants(pid)} - {pid}
-
-
-def sandboxed(pid: int) -> list[int]:
-    """The programs running inside the Flatpak that `pid` started."""
-    return [child for child, _pgid, name in _descendants(pid) if name not in SANDBOX]
+    return {pgid for _pid, pgid in descendants(pid)} - {pid}
 
 
 def matches(entry: dict, pgid: int) -> bool:

@@ -28,7 +28,7 @@ State: `_proc`, `_launching`, `_game_key`, `_system_id`, `_start_time`,
 | `_save_session()` / `_clear_session()` | write/remove `config/session.json` atomically |
 | `adopt_orphan()` | at startup, re-attach to a game a previous backend left running — only if boot id and leader start time match (`process_identity.py`) |
 | `_signal(session, sig)` | `killpg` on the session's group **and** every group its descendants moved to (`process_identity.descendant_groups()`): a wrapped `flatpak run` leaves the wrapper's group. Used by suspend, resume and kill |
-| `kill()` | orphan → `_kill_orphan()`; otherwise `_flatpak_kill()`, SIGKILL via `_signal()`, then `_proc_kill()` |
+| `kill()` | `_ask_to_leave()` and 3 s for a pack that saves as it leaves; then orphan → `_kill_orphan()`; otherwise `_flatpak_kill()`, SIGKILL via `_signal()`, then `_proc_kill()` |
 | `_flatpak_kill()` | finds the app-id (token after `run`) and runs `flatpak kill <app-id>`, 1 s timeout |
 | `_proc_kill()` | delegates to `kill_process_group()` |
 | `_watch()` | awaits exit, clears the session file, records playtime if > 5 s, broadcasts `game:finished` |
@@ -43,7 +43,9 @@ Decisions that look odd until you know why:
 3. **SIGKILL, no SIGTERM.** Several emulators answer SIGTERM with a
    confirmation dialog that cannot be clicked from a gamepad. RetroArch does
    not, and writes some saves only as it leaves: its packs declare
-   `launch.savesOnClose`, and it gets SIGTERM and 3 s first.
+   `launch.savesOnClose`, and it gets SIGTERM and 3 s first. Snes9x and melonDS
+   too, through their window (`window_focus.close`), and their settings file is
+   then put back as it was (`kept_config.py`): they write the one they read.
 4. **The display probe is memoised.** Under systemd neither `DISPLAY` nor
    `XAUTHORITY` is set, so `_probe_display()` ran on *every* launch and *every*
    standby transition — with synchronous `subprocess.run(timeout=5)` calls, on

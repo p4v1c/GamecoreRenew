@@ -134,7 +134,7 @@
           }
         },
         "savesOnClose": {
-          "description": "Its emulator writes some saves only as it leaves, and leaves on SIGTERM without a question (RetroArch: a Mega CD's or a disk system's save). GameCore asks first, waits 3 s at most, then kills. Absent: killed at once, because several emulators answer with a dialog no pad can click.",
+          "description": "Its emulator writes some saves only as it leaves, and leaves without a question on SIGTERM (RetroArch: a Mega CD's or a disk system's save) or, a Flatpak, when its window is closed (Snes9x, melonDS). GameCore asks first, waits 3 s at most, then kills. Absent: killed at once, because several emulators answer with a dialog no pad can click.",
           "type": "boolean"
         },
         "gamepadTrigger": {
