@@ -6,7 +6,7 @@
 #      sudo gamecore-session-select desktop --restart-dm   # …and apply it now
 #      sudo gamecore-session-select gamecore    # kiosk back on
 #      gamecore-session-select status           # what is set right now (no root)
-#      gamecore-session-select pick-desktop --x11   # used by install/arch.sh
+#      gamecore-session-select pick-desktop     # used by install/arch.sh
 #
 #  Installation preserves the legacy kiosk. Selecting either session retires
 #  its automatic startup; the console is armed only by the gamecore command.
@@ -95,6 +95,9 @@ _pick() {   # _pick [--x11]
   done
   while IFS=$'\t' read -r name dir; do
     $only_x11 && [[ "$dir" != */xsessions ]] && continue
+    # The window manager the console keeps in reserve: a black screen with no
+    # panel. A Wayland desktop comes first.
+    $only_x11 && [[ "$name" == openbox ]] && continue
     printf '%s' "$name"; return 0
   done < <(_sessions)
   return 1

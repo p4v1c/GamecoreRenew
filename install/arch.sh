@@ -1276,15 +1276,15 @@ msg "SDDM auto-login"
 # session this machine has.
 # The session to auto-log into is ours. `pick-desktop` still runs, and what it
 # answers is recorded rather than used: it is the way BACK — the session
-# `gamecore-session-select desktop` returns to — and a box with no X11 desktop
+# `gamecore-session-select desktop` returns to — and a box with no desktop
 # installed has no way back, which is worth saying now rather than discovering
 # from a sofa.
-DESKTOP_SESSION=$(bash "$GAMECORE_PATH/install/bin/gamecore-session-select" pick-desktop --x11 2>/dev/null || true)
+DESKTOP_SESSION=$(bash "$GAMECORE_PATH/install/bin/gamecore-session-select" pick-desktop 2>/dev/null || true)
 manifest_set DESKTOP_SESSION "$DESKTOP_SESSION"
 KIOSK_SESSION=gamecore
 manifest_set KIOSK_SESSION "$KIOSK_SESSION"
 [[ -n "$DESKTOP_SESSION" ]] \
-  || warn "No X11 desktop session is installed — 'gamecore-session-select desktop' will have nowhere to go."
+  || warn "No desktop session is installed — 'gamecore-session-select desktop' will have nowhere to go."
 
 if [[ ! -f /usr/share/xsessions/gamecore.desktop ]]; then
   warn "No gamecore.desktop in /usr/share/xsessions — auto-login NOT configured."
@@ -1731,7 +1731,7 @@ if [[ ! -f /usr/share/xsessions/gamecore.desktop ]]; then
   warn "  Re-run:  sudo bash install/arch.sh"
   echo
 elif [[ -z "${DESKTOP_SESSION:-}" ]]; then
-  warn "No X11 desktop is installed besides GameCore's own session."
+  warn "No desktop is installed besides GameCore's own session."
   warn "  'sudo gamecore-session-select desktop' will have nowhere to go."
   warn "  If you want that way out:  sudo pacman -S plasma-desktop"
   echo

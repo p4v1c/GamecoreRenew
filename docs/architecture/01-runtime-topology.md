@@ -225,8 +225,8 @@ it. The whole stack is X11-only — the bezel overlays, the fullscreen enforcer,
 detection all speak X11 — so a Wayland session is not a supported target.
 
 The desktop is the way out, not the host. `install/bin/gamecore-session-select
-pick-desktop --x11` ranks what `/usr/share/xsessions/` offers (Plasma first,
-then the other full desktops); `install/arch.sh` records the winner in
+pick-desktop` ranks the installed sessions (Plasma first, then the other full
+desktops, X11 or Wayland); `install/arch.sh` records the winner in
 `/var/lib/gamecore/manifest.env` as `DESKTOP_SESSION`, writes `gamecore` into
 `/etc/sddm.conf.d/zz-gamecore-autologin.conf` and records that as
 `KIOSK_SESSION`. `check-install.sh` reads them back from the manifest rather

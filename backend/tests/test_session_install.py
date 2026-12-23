@@ -325,6 +325,17 @@ def test_leaving_returns_to_the_desktop_the_box_was_using(switch, tmp_path):
     assert _autologin(switch["sddm"]) == "plasma", "it went to some other desktop"
 
 
+def test_openbox_is_not_a_desktop_when_there_is_one(switch):
+    """A fresh Arch with Plasma 6.8: the console's own openbox is the only X11
+    session, and "Return to desktop" opened it, an empty black screen."""
+    (switch["xsessions"] / "plasmax11.desktop").unlink()
+    (switch["xsessions"] / "openbox.desktop").write_text("[Desktop Entry]\nName=Openbox\n")
+    switch["wayland"].mkdir(exist_ok=True)
+    (switch["wayland"] / "plasma.desktop").write_text("[Desktop Entry]\nName=Plasma\n")
+    switch["run"]("desktop")
+    assert _autologin(switch["sddm"]) == "plasma"
+
+
 def test_the_console_is_never_recorded_as_the_desktop_to_return_to(switch):
     """Arming twice in a row must not make GameCore its own way out."""
     (switch["sddm"] / "zz-gamecore-autologin.conf").write_text(
