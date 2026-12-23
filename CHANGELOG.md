@@ -29,6 +29,10 @@ are the auto-incremented tags.
   could save or start after that. Repaired by itself at the next game; a save that
   already went to the wrong profile stays where it is.
 
+- Super Nintendo: the pad did nothing in Snes9x on a box where nobody had set the
+  keys by hand, and a cartridge's save was lost when GameCore closed the game.
+  Both repaired by themselves. A Nintendo DS save made in the last 2 s is kept too.
+
 - Arcade: a `.cmd` file may name a game, its media, `-rompath`, `-bios` and
   `-ramsize`. One with another option leaves the list: some run a program, and the
   file may have come from a phone.
