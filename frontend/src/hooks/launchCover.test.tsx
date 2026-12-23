@@ -44,6 +44,12 @@ it.each(['game:failed', 'game:finished'])('drops it when the launch ends with %s
   expect(hide).toHaveBeenCalledTimes(1)
 })
 
+it.each([UNCHARTED, {}])('drops it when the backend comes back with %o on the screen', (session) => {
+  emit('game:loading', { ...UNCHARTED, timeout_s: 1800 })
+  emit('game:running', session)
+  expect(hide).toHaveBeenCalledTimes(1)
+})
+
 it('ignores an event about another game', () => {
   emit('game:loading', UNCHARTED)
   emit('game:finished', { game_key: 'Zelda.iso', system_id: 'gamecube' })

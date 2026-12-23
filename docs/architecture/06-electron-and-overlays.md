@@ -152,7 +152,8 @@ cache screens, Ryujinx's PTC screen and the like never show.
 Every launch raises it (a pack with no `ready` until its window fills the screen). It always comes down: on the signal (and its hand-over to black, then fullscreen); at the pack's `timeoutSec` ceiling (the
 backend's `game:ready` `reason: timeout`); when the launch fails or the game
 ends (`game:failed`, `game:finished`); when the interface takes the screen back
-(`shell:session-screen` false, a suspend); and, if every message was lost, on
+(`shell:session-screen` false, a suspend); when it finds the backend again
+(`game:running`); and, if every message was lost, on
 its own timer, the ceiling plus `SAFETY_MS`. The ceiling is a safety net, never
 the mechanism: the owner rejects delays tuned on one machine.
 

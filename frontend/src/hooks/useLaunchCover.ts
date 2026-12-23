@@ -28,6 +28,12 @@ export function useLaunchCover(): void {
           loading = null
           window.gamecore?.coverHide?.()
         })),
+      // Sent on every connection: the backend that would have dropped this cover
+      // may be gone, and Steam's stayed 30 min over the game or the interface.
+      onWsEvent('game:running', () => {
+        if (loading) window.gamecore?.coverHide?.()
+        loading = null
+      }),
     ]
     return () => offs.forEach((off) => off())
   }, [])
