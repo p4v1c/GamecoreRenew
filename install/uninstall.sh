@@ -780,7 +780,7 @@ if $REMOVE_PACKAGES; then
     REMOVABLE=()
     # Never remove anything that would take the desktop or the boot with it,
     # however the manifest got there.
-    NEVER='^(plasma-desktop|plasma-x11-session|sddm|mesa|base-devel|linux[0-9-]*-headers|linux-headers|nvidia.*|.*-nvidia|vulkan-.*|lib32-.*|xf86-video-.*|amd-ucode|firefox|nss|git|python|python-pip|openssh|dkms)$'
+    NEVER='^(plasma-desktop|plasma-x11-session|sddm|mesa|base-devel|linux[0-9-]*-headers|linux-headers|nvidia.*|.*-nvidia|vulkan-.*|lib32-.*|xf86-video-.*|(amd|intel)-ucode|firefox|nss|git|python|python-pip|openssh|dkms)$'
     for p in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do
       # Its own answer, not our name for it: p7zip is 7zip now, and one name
       # pacman does not know makes it refuse to remove any.
@@ -800,6 +800,11 @@ if $REMOVE_PACKAGES; then
       if confirm "Remove ${#REMOVABLE[@]} package(s)?"; then
         run pacman -Rns --noconfirm "${REMOVABLE[@]}" && ok "packages removed." \
           || warn "pacman removal failed — remove them by hand."
+        # Written beside our picom, so that no desktop starts it.
+        if ! pacman -Qq picom >/dev/null 2>&1 \
+            && grep -qs "by GameCore" "$GC_HOME/.config/autostart/picom.desktop"; then
+          safe_rm "$GC_HOME/.config/autostart/picom.desktop"
+        fi
       else
         info "skipped."
       fi

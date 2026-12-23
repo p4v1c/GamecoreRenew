@@ -116,6 +116,14 @@ if _live && command -v pacman >/dev/null 2>&1; then
       echo "  ⚠ $pkg could not be installed:  sudo pacman -S $pkg"
     fi
   done
+  # Its package also starts picom in every desktop, over the compositor already
+  # there. A file of the same name in the player's folder switches that off.
+  no_picom="$USER_HOME/.config/autostart/picom.desktop"
+  if grep -qx picom /var/lib/gamecore/pacman-installed 2>/dev/null && [[ ! -e "$no_picom" ]]; then
+    install -d -o "$GC_USER" -g "$GC_USER" "$USER_HOME/.config/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=Picom\nComment=Switched off by GameCore\nHidden=true\n' > "$no_picom"
+    chown "$GC_USER:$GC_USER" "$no_picom"
+  fi
 fi
 
 # ── the user units ───────────────────────────────────────────────

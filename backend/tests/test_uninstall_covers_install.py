@@ -38,3 +38,11 @@ def test_nothing_the_installer_writes_outlives_the_uninstall():
     left = sorted(p for p in written - RESTORED
                   if not p.endswith(".wants") and not any(fnmatch(p, r) for r in removed))
     assert left == []
+
+
+def test_the_packages_a_boot_needs_are_never_removed():
+    """`initrd /intel-ucode.img` in a boot entry, and a machine that no longer starts."""
+    never = re.search(r"NEVER='(.+)'", (INSTALL / "uninstall.sh").read_text(encoding="utf-8"))[1]
+    added = set(re.findall(r"pacman_optional (\S+-ucode)", (INSTALL / "arch.sh").read_text(encoding="utf-8")))
+    assert added == {"intel-ucode", "amd-ucode"}
+    assert [p for p in added if not re.fullmatch(never, p)] == []
