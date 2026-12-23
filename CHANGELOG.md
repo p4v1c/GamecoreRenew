@@ -30,6 +30,9 @@ are the auto-incremented tags.
   again. The address of the libretro images had stopped answering; GameCore now
   asks for the same images on GitHub.
 
+- Covers: games whose names are the same up to a dot, as Super Mario Bros. 2 and
+  Super Mario Bros. 3, no longer share one cover. Theirs is fetched again.
+
 - Titles, synopses and covers without any account: PS3, Xbox 360, Mega Drive, 32X,
   PC Engine, SG-1000, Famicom Disk and arcade games are now found too. A box that
   is already installed needs one command for the arcade ones:

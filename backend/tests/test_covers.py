@@ -424,6 +424,20 @@ def test_a_genuine_miss_is_still_cached(client, monkeypatch):
         "a real 404 is worth remembering"
 
 
+def test_two_games_of_one_series_have_each_their_cover(client, monkeypatch):
+    """`Path("Super Mario Bros. 2").with_suffix(".png")` is "Super Mario Bros.png"."""
+    from backend.services import cover_pipeline
+
+    async def scraped(filename, system_id, dest):
+        dest.write_bytes(filename.encode())
+        return str(dest)
+
+    monkeypatch.setattr(cover_pipeline, "fetch_cover", scraped)
+    system = {"id": "melonds", "romsPath": "emu/melonds/"}
+    for name in ("Super Mario Bros. 2.nds", "Super Mario Bros. 3.nds"):
+        assert await_(cover_pipeline.resolve(system, name)).read_bytes() == name.encode()
+
+
 @pytest.mark.parametrize("status", [403, 429, 500, 503])
 def test_a_quota_or_server_error_is_not_a_miss(client, monkeypatch, status):
     from backend.services import cover_pipeline

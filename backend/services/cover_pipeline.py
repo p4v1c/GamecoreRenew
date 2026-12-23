@@ -171,8 +171,10 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     stem = Path(filename).stem
-    base = cache_dir / stem
-    png, jpg = base.with_suffix(".png"), base.with_suffix(".jpg")
+    # with_suffix() takes "Super Mario Bros. 2" for a file ".2": every key below
+    # starts from a name that has its suffix.
+    base = png = cache_dir / f"{stem}.png"
+    jpg = base.with_suffix(".jpg")
     webp = base.with_suffix(".webp")
     miss = base.with_suffix(".miss")
 

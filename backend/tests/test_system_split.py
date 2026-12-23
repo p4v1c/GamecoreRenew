@@ -138,6 +138,14 @@ def test_each_dump_goes_to_its_real_system(box, packs):
                      "Tetris.zip": "gb"}
 
 
+def test_a_cover_is_looked_for_under_the_whole_name_of_the_game(box, packs):
+    covers, name = box / "emu" / "covers", "Super Smash Bros. Melee"
+    (covers / "dolphin" / f"{name}.webp").write_bytes(b"cover")
+    moves = system_split._game_files("dolphin", "gamecube", Path(f"{name}.iso"), packs["gamecube"])
+    assert (covers / "dolphin" / f"{name}.webp", covers / "gamecube" / f"{name}.webp") in \
+        [(m.src, m.dst) for m in moves]
+
+
 # ── apply ───────────────────────────────────────────────────────────────────
 
 def test_apply_moves_the_games_and_what_is_filed_under_them(box, packs):

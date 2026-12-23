@@ -125,8 +125,8 @@ def _game_files(old: str, new: str, rom: Path, pack) -> list[Move]:
     name, stem = rom.name, Path(rom.name).stem
     moves = []
     for suffix in _COVER_SUFFIXES:            # the key cover_pipeline.resolve() builds
-        src = (paths.covers_dir() / old / stem).with_suffix(suffix)
-        moves.append(Move(src, (paths.covers_dir() / new / stem).with_suffix(suffix), "cover"))
+        cover = f"{stem}{suffix}"
+        moves.append(Move(paths.covers_dir() / old / cover, paths.covers_dir() / new / cover, "cover"))
     moves.append(Move(paths.metadata_dir() / old / f"{stem}.json",
                       paths.metadata_dir() / new / f"{stem}.json", "metadata"))
     moves.append(Move(media_helpers.entry_dir(old, name),
