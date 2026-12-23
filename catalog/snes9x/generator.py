@@ -36,21 +36,22 @@ PORTS = 2
 THRESHOLD = 40
 _CANON_PORT = 0
 
+# The keys are `snes9x_name` of b_links (gtk/src/gtk_control.cpp), the only ones read.
 # Face buttons are positional:
 # SDL south/east/west/north -> SNES B/A/Y/X.
 _BINDINGS = {
-    "b_up": "dpup",
-    "b_down": "dpdown",
-    "b_left": "dpleft",
-    "b_right": "dpright",
-    "b_start": "start",
-    "b_select": "back",
-    "b_a": "b",
-    "b_b": "a",
-    "b_x": "y",
-    "b_y": "x",
-    "b_l": "leftshoulder",
-    "b_r": "rightshoulder",
+    "Up": "dpup",
+    "Down": "dpdown",
+    "Left": "dpleft",
+    "Right": "dpright",
+    "Start": "start",
+    "Select": "back",
+    "A": "b",
+    "B": "a",
+    "X": "y",
+    "Y": "x",
+    "L": "leftshoulder",
+    "R": "rightshoulder",
 }
 
 _DPAD_STICK = {

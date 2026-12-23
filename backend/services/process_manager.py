@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 
 from .. import ws
-from . import logs, playtime_rows, process_identity, profile_saves
+from . import kept_config, logs, playtime_rows, process_identity, profile_saves
 from .catalog import load_catalog
 from .paths import config_dir
 from ..db import get_db
@@ -47,7 +47,8 @@ async def kill_process_group(proc) -> None:
 
 def _saves_on_close(system_id: str) -> bool:
     """Its emulator asks nothing as it leaves, and writes some saves only then:
-    RetroArch, a Mega CD's or a disk system's, and the last 10 s of the others."""
+    RetroArch, a Mega CD's or a disk system's, and the last 10 s of the others;
+    Snes9x, every one of them."""
     pack = load_catalog().get(system_id)
     return bool(pack and (pack.data.get("launch") or {}).get("savesOnClose"))
 
@@ -90,7 +91,8 @@ class Session:
 
     __slots__ = ("proc", "orphan_pgid", "game_key", "system_id", "rom_path",
                  "exec_path", "launch_args", "start_time", "session_id",
-                 "state", "bg_since", "bg_total", "leader_start", "asked_to_leave")
+                 "state", "bg_since", "bg_total", "leader_start", "asked_to_leave",
+                 "kept_config")
 
     def __init__(self, *, proc=None, orphan_pgid: int = 0, game_key: str = "",
                  system_id: str = "", rom_path: str = "", exec_path: str = "",
@@ -100,6 +102,7 @@ class Session:
         self.proc = proc
         self.leader_start = leader_start
         self.asked_to_leave = False
+        self.kept_config = None
         # Set only for a session adopted from a previous backend: we cannot
         # await() something that is not our child, so it is polled by pgid.
         self.orphan_pgid = orphan_pgid
@@ -801,6 +804,19 @@ class ProcessManager:
             log.debug("could not raise the interface over the frozen session",
                       exc_info=True)
 
+    def _ask_to_leave(self, session: Session) -> bool:
+        """SIGTERM for the emulator alone: a Flatpak's own processes take their
+        program down with them, its save unwritten."""
+        if not self._flatpak_app_id(session):
+            return self._signal(session, signal.SIGTERM)
+        session.kept_config = kept_config.read(session.system_id)
+        for pid in process_identity.sandboxed(session.pgid):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        return True
+
     # ── killing ──────────────────────────────────────────────────────────────
 
     async def kill(self, session_id: int | None = None) -> None:
@@ -817,18 +833,17 @@ class ProcessManager:
         if target is None:
             return
 
-        # Thawed first: `flatpak kill` sends SIGTERM inside the sandbox, and a
-        # frozen process never handles it.
+        # Thawed first: a frozen process never handles the request to leave.
         if target.state == "background":
             self._signal(target, signal.SIGCONT)
-        if self._flatpak_app_id(target):
-            await self._flatpak_kill(target)
-        elif _saves_on_close(target.system_id):
+        if _saves_on_close(target.system_id):
             if not target.asked_to_leave:  # asked twice, it leaves without saving
-                target.asked_to_leave = self._signal(target, signal.SIGTERM)
+                target.asked_to_leave = self._ask_to_leave(target)
             end = time.monotonic() + CLOSE_CAP_SECS
             while target.alive() and time.monotonic() < end:
                 await asyncio.sleep(0.05)
+        if self._flatpak_app_id(target):
+            await self._flatpak_kill(target)
         if target.alive():
             self._signal(target, signal.SIGKILL)  # reaches a wrapped sandbox too
         if target.orphan_pgid:
@@ -846,6 +861,7 @@ class ProcessManager:
         except (OSError, ProcessLookupError):
             pass
 
+        kept_config.put_back(target.kept_config)
         profile_saves.release_session(target)
         self._sessions = [s for s in self._sessions if s is not target]
         self._save_state()
@@ -927,6 +943,7 @@ class ProcessManager:
         await session.proc.wait()
         elapsed = session.played_secs(time.time())
 
+        kept_config.put_back(session.kept_config)
         profile_saves.release_session(session)
         # Only the slot that still holds this session may be cleared by it.
         if session in self._sessions:

@@ -282,7 +282,11 @@ the game
 A game is killed, never asked to close: several emulators answer with a dialog
 no pad can click. RetroArch asks nothing, writes a battery save every 10 s, and a
 Mega CD's or a disk system's save only as it leaves. Its packs say
-`"savesOnClose": true`: SIGTERM first, SIGKILL after 3 s.
+`"savesOnClose": true`: SIGTERM first, SIGKILL after 3 s. Snes9x says it too: it
+writes a cartridge's save as it leaves. In a Flatpak only the program itself is
+asked (`process_identity.sandboxed`): `flatpak kill` is a SIGKILL, and bwrap told
+to end kills what it holds. Its settings file is then put back as it was
+(`kept_config.py`): it writes the one it read at its start.
 
 ### `launch.formerArgs` — a system that changed emulator
 

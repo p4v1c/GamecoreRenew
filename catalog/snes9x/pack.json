@@ -16,6 +16,7 @@
   "launch": {
     "path": "flatpak",
     "args": "run @APPID@",
+    "savesOnClose": true,
     "preferIfPresent": {
       "path": "/usr/bin/snes9x-gtk",
       "args": ""
@@ -45,7 +46,7 @@
     "strategy": "snapshot-restore",
     "target": "snes9x.conf",
     "seedMustNotContain": [
-      "^b_(up|down|left|right|start|select|a|b|x|y|l|r)\\s*=\\s*Joystick\\s"
+      "^(Up|Down|Left|Right|Start|Select|A|B|X|Y|L|R)\\s*=\\s*Joystick\\s"
     ]
   },
   "overlay": {

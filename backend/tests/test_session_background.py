@@ -437,6 +437,44 @@ def test_retroarch_is_asked_to_leave_before_it_is_killed(
     asyncio.run(scenario())
 
 
+def test_a_flatpak_emulator_is_asked_inside_its_sandbox(manager, signals, monkeypatch):
+    """`flatpak kill` is a SIGKILL, and bwrap told to end kills what it holds:
+    every Super Nintendo save was lost, however long the player waited."""
+    monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2)
+    monkeypatch.setattr(pm.process_identity, "sandboxed", lambda pid: [pid + 1])
+    monkeypatch.setattr(pm.kept_config, "read", lambda _id: None)
+    asked = []
+    monkeypatch.setattr(pm.os, "kill", lambda pid, sig: asked.append((pid, sig)))
+
+    async def scenario():
+        spawn = AsyncMock(return_value=FakeProcess(pid=77))
+        monkeypatch.setattr(pm.asyncio, "create_subprocess_exec", spawn)
+        await manager.launch("flatpak", "run com.snes9x.Snes9x", "/roms/a.sfc",
+                             game_key="a.sfc", system_id="snes9x")
+        await manager.kill()
+        assert asked == [(78, signal.SIGTERM)]
+        assert (77, signal.SIGTERM) not in signals
+        assert ("flatpak", "kill", "com.snes9x.Snes9x") in [c.args[:3] for c in spawn.call_args_list]
+
+    asyncio.run(scenario())
+
+
+def test_the_settings_are_as_they_were_when_the_game_was_closed(tmp_path, monkeypatch):
+    """Snes9x writes back the keys it read at its start, without those of a pad
+    plugged in since."""
+    home = tmp_path / "home"
+    monkeypatch.setattr(pm.kept_config.configgen, "HOME", home)
+    pack = pm.load_catalog()["snes9x"]
+    target = pm.kept_config.configgen.generator_opts(pack, home, tmp_path)["target"]
+    assert pm.kept_config.read("snes9x") is None        # never started: no file
+    target.parent.mkdir(parents=True)
+    target.write_text("A = Joystick 1 Button 1\n")
+    kept = pm.kept_config.read("snes9x")
+    target.write_text("A = Unset\n")
+    pm.kept_config.put_back(kept)
+    assert target.read_text() == "A = Joystick 1 Button 1\n"
+
+
 def test_a_second_close_does_not_cut_the_save_short(manager, signals, monkeypatch):
     """The TV and a phone can both close the game, and a second SIGTERM makes
     RetroArch leave at once, its save not written."""
