@@ -117,6 +117,7 @@ installer writes them into one systemd drop-in,
 | `GAMECORE_PATH` | the install root (code) |
 | `GAMECORE_DATA` | the data root. Unset = the install root, which is what every box installed before the split runs |
 | `GAMECORE_BACKEND_PORT` | the API port |
+| `GAMECORE_CONSOLE_MODE` | `0` without console mode ([why](01-runtime-topology.md#console-mode-off-an-application)); unset = a console |
 | `THEGAMESDB_API_KEY` | `services/scraper.py`, `services/metadata.py` |
 | `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD` | **developer** credentials, granted per software on the ScreenScraper forum. The id is the developer's *pseudonym*, not the number in the `devinfos.php` URL |
 | `SCREENSCRAPER_USER` / `SCREENSCRAPER_PASSWORD` | a **member** account. It carries the daily quota and the thread count |

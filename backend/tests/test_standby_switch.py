@@ -20,6 +20,8 @@ both are reachable from Settings → Standby with nothing unusual going on.
 waiting fifteen real seconds for the loop to come round.
 """
 import asyncio
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -339,3 +341,35 @@ def test_a_command_that_says_nothing_is_a_success():
     # governor. Neither must be read as a refusal.
     assert not standby._reported_nothing_done("")
     assert not standby._reported_nothing_done("Setting cpu: 0\n")
+
+
+# ── an application (console mode off) borrows the screen, it does not own it ──
+
+@pytest.mark.parametrize("cfg", [CFG_ON, CFG_OFF])
+def test_an_application_keeps_the_screen_lit_during_a_game(monkeypatch, playing, session_calls, cfg):
+    """It holds no idle timer, so the desktop is told on every tick, X's own saver included."""
+    monkeypatch.setattr(standby.config, "CONSOLE_MODE", False)
+    tick(cfg)
+    assert len(signals(session_calls)) == 1
+    assert ("xset", "s", "reset") in session_calls
+
+
+def test_a_console_with_standby_off_says_what_it_said_before(playing, session_calls):
+    tick(CFG_OFF)
+    assert signals(session_calls) == []
+
+
+def test_an_application_leaves_the_governor_to_the_owner_of_the_pc(monkeypatch, session_calls):
+    monkeypatch.setattr(standby.config, "CONSOLE_MODE", False)
+    asyncio.run(standby._governor("performance"))
+    assert session_calls == []
+
+
+def test_standby_is_off_until_an_application_is_asked_for_it():
+    """20 minutes without the pad would black out the screen somebody works on."""
+    for mode, enabled in (("0", "False"), ("1", "True")):
+        out = subprocess.run([sys.executable, "-c",
+                              "from backend.services import standby; print(standby.DEFAULTS['enabled'])"],
+                             cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True, check=True,
+                             env={**os.environ, "GAMECORE_CONSOLE_MODE": mode})
+        assert out.stdout.split()[-1] == enabled

@@ -36,6 +36,7 @@ import logging
 import os
 import time
 
+from .. import config
 from . import desktop_power
 from .paths import config_dir
 from .session import display_env
@@ -45,7 +46,9 @@ log = logging.getLogger(__name__)
 
 CONFIG_FILE = config_dir() / "standby.json"
 
-DEFAULTS = {"enabled": True, "screensaver_mins": 10, "sleep_mins": 20,
+# Off for an application: 20 minutes without the pad would black out the screen of
+# somebody who works in another window.
+DEFAULTS = {"enabled": config.CONSOLE_MODE, "screensaver_mins": 10, "sleep_mins": 20,
             # After a wake from sleep: how long the screen stays black once the
             # link is up, while the TV finds the signal (services/display_ready.py).
             "wake_settle_secs": 2.5}
@@ -298,9 +301,14 @@ async def _signal_user_activity() -> None:
             log.info("standby: no session screensaver service answers here — "
                      "the X server's own idle timers are what hold the screen "
                      "up (see desktop_power)")
+    if not config.CONSOLE_MODE:
+        # X's own timers are not taken then (desktop_power), and cannot see a pad.
+        await _run_cmd("xset", "s", "reset", quiet=True)
 
 
 async def _governor(gov: str) -> None:
+    if not config.CONSOLE_MODE:
+        return      # the governor is the PC owner's
     # Best effort — needs a sudoers rule for cpupower; the screen is the
     # real power sink, so failure here is fine
     if not await _run_cmd("sudo", "-n", "cpupower", "frequency-set", "-g", gov):
@@ -455,6 +463,8 @@ async def _tick(cfg: dict) -> None:
         # on — and it slept within one poll, straight past the screensaver,
         # because it believed nobody had touched it since lunchtime.
         _last_input = time.monotonic()
+        if not config.CONSOLE_MODE and (process_manager.is_foreground or discord.is_open()):
+            await _signal_user_activity()   # nothing else holds the screen during a cutscene
         return
     if process_manager.is_foreground or discord.is_open():
         # A game counts as activity — idle starts when it exits. So does

@@ -165,3 +165,11 @@ def test_mice_and_keyboards_lose_their_wake_and_pads_keep_theirs(monkeypatch):
         ("set-property", "org.bluez", "/org/bluez/hci0/dev_AA_00_00_00_00_0B",
          "org.bluez.Device1", "WakeAllowed", "b", "false"),
     ]
+
+
+def test_an_application_leaves_what_may_wake_the_pc_alone(monkeypatch):
+    async def busctl(*args):
+        raise AssertionError("BlueZ was asked")
+    monkeypatch.setattr(bt_wake.config, "CONSOLE_MODE", False)
+    monkeypatch.setattr(bt_wake, "_busctl", busctl)
+    assert asyncio.run(bt_wake.set_wake_permissions()) is True

@@ -67,6 +67,7 @@ import logging
 import re
 import shutil
 
+from .. import config
 from .paths import config_dir
 from .session import wayland_env
 
@@ -297,8 +298,11 @@ async def claim_x() -> bool:
 
     Ungated for the same reason as `_claim_kde`: `xset q` not answering is the
     test, and it is the one that works on a box where xset is installed but no
-    X server is listening. No note: this arm is never handed back.
+    X server is listening. No note: this arm is never handed back, so an
+    application does not take it.
     """
+    if not config.CONSOLE_MODE:
+        return True
     current = await _x_read()
     if current is None:
         return False
@@ -325,7 +329,14 @@ async def claim() -> bool:
     True when at least one arm was taken or was already held. A box with
     neither — no KDE, no X server answering — says False and GameCore's own
     timings work as they always did.
+
+    An application takes nothing: a PC cut off while it is open would never go
+    dark again. What a console still held is given back; `standby` tells the
+    desktop about the pad and the games meanwhile.
     """
+    if not config.CONSOLE_MODE:
+        await release()
+        return True
     if not available():
         return False
     kde = await _claim_kde(_note())
