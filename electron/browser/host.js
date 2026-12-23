@@ -1,4 +1,4 @@
-// GameCore Browser — routeur manette : curseur, défilement, clics, clavier PS5 (composant Codex).
+// GameCore Browser — what the pad does: cursor, scrolling, clicks, virtual keyboard.
 'use strict'
 const wv = document.getElementById('wv')
 const kb = document.getElementById('kb')
@@ -10,7 +10,7 @@ const askEl = document.getElementById('ask')
 
 const params = new URLSearchParams(location.search)
 const START = params.get('start') || 'https://www.google.com/'
-// Lancé par GameCore sur la page de connexion d'un Wi-Fi (hôtel, train…).
+// Opened by GameCore on the sign-in page of a Wi-Fi network (hotel, train…).
 const PORTAL = params.get('portal') === '1'
 // Kept on Discord by the backend (discord.js): no address bar, no home page.
 const DISCORD = params.get('discord') === '1'
@@ -18,24 +18,24 @@ document.body.classList.toggle('discord', DISCORD)
 wv.setAttribute('partition', 'persist:web')
 wv.src = START
 
-// Boutons au mapping "standard" (DualSense/DS4/Xbox sous Chromium).
+// Buttons in the "standard" mapping (DualSense/DS4/Xbox under Chromium).
 const B = { X: 0, O: 1, SQ: 2, TR: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPT: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, PS: 16 }
 const DEAD = 0.14
-const CURSOR_MAX = 1500        // px/s stick à fond (1080p)
+const CURSOR_MAX = 1500        // px/s with the stick fully pushed (1080p)
 const SCROLL_MAX = 2400        // px/s
 const REPEAT_DELAY = 380, REPEAT_RATE = 75
 
 const cur = { x: innerWidth / 2, y: innerHeight / 2, down: false }
 let lastClickAt = 0
-let edit = null               // champ de la page en cours d'édition : {type, value, placeholder}
+let edit = null               // the page's field being edited: {type, value, placeholder}
 let kbTarget = null           // 'page' | 'url'
-const ZOOM_TV = 1.25         // lisible à 3 m sur une TV 1080p
+const ZOOM_TV = 1.25         // readable from 3 m on a 1080p TV
 let zoom = ZOOM_TV
-let hover = false            // curseur au-dessus d'un élément cliquable
+let hover = false            // the cursor is over something that can be clicked
 let chordAt = 0
 let lastActive = performance.now()
 
-// ---------- sortie vers la page ----------
+// ---------- to the page ----------
 function mouse(type, extra = {}) {
   return wv.sendInputEvent({ type, x: Math.round(cur.x), y: Math.round(cur.y), button: 'left', clickCount: 1, ...extra })
 }
@@ -66,18 +66,18 @@ function toUrl(text) {
   return 'https://www.google.com/search?q=' + encodeURIComponent(t)
 }
 
-// ---------- clavier ----------
+// ---------- keyboard ----------
 function openKeyboard(target) {
   if (kb.isOpen) return
   kbTarget = target
   if (target === 'url') {
-    kb.open({ value: wv.getURL(), title: 'Rechercher ou saisir une adresse', placeholder: 'Rechercher sur Google ou saisir une URL' })
+    kb.open({ value: wv.getURL(), title: 'Search or type an address', placeholder: 'Search Google or type a URL' })
   } else {
     const pwd = edit.type === 'password'
-    // Le rect vient de la page (px CSS invités) : × zoom = px de la fenêtre, la vue est en (0,0).
+    // The rect is in the page's CSS px: times the zoom, it is in the window's, the view being at (0,0).
     const r = edit.rect, anchor = r && { left: r.left * zoom, top: r.top * zoom, bottom: r.bottom * zoom }
     kb.open({ value: pwd ? '' : (edit.value || ''), type: pwd ? 'password' : 'text', anchor,
-      title: pwd ? 'Mot de passe' : 'Saisie', placeholder: edit.placeholder || 'Saisissez votre texte…' })
+      title: pwd ? 'Password' : 'Text', placeholder: edit.placeholder || 'Type your text…' })
   }
   document.body.classList.add('kb-open')
 }
@@ -85,7 +85,7 @@ kb.addEventListener('ps5-close', () => document.body.classList.remove('kb-open')
 kb.addEventListener('ps5-submit', async e => {
   const value = e.detail.value
   if (kbTarget === 'url') { const u = toUrl(value); if (u) wv.loadURL(u); return }
-  // Remplace le contenu du champ comme une vraie frappe (les sites React/Vue voient un vrai "input").
+  // Replaces the field's content as real typing does (React and Vue sites see a real "input").
   const submit = await wv.executeJavaScript(`(() => {
     const el = document.activeElement; if (!el) return false
     el.isContentEditable ? document.execCommand('selectAll') : el.select && el.select()
@@ -97,17 +97,17 @@ kb.addEventListener('ps5-submit', async e => {
     return t === 'search' || el.getAttribute('role') === 'combobox' || (el.tagName !== 'TEXTAREA' && texts.length === 1)
   })()`).catch(() => false)
   if (value) wv.insertText(value); else key('Backspace')
-  // Champ de recherche (Google…) : Terminer lance la recherche, comme sur PS5.
+  // A search field (Google…): Done starts the search, as on PS5.
   if (submit && value) setTimeout(() => key('Enter', '\r'), 60)
 })
 
-// ---------- événements de la page ----------
+// ---------- from the page ----------
 wv.addEventListener('ipc-message', e => {
   const [d] = e.args
   if (e.channel === 'edit-focus') {
     edit = d
-    // Seulement après un clic du joueur : un autofocus au chargement n'ouvre rien.
-    // Délai : quand la vue reprend le focus, l'ANCIEN champ reçoit un focusin juste avant le nouveau.
+    // Only after the player's click: a field focused by the page itself opens nothing.
+    // Delayed: when the view takes the focus back, the OLD field gets a focusin just before the new one.
     clearTimeout(openKeyboard.t)
     // Discord moves the focus to the message box on every channel opened: there,
     // only a click on the box itself asks for the keyboard.
@@ -115,7 +115,7 @@ wv.addEventListener('ipc-message', e => {
   } else if (e.channel === 'edit-read') { edit = d; openKeyboard('page') }
   else if (e.channel === 'edit-value' && edit) edit.value = d
   else if (e.channel === 'edit-blur') edit = null
-  else if (e.channel === 'list') toast('Croix directionnelle : choisir, ✕ : valider', 4000)
+  else if (e.channel === 'list') toast('D-pad: choose, ✕: confirm', 4000)
   else if (e.channel === 'hover') { hover = d; cursorEl.classList.toggle('link', d) }
 })
 wv.addEventListener('did-start-loading', () => { progress.className = 'on' })
@@ -131,9 +131,9 @@ wv.addEventListener('did-fail-load', e => {
   if (e.errorCode === -3) return
   if (!e.isMainFrame) return
   // It stays until a page comes: there is nothing else on the screen.
-  if (!DISCORD) { lost = true; toast('Page introuvable : □ pour réessayer, △ pour une autre adresse', 1e9) }
+  if (!DISCORD) { lost = true; toast('Page not found: □ to try again, △ for another address', 1e9) }
   // No button reloads it there, and a box just woken has no network yet.
-  else { toast('Discord injoignable, nouvel essai…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
+  else { toast('Discord cannot be reached, trying again…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
 })
 
 // ---------- alert() and confirm() ----------
@@ -148,7 +148,7 @@ function showAsk() {
 }
 function reply(ok) { askEl.hidePopover(); asks.shift().done(ok); if (asks.length) showAsk() }
 
-// ---------- manette ----------
+// ---------- pad ----------
 const prev = []
 const repeatAt = {}
 // Back on the screen (Discord): a button still down was pressed for the game or the interface.
@@ -182,14 +182,14 @@ function onPress(b) {
   if (DISCORD && onDiscordPress(b)) return
   switch (b) {
     case B.X: press(); break
-    case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else if (PORTAL) window.close(); else toast('Début de l’historique'); break
+    case B.O: if (document.fullscreenElement) wv.executeJavaScript('document.exitFullscreen()', true); else if (wv.canGoBack()) wv.goBack(); else if (PORTAL) window.close(); else toast('Nothing to go back to'); break
     case B.TR: openKeyboard('url'); break
     case B.SQ: wv.reload(); break
     case B.L1: if (wv.canGoBack()) wv.goBack(); break
     case B.R1: if (wv.canGoForward()) wv.goForward(); break
     case B.L2: setZoom(zoom - 0.1); break
     case B.R2: setZoom(zoom + 0.1); break
-    // Raccourci : rouvre le clavier sur le champ sélectionné (autofocus, clavier fermé avec ○…).
+    // Opens the keyboard again on the selected field (focused by the page, keyboard closed with ○…).
     case B.R3: if (edit) wv.send('edit-read'); else openKeyboard('url'); break
     case B.OPT: help.classList.toggle('off'); break
     case B.SHARE: wv.loadURL('https://www.google.com/'); break
@@ -204,7 +204,7 @@ function onDiscordPress(b) {
   switch (b) {
     case B.O: if (document.fullscreenElement) return false; key('Escape'); return true
     case B.TR: key('Enter', '\r'); return true
-    case B.R3: if (edit) return false; toast('Cliquez d’abord sur un champ de texte'); return true
+    case B.R3: if (edit) return false; toast('Click a text field first'); return true
     // A person's volume in a call is only in Discord's right-click menu.
     case B.SQ: lastClickAt = 0; for (const type of ['mouseDown', 'mouseUp']) mouse(type, { button: 'right' }); return true
     // Leaving the page would end the call.
@@ -233,28 +233,28 @@ function frame(now) {
       prev[i] = on
     })
     reappeared = false
-    // OPTIONS + SHARE maintenus 1 s : quitter (même geste que la sortie de jeu GameCore).
+    // OPTIONS + SHARE held for 1 s: leave (as for a game in GameCore).
     if (p.buttons[B.OPT]?.pressed && p.buttons[B.SHARE]?.pressed) { if (!chordAt) chordAt = now; else if (now - chordAt > 1000) { chordAt = Infinity; leave() } }
     else chordAt = 0
     const lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0)
     const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0)
     if (kb.isOpen) {
-      // Le stick gauche navigue aussi dans le clavier, avec répétition.
+      // The left stick moves in the keyboard too, and repeats.
       const dir = Math.hypot(lx, ly) < 0.5 ? null : Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'right' : 'left') : (ly > 0 ? 'down' : 'up')
       if (dir && (dir !== stickDir || now >= stickAt)) { kb.move(dir); stickAt = now + (dir !== stickDir ? REPEAT_DELAY : REPEAT_RATE * 1.6) }
       stickDir = dir
     } else {
       const mag = Math.hypot(lx, ly)
       if (mag > 0) {
-        // Courbe exponentielle : précis au repos, rapide à fond (L3 enfoncé = boost).
-        // Ralenti au-dessus d'un lien/bouton, comme le curseur PS5 : viser devient facile.
+        // Exponential curve: precise near the centre, fast at the end (L3 held = faster).
+        // Slower over a link or a button, as the PS5 cursor: easier to aim.
         const speed = CURSOR_MAX * Math.pow(Math.min(mag, 1), 2.2) * (p.buttons[B.L3]?.pressed ? 1.8 : hover ? 0.5 : 1)
         cur.x = Math.min(innerWidth - 1, Math.max(0, cur.x + lx / mag * speed * dt))
         cur.y = Math.min(innerHeight - 1, Math.max(0, cur.y + ly / mag * speed * dt))
         mouse('mouseMove', cur.down ? { modifiers: ['leftButtonDown'] } : {})
         drawCursor(); lastActive = now
       }
-      // Défilement : stick droit, ou curseur poussé contre le haut/bas de l'écran.
+      // Scrolling: right stick, or the cursor pushed against the top or bottom of the screen.
       let sx = rx, sy = ry
       if (!sy && mag > 0.6 && ((cur.y <= 1 && ly < 0) || (cur.y >= innerHeight - 2 && ly > 0))) sy = ly
       if (sx || sy) {
@@ -265,26 +265,26 @@ function frame(now) {
       }
     }
   }
-  // Disparaît dès qu'on ne bouge plus (8 s) ; revient au moindre mouvement.
+  // Hidden after 8 s without a move, back at the first one.
   cursorEl.classList.toggle('hidden', kb.isOpen || now - lastActive > 8000)
   requestAnimationFrame(frame)
 }
-// Le plein écran vidéo passe au-dessus de tout : on remet curseur/aide/toast au sommet de la couche du dessus.
+// A full-screen video covers everything: the cursor, the help and the message go back to the top of the top layer.
 function raise() { for (const el of [help, toastEl, cursorEl]) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover() } }
 document.addEventListener('fullscreenchange', raise)
 raise()
-// Portail : ○ sur la première page ferme le navigateur et rend la main à GameCore.
-if (PORTAL) toast('Connexion au Wi-Fi — ○ pour quitter', 7000)
+// Portal: ○ on the first page closes the browser and goes back to GameCore.
+if (PORTAL) toast('Signing in to the Wi-Fi: ○ to leave', 7000)
 drawCursor()
 requestAnimationFrame(frame)
 setTimeout(() => help.classList.add('off'), 9000)
 addEventListener('resize', () => { cur.x = Math.min(cur.x, innerWidth - 1); cur.y = Math.min(cur.y, innerHeight - 1); drawCursor() })
 
-// Appelé par main.js en mode portail Wi-Fi, juste avant de fermer.
-window.gcbConnected = () => { lastActive = -Infinity; clearTimeout(toast.t); toastEl.textContent = 'Connecté à Internet ✓'; toastEl.hidden = false; toastEl.classList.add('big') }
+// Called by main.js for a Wi-Fi portal, just before it closes.
+window.gcbConnected = () => { lastActive = -Infinity; clearTimeout(toast.t); toastEl.textContent = 'Connected to the Internet ✓'; toastEl.hidden = false; toastEl.classList.add('big') }
 
 // In Discord the window stays (discord.js): a page that closes itself cannot be kept.
 function leave() { if (DISCORD) window.gcbLeave?.(); else window.close() }
 
-// Test/debug : window.__gcb permet de piloter sans manette (tests automatiques).
+// For the tests: window.__gcb drives it without a pad.
 window.__gcb = { cur, onPress, onRelease, kb, wv, get edit() { return edit } }

@@ -1,6 +1,6 @@
 :root { --bg:#0b0d12; --panel:rgba(18,22,32,.94); --key:#252b3a; --key-hi:#f4f6fb; --accent:#3d7bfd; --txt:#e9ecf3; --dim:#9aa3b5; }
 * { box-sizing:border-box; }
-/* Popovers = couche du dessus : restent visibles par-dessus une vidéo en plein écran. */
+/* Popovers are the top layer: they stay visible over a full-screen video. */
 [popover] { margin:0; padding:0; border:0; inset:auto; overflow:visible; background:none; color:inherit; }
 /* Only drawn over the page: a click there is for the page, a hidden help bar included. */
 [popover], #progress { pointer-events:none; }

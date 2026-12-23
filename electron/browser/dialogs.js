@@ -31,7 +31,7 @@ function forWindow({ dialog, web, window, say }) {
     const ok = await window.executeJavaScript(`gcbAsk(${JSON.stringify(message)}, ${buttons.length > 1})`)
     return { response: ok ? 0 : 1, checkboxChecked: false }
   }
-  web.on('will-download', (e) => { e.preventDefault(); say('Téléchargement impossible sur la console') })
+  web.on('will-download', (e) => { e.preventDefault(); say('Downloads are not possible on the console') })
 }
 
 function forPage(guest, say) {
@@ -51,7 +51,7 @@ function forPage(guest, say) {
   }
   devtools.attach('1.3')
   devtools.on('message', (_e, method, params) => {
-    if (method === 'Page.fileChooserOpened') say('Envoi de fichier impossible sur la console')
+    if (method === 'Page.fileChooserOpened') say('Files cannot be sent from the console')
     if (method === 'Target.attachedToTarget') watch(params.sessionId)
   })
   watch()

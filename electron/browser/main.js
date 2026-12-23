@@ -1,4 +1,4 @@
-// GameCore Browser — fenêtre plein écran ; toute la logique manette vit dans host.js.
+// GameCore Browser — a full-screen window; all that the pad does is in host.js.
 const { app, BrowserWindow, desktopCapturer, dialog, screen, session } = require('electron')
 const path = require('path')
 const dialogs = require('./dialogs.js')
@@ -14,13 +14,13 @@ process.on('uncaughtException', (error) => console.error('[browser] uncaught:', 
 const discord = process.argv.includes('--discord') ? require('./discord.js') : null
 
 if (discord) discord.prepare(app)
-else app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge reste en passthrough
-// Sans le jeton "Electron/x", Google & co servent la version desktop normale.
+else app.setName('gamecore-browser')   // WM_CLASS ≠ firefox : gamepad-tv-bridge stays out of the way
+// Without the "Electron/x" token, Google and others serve their normal desktop pages.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(Electron|gamecore-\w+)\/\S+/g, '')
 
 const START = discord ? discord.START
   : process.argv.find(a => /^https?:\/\//.test(a)) || 'https://www.google.com/'
-// Mode portail Wi-Fi (hôtel, train…) : GameCore passe où demander si Internet est ouvert.
+// Wi-Fi portal (hotel, train…): GameCore says where to ask whether the Internet is open.
 const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) || '').slice('--portal-check='.length)
 
 app.whenReady().then(() => {
@@ -53,13 +53,13 @@ app.whenReady().then(() => {
     pressed = links.presses(guest)
     discord.confine(guest, {
       tell,
-      refused: () => say('Lien non ouvert : cette fenêtre reste sur Discord'),
+      refused: () => say('Link not opened: this window stays on Discord'),
       // The backend gives the game back, and the next opening starts afresh.
       crashed: () => app.exit(1),
     })
   })
   win.webContents.on('will-attach-webview', (_e, prefs, params) => {
-    prefs.preload = path.join(__dirname, 'guest-preload.js')   // seul preload autorisé dans la page
+    prefs.preload = path.join(__dirname, 'guest-preload.js')   // the only preload allowed in the page
     prefs.nodeIntegration = false
     prefs.nodeIntegrationInSubFrames = true   // no Node there either: it only runs the preload in frames
     prefs.contextIsolation = true
@@ -72,13 +72,13 @@ app.whenReady().then(() => {
 })
 app.on('window-all-closed', () => app.quit())
 
-// Dès que le backend ne voit plus de portail, on le dit et on se ferme : comme un téléphone.
+// Once the backend sees no portal any more, it says so and closes, as a phone does.
 function watchPortal(win) {
   const timer = setInterval(async () => {
     try {
       const r = await (await fetch(PORTAL_CHECK)).json()
       if (r.state !== 'online') return
-    } catch { return }   // backend injoignable un instant : on réessaie
+    } catch { return }   // the backend did not answer this time: tried again
     clearInterval(timer)
     win.webContents.executeJavaScript("window.gcbConnected && window.gcbConnected()").catch(() => {})
     setTimeout(() => app.quit(), 2500)

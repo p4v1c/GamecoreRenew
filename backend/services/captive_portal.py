@@ -109,8 +109,8 @@ async def announce_if_portal(ssid: str = "") -> dict:
     return result
 
 
-DEMO_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<title>Wi-Fi — Connexion requise</title>
+DEMO_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Wi-Fi: sign-in required</title>
 <style>
  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef2f7;font:18px/1.5 system-ui,sans-serif;color:#1d2533}
  main{background:#fff;padding:40px 44px;border-radius:18px;box-shadow:0 20px 50px #0002;width:min(520px,90vw)}
@@ -119,14 +119,14 @@ DEMO_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
  label{display:flex;gap:10px;align-items:center;margin-bottom:22px}
  button{width:100%;font:inherit;font-weight:600;padding:14px;border:0;border-radius:10px;background:#2563eb;color:#fff}
 </style></head><body><main>
-<h1>Bienvenue sur le Wi-Fi</h1>
-<p>Portail de démonstration GameCore — identique à celui d'un hôtel ou d'un train.</p>
+<h1>Welcome to the Wi-Fi</h1>
+<p>A demonstration page of GameCore, like the one of a hotel or a train.</p>
 <form method="post" action="{action}">
- <input type="email" name="email" placeholder="Adresse e-mail">
- <label><input type="checkbox" name="cgu" checked> J'accepte les conditions d'utilisation</label>
- <button type="submit">Se connecter à Internet</button>
+ <input type="email" name="email" placeholder="Email address">
+ <label><input type="checkbox" name="cgu" checked> I accept the terms of use</label>
+ <button type="submit">Connect to the Internet</button>
 </form></main></body></html>"""
 
-DEMO_DONE = """<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Connecté</title>
+DEMO_DONE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Connected</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef2f7;font:24px system-ui,sans-serif;color:#1d2533}</style>
-</head><body><main>Vous êtes connecté à Internet ✓</main></body></html>"""
+</head><body><main>You are connected to the Internet ✓</main></body></html>"""

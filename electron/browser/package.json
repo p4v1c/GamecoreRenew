@@ -2,7 +2,7 @@
   "name": "gamecore-browser",
   "productName": "GameCore Browser",
   "version": "0.1.0",
-  "description": "Navigateur console pour GameCore, 100 % manette",
+  "description": "GameCore's browser, driven by a pad alone",
   "main": "main.js",
   "scripts": { "start": "electron ." }
 }

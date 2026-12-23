@@ -1,4 +1,4 @@
-// Tourne dans chaque page web : signale au navigateur quand un champ texte prend le focus.
+// Runs in every web page: tells the browser when a text field takes the focus.
 const { ipcRenderer, webFrame } = require('electron')
 // It runs in the page's frames too, for the drags below. The rest is the page's
 // only: host.js would take a frame's field for one of the page's.
@@ -37,7 +37,7 @@ addEventListener('input', e => { if (editable(e.target)) tell('edit-value', text
 // Asked before the keyboard reopens: a page changes its own field with no event (a chat, once a message is sent).
 ipcRenderer.on('edit-read', () => { const a = document.activeElement; if (editable(a)) report('edit-read', a); else tell('edit-blur') })
 
-// Survol : nos mouseMove synthétiques arrivent comme de vrais mousemove ; on prévient l'hôte quand ça change.
+// Hover: our synthetic mouseMove arrive as real ones; the host is told when it changes.
 const CLICKABLE = 'a[href],button,input,textarea,select,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[onclick],[tabindex]:not([tabindex="-1"])'
 let over = false
 addEventListener('mousemove', e => {

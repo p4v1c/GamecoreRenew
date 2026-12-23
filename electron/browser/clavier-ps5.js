@@ -1,4 +1,4 @@
-/* Clavier virtuel autonome pour le renderer. API publique : open(), move(), press(), isOpen. */
+/* The virtual keyboard, on its own in a page. Public: open(), move(), press(), isOpen. */
 (() => {
   if (customElements.get('clavier-ps5')) return;
 
@@ -12,10 +12,10 @@
     motion:'<path d="m2 8 5-5 5 5-5 5z"/><path fill="currentColor" d="M11 12c2 1 4 1 6 0 2-1 3 .5 4 2l1 5c0 2-1.6 2-3 0l-2-2h-4l-2 2c-1.5 2-3 2-3 0l1-5z"/>',
     mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>'
   };
-  const lower = ['1234567890é@','azertyuiopè#',"qsdfghjkl'ù/",'wxcvbnm,.?àç'];
+  const lower = ['1234567890-@','qwertyuiop_#',"asdfghjkl'!/",'zxcvbnm,.?:&'];
   const symbols = ['1234567890@#','!?.,:;_-+*/=',"()[]{}<>«»&%",['€','$','£','¥','§','°','©','®','~','^','|',String.fromCharCode(92)]];
   const accents = ['àâäæéèêëîïôö','œùûüÿçñáíóúã','ÀÂÄÆÉÈÊËÎÏÔÖ','ŒÙÛÜŸÇÑÁÍÓÚÃ'];
-  const words = 'avec adresse aide aller application après au aux autre avoir bon bonjour bonne ce cette clavier comment dans de des du écran en et est faire français image images internet je jeu jeux la le les lien ma manette merci mon navigateur navigation nous pad page par pas playstation pour pourquoi prochain recherche rechercher résultats sans site sur système texte un une votre web'.split(' ');
+  const words = 'about address after again all and any app are browser can console controller download first for from game games good have hello help here how image images internet keyboard link more music my new next not now online page picture play playstation please results screen search see site some system text thank thanks that the this time video web what when where which who why with you your'.split(' ');
   const css = `
 :host{color-scheme:dark;font:400 16px/1.3 "Segoe UI",Roboto,Arial,sans-serif}
 *,*::before,*::after{box-sizing:border-box}
@@ -51,7 +51,7 @@ dialog[data-mirror] .field{position:absolute;width:1px;height:1px;overflow:hidde
     constructor() {
       super();
       const root = this.attachShadow({mode:'open'});
-      root.innerHTML = '<style>'+css+'</style><dialog aria-label="Clavier virtuel"><div class="field"><input aria-label="Texte à saisir" autocomplete="off" spellcheck="false"></div><div class="panel"><div class="suggestions" role="group" aria-label="Suggestions"></div><div class="grid" role="group" aria-label="Touches AZERTY"></div><div class="options" hidden></div><div class="controls"></div></div></dialog>';
+      root.innerHTML = '<style>'+css+'</style><dialog aria-label="Virtual keyboard"><div class="field"><input aria-label="Text to type" autocomplete="off" spellcheck="false"></div><div class="panel"><div class="suggestions" role="group" aria-label="Suggestions"></div><div class="grid" role="group" aria-label="Keys"></div><div class="options" hidden></div><div class="controls"></div></div></dialog>';
       this.dialog = root.querySelector('dialog');
       this.field = root.querySelector('input');
       this.rows = root.querySelector('.grid');
@@ -70,7 +70,7 @@ dialog[data-mirror] .field{position:absolute;width:1px;height:1px;overflow:hidde
 
     get isOpen(){return this.dialog.open;}
 
-    open({value='', title='Clavier virtuel', placeholder='Saisissez votre texte…', anchor=null, mirror=false, type='text', motion=false, dictation=false}={}) {
+    open({value='', title='Virtual keyboard', placeholder='Type your text…', anchor=null, mirror=false, type='text', motion=false, dictation=false}={}) {
       if(this.isOpen) return;
       this.layout='abc'; this.upper=false;
       this.anchor=anchor;
@@ -124,19 +124,19 @@ dialog[data-mirror] .field{position:absolute;width:1px;height:1px;overflow:hidde
       this.rows.replaceChildren(...layout.map(chars=>{
         const row=document.createElement('div');row.className='row';
         for(const letter of chars){
-          const value=this.upper && this.layout==='abc'?letter.toLocaleUpperCase('fr'):letter;
+          const value=this.upper && this.layout==='abc'?letter.toLocaleUpperCase('en'):letter;
           row.append(this.button('type',value));
         }
         return row;
       }));
       const controls=this.shadowRoot.querySelector('.controls');
       const specs=[
-        ['shift','','Majuscules','shift','L2',16],
-        ['abc','ABC','Lettres',null,'',8],['symbols','@#:','Chiffres et symboles',null,'',8],['accents','à','Caractères accentués',null,'R3',8],
-        ['space','','Espace','space','△',10],['erase','','Effacer','erase','□',10],
-        ['previous','','Curseur vers la gauche','left','L1',8],['next','','Curseur vers la droite','right','R1',8],
-        ['options','','Options de saisie','more','',9],['motion','','Saisie par mouvements','motion','L3+R3',9],
-        ['dictation','','Dictée vocale','mic','',6],['submit','Terminé','Terminer',null,'R2',20]
+        ['shift','','Capitals','shift','L2',16],
+        ['abc','ABC','Letters',null,'',8],['symbols','@#:','Digits and symbols',null,'',8],['accents','à','Accented letters',null,'R3',8],
+        ['space','','Space','space','△',10],['erase','','Erase','erase','□',10],
+        ['previous','','Cursor left','left','L1',8],['next','','Cursor right','right','R1',8],
+        ['options','','Typing options','more','',9],['motion','','Motion typing','motion','L3+R3',9],
+        ['dictation','','Dictation','mic','',6],['submit','Done','Done',null,'R2',20]
       ];
       controls.replaceChildren(...specs.map(spec=>{
         const key=this.button(...spec), action=spec[0];
@@ -147,12 +147,12 @@ dialog[data-mirror] .field{position:absolute;width:1px;height:1px;overflow:hidde
         key.disabled=(action==='motion' && !this.motion) || (action==='dictation' && !this.dictation);
         return key;
       }));
-      this.shadowRoot.querySelector('.options').replaceChildren(this.button('clear','Tout effacer'),this.button('selectAll','Tout sélectionner'),this.button('cancel','Annuler'));
+      this.shadowRoot.querySelector('.options').replaceChildren(this.button('clear','Erase all'),this.button('selectAll','Select all'),this.button('cancel','Cancel'));
     }
 
     predict(){
       const prefix=this.field.value.slice(0,this.field.selectionStart).match(/[\p{L}]+$/u)?.[0] || '';
-      const matches=prefix && this.field.type!=='password'?words.filter(w=>w.startsWith(prefix.toLocaleLowerCase('fr')) && w!==prefix.toLocaleLowerCase('fr')).slice(0,5):[];
+      const matches=prefix && this.field.type!=='password'?words.filter(w=>w.startsWith(prefix.toLocaleLowerCase('en')) && w!==prefix.toLocaleLowerCase('en')).slice(0,5):[];
       this.shadowRoot.querySelector('.suggestions').replaceChildren(...matches.map(word=>this.button('complete',word)));
     }
 
@@ -190,7 +190,7 @@ dialog[data-mirror] .field{position:absolute;width:1px;height:1px;overflow:hidde
       if(erase && start===end && start>0){
         const prefix=f.value.slice(0,start);
         if(typeof Intl.Segmenter==='function'){
-          const cluster=new Intl.Segmenter('fr',{granularity:'grapheme'}).segment(f.value).containing(start-1);
+          const cluster=new Intl.Segmenter('en',{granularity:'grapheme'}).segment(f.value).containing(start-1);
           start=cluster.index;
           end=start+cluster.segment.length;
         }else{start-=[...prefix].pop().length;}

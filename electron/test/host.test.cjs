@@ -109,7 +109,7 @@ test('a list says how it is answered: its lines are out of the cursor\'s reach',
   page.emit('mousedown', { target: { matches: () => false } })
   assert.ok(!said())
   page.emit('mousedown', { target: { matches: (what) => what.startsWith('select') } })
-  assert.match(said(), /Croix/)
+  assert.match(said(), /D-pad/)
 })
 
 const PAGE_ABOVE = {}
