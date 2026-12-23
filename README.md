@@ -842,11 +842,12 @@ sudo systemctl restart gamecore-backend.service
 with 172 000 synopses, and it works offline once indexed.
 
 ```bash
-cd /opt/GameCore && .venv/bin/python backend/services/gamemedia/gamescrape.py --refresh
+cd /opt/GameCore && GAMECORE_PATH=$PWD .venv/bin/python backend/services/gamemedia/gamescrape.py --refresh
 ```
 
 That downloads 106 MB, indexes for about 25 s and leaves a 234 MB SQLite file in
-`emu/gamescrape/`. The backend never builds it on its own — 106 MB of download
+`emu/gamescrape/` (set `GAMECORE_DATA` too if your games are in another folder).
+The backend never builds it on its own — 106 MB of download
 from inside an HTTP handler would block the request for minutes.
 
 ### Enable TheGamesDB (recommended)

@@ -36,8 +36,8 @@ are the auto-incremented tags.
 - Titles, synopses and covers without any account: PS3, Xbox 360, Mega Drive, 32X,
   PC Engine, SG-1000, Famicom Disk and arcade games are now found too. A box that
   is already installed needs one command for the arcade ones:
-  `python3 backend/services/gamemedia/gamescrape.py --refresh`, with
-  `GAMECORE_PATH` set.
+  `cd /opt/GameCore && GAMECORE_PATH=$PWD python3 backend/services/gamemedia/gamescrape.py --refresh`
+  (set `GAMECORE_DATA` too if your games are in another folder).
 
 - Discord and Browser: pressing X on a server icon, a link or a picture while the
   stick still moves now clicks it. It used to freeze every click in the page
