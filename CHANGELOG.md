@@ -17,6 +17,13 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Security, on a box that is already installed: Caddy's admin API let any program
+  of the box read the key of the certificate your phones trust, or open the box
+  without its password. An update cannot write Caddy's file, so run once:
+  `sudo cp /opt/GameCore/install/system/Caddyfile /etc/caddy/Caddyfile && sudo systemctl restart caddy`
+  (on another port than 8765, the update's log prints the line for your box).
+  Restart, not reload.
+
 - Discord: turn it on in Settings → Discord and connect an account there. Then
   hold the Guide / PS button, in a game or in the menu, to open it over the
   paused game, and hold it again to go back. A call goes on while you play. It is

@@ -1402,16 +1402,17 @@ systemctl enable caddy.service
 systemctl restart caddy.service || warn "caddy failed to start — check /etc/caddy/Caddyfile"
 # Install Caddy's root CA into the system trust store so the box itself
 # (kiosk browser, Firefox) gets no TLS warning. `caddy trust` needs the
-# admin API of the freshly started service — retry while it comes up.
+# admin API of the freshly started service, at the address the Caddyfile
+# gives it — retry while it comes up.
 CADDY_TRUSTED=0
 for _ in $(seq 1 15); do
-  if caddy trust >/dev/null 2>&1; then CADDY_TRUSTED=1; break; fi
+  if caddy trust --config /etc/caddy/Caddyfile >/dev/null 2>&1; then CADDY_TRUSTED=1; break; fi
   sleep 1
 done
 if [[ $CADDY_TRUSTED -eq 1 ]]; then
   ok "Caddy up on :8443 — root CA installed in the system trust store."
 else
-  warn "Caddy started but 'caddy trust' failed — run 'sudo caddy trust' once."
+  warn "Caddy started but 'caddy trust' failed — run 'sudo caddy trust --config /etc/caddy/Caddyfile' once."
 fi
 
 # ── mDNS — how the LAN finds the port Caddy just opened ──────────

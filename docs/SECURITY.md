@@ -56,6 +56,10 @@ branch and one PR per phase**.
 - `install/system/Caddyfile` → `/etc/caddy/Caddyfile`; `pacman -S caddy`,
   `systemctl enable --now caddy`, then `caddy trust` (root CA into the box's own
   trust store, so the kiosk browser gets no warning).
+- Caddy's admin API is on `/run/caddy/admin.socket`, which only caddy and root
+  can open. On its default, `127.0.0.1:2019`, it asks for nothing: any program of
+  the box could read the CA key phones trust, or drop the login. `caddy trust`,
+  `untrust` and `reload` therefore need `--config /etc/caddy/Caddyfile`.
 - `tls internal`: Caddy's local CA acts as a mini-CA. LAN clients install it once
   from `https://IP:8443/gc/ca.crt` (link + QR on the login page and on the TV's
   Security page).
@@ -317,7 +321,8 @@ systemctl enable --now avahi-daemon.service
   `install/arch.sh`, which templates the backend port into it, and it needs root.
   A security fix to the shipped Caddyfile therefore reaches no installed box on
   its own. `update/linux.sh` now compares the two and prints the command to
-  apply it — but applying it is a manual step.
+  apply it — but applying it is a manual step. It restarts Caddy: a reload looks
+  for the admin API where the new file puts it, and fails when that has moved.
 - **Password reset**: `gamecore-addon auth-reset` (regenerates the secret and the
   hash — every session dies).
 - **Sudoers**: every rule in `/etc/sudoers.d/gamecore-power` is argument-narrow —
