@@ -289,7 +289,8 @@ fi
 
 # UI before backend: the UI Requires= the backend, and letting systemd cascade
 # the stop has left stray Electron processes behind.
-for unit in gamecore-ui.service gamecore-backend.service; do
+for unit in gamecore-ui.service gamecore-backend.service gamecore-rearm-console.service \
+            gamecore-wake.service; do
   if [[ -f "/etc/systemd/system/$unit" ]]; then
     run systemctl stop "$unit" 2>/dev/null
     run systemctl disable "$unit" 2>/dev/null
@@ -364,17 +365,20 @@ if [[ -n "$GC_HOME" && -d "$GC_HOME/.config/systemd/user" ]]; then
       USER_UNITS+=("$unit")
     fi
   done
-  # Sweep-up net for addons whose own uninstall.sh failed or whose checkout
-  # was already gone.
+  # The packs' own services and timers, and the sweep-up net for addons whose
+  # uninstall.sh failed or whose checkout was already gone. The session's two
+  # units go with it, further down.
   while IFS= read -r u; do
     [[ -n "$u" ]] && USER_UNITS+=("$(basename "$u")")
-  done < <(find "$UNIT_DIR" -maxdepth 1 -name 'gamecore-addon-*.service' 2>/dev/null)
+  done < <(find "$UNIT_DIR" -maxdepth 1 -name 'gamecore-*.*' \
+             ! -name 'gamecore-session.*' ! -name gamecore-ui.service 2>/dev/null)
 
   for unit in "${USER_UNITS[@]}"; do
     [[ -e "$UNIT_DIR/$unit" ]] || continue
     user_systemctl disable --now "$unit" || true
     safe_rm "$UNIT_DIR/$unit" \
             "$UNIT_DIR/default.target.wants/$unit" \
+            "$UNIT_DIR/timers.target.wants/$unit" \
             "$UNIT_DIR/graphical-session.target.wants/$unit"
     ok "$unit removed."
   done
@@ -383,6 +387,7 @@ if [[ -n "$GC_HOME" && -d "$GC_HOME/.config/systemd/user" ]]; then
 
   # rmdir, never rm -rf: the user may keep their own units in there.
   run rmdir "$UNIT_DIR/default.target.wants" 2>/dev/null
+  run rmdir "$UNIT_DIR/timers.target.wants" 2>/dev/null
   run rmdir "$UNIT_DIR/graphical-session.target.wants" 2>/dev/null
   run rmdir "$UNIT_DIR" 2>/dev/null
 fi
@@ -480,15 +485,10 @@ fi
 #  5. systemd system units
 # ================================================================
 msg "systemd units"
-safe_rm /etc/systemd/system/gamecore-backend.service \
-        /etc/systemd/system/gamecore-ui.service \
-        /etc/systemd/system/gamecore-ui.service.pre-session \
-        /etc/systemd/system/gamecore-ui.service.d/zz-session-retired.conf \
-        /etc/systemd/system/gamecore-restart.service \
-        /etc/systemd/system/gamecore-session-migrate.service \
-        /etc/systemd/system/gamecore-backend.service.d \
-        /etc/systemd/system/multi-user.target.wants/gamecore-backend.service \
-        /etc/systemd/system/graphical.target.wants/gamecore-ui.service
+# By prefix: named one by one, two units outlived the uninstall.
+safe_rm /etc/systemd/system/gamecore-* \
+        /etc/systemd/system/*.wants/gamecore-* \
+        /etc/systemd/logind.conf.d/90-gamecore.conf
 # The console session masked the old system unit, and a mask is a symlink to
 # /dev/null that outlives the file it was hiding. Left behind, it makes
 # `systemctl start gamecore-ui` fail on a machine where GameCore no longer
@@ -542,9 +542,7 @@ restore()
 LAYOUT_ACCESS
 fi
 # gamecore-addon last among the addon steps — its own `remove` needed it.
-safe_rm /usr/local/bin/gamecore-xsetup /usr/local/bin/gamecore-addon \
-        /usr/local/bin/gamecore-session-select /usr/local/bin/gamecore-session \
-        /usr/local/bin/gamecore-restart /usr/local/bin/gamecore-session-migrate
+safe_rm /usr/local/bin/gamecore-*
 
 # The console session: its entry, and the user units that belong to it.
 #
@@ -553,7 +551,7 @@ safe_rm /usr/local/bin/gamecore-xsetup /usr/local/bin/gamecore-addon \
 # makes it fall back to its own default with no message at all. The SDDM
 # drop-in is removed a few lines below, but an interrupted uninstall must not
 # be able to leave the box pointing at a session that is gone.
-safe_rm /usr/share/xsessions/gamecore.desktop /var/lib/gamecore/previous-session
+safe_rm /usr/share/xsessions/gamecore.desktop
 GC_HOME="$(getent passwd "${GC_USER:-}" 2>/dev/null | cut -d: -f6)"
 if [[ -n "$GC_HOME" && -d "$GC_HOME/.config/systemd/user" ]]; then
   safe_rm "$GC_HOME/.config/systemd/user/gamecore-ui.service" \
@@ -562,17 +560,16 @@ if [[ -n "$GC_HOME" && -d "$GC_HOME/.config/systemd/user" ]]; then
           "$GC_HOME/.config/systemd/user/gamecore-session.target.wants"
 fi
 
-safe_rm /etc/sudoers.d/gamecore-power /etc/sudoers.d/gamecore-update /etc/sudoers.d/gamecore-standby
+safe_rm /etc/sudoers.d/gamecore-*
 if $DRY || visudo -c >/dev/null 2>&1; then
   ok "sudoers rules removed (/etc/sudoers still parses)."
 else
   warn "/etc/sudoers does not parse cleanly — check it before logging out!"
 fi
 
-safe_rm /etc/udev/rules.d/99-gamecore-input.rules \
+safe_rm /etc/udev/rules.d/[0-9][0-9]-gamecore-*.rules \
         /etc/udev/rules.d/99-ds4-controllers.rules \
         /etc/udev/rules.d/99-uinput.rules \
-        /etc/udev/rules.d/99-gamecore-gpu.rules \
         /etc/modules-load.d/uinput.conf
 run udevadm control --reload-rules 2>/dev/null
 run udevadm trigger 2>/dev/null
@@ -785,7 +782,9 @@ if $REMOVE_PACKAGES; then
     # however the manifest got there.
     NEVER='^(plasma-desktop|plasma-x11-session|sddm|mesa|base-devel|linux[0-9-]*-headers|linux-headers|nvidia.*|.*-nvidia|vulkan-.*|lib32-.*|xf86-video-.*|amd-ucode|firefox|nss|git|python|python-pip|openssh|dkms)$'
     for p in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do
-      pacman -Qq "$p" >/dev/null 2>&1 || continue
+      # Its own answer, not our name for it: p7zip is 7zip now, and one name
+      # pacman does not know makes it refuse to remove any.
+      p=$(pacman -Qq "$p" 2>/dev/null) || continue
       if [[ "$p" =~ $NEVER ]]; then
         info "$p — kept (removing it could break the desktop or boot)."
         continue
@@ -912,8 +911,7 @@ if command -v cpupower >/dev/null 2>&1 && [[ -d /sys/devices/system/cpu/cpu0/cpu
   fi
 fi
 
-safe_rm "$MANIFEST" "$PKG_LIST" "$FLATPAK_LIST" "$OVERRIDE_LIST"
-run rmdir "$MANIFEST_DIR" 2>/dev/null
+safe_rm "$MANIFEST_DIR"
 
 # ── Summary ──────────────────────────────────────────────────────
 echo
