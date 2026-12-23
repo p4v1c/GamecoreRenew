@@ -26,6 +26,10 @@ are the auto-incremented tags.
   other frame that comes from another site. The click was lost, so nobody could
   sign in to Discord when it asked for one.
 
+- Browser: a page can no longer open a window of the desktop, which no pad could
+  close. Downloads, sending a file and printing are therefore refused, and the
+  screen says so. Send games with the ROM manager addon instead.
+
 - Covers: a game without a ScreenScraper or TheGamesDB account gets its cover
   again. The address of the libretro images had stopped answering; GameCore now
   asks for the same images on GitHub.
