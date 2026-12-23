@@ -62,6 +62,12 @@
       {
         "config": "mupen64plus.cfg",
         "section": "Core",
+        "key": "Version",
+        "default": "1.01"
+      },
+      {
+        "config": "mupen64plus.cfg",
+        "section": "Core",
         "key": "SaveSRAMPath",
         "value": "@SAVES@/sram/",
         "default": "@FLATPAK_DATA@/RMG/Save/Game",

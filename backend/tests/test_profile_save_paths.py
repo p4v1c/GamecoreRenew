@@ -184,6 +184,12 @@ def test_a_second_profile_may_play_the_first_n64_game(tmp_path, root):
     psp.apply_keys(keys, None, root)
     assert sorted(cfg.read_text().splitlines()) == sorted(healed.splitlines())
 
+    # No file at all: without its version RMG's core empties [Core], folders included.
+    cfg.unlink()
+    psp.apply_keys(keys, tmp_path / "saves" / "p2", root)
+    assert psp.read_key(cfg.read_text(), "Core", "Version") == "1.01"
+    psp.apply_keys(keys, None, root)
+
     # What the owner chose is never replaced.
     mine = psp.write_key(healed, "Core", "ScreenshotPath", '"/mnt/shots"')
     mine = psp.write_key(mine, "Core", "SaveSRAMPath", '"/mnt/n64"')
