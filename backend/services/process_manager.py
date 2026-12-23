@@ -316,6 +316,7 @@ class ProcessManager:
         # thing that noticed: this.
         departed = [s for s in self._sessions if s not in keep and s.orphan_pgid]
         for session in departed:
+            kept_config.put_back(session)
             profile_saves.release_session(session)
         self._sessions = keep
         self._save_state()
@@ -809,12 +810,12 @@ class ProcessManager:
                       exc_info=True)
 
     async def _ask_to_leave(self, session: Session) -> bool:
-        """SIGTERM, or for a Flatpak its window: bwrap told to end kills what it
-        holds, and melonDS leaves on a signal with its save unwritten."""
-        if not self._flatpak_app_id(session):
-            return self._signal(session, signal.SIGTERM)
+        """SIGTERM to RetroArch, its window to any other: bwrap told to end kills
+        what it holds, and melonDS leaves on a signal with its save unwritten."""
         from . import window_focus
-        session.kept_config = kept_config.read(session.system_id)
+        if load_catalog()[session.system_id].data["install"]["provider"] != "flatpak":
+            return self._signal(session, signal.SIGTERM)
+        kept_config.keep(session)
         return await window_focus.close(session.system_id, session.pgid)
 
     # ── killing ──────────────────────────────────────────────────────────────
@@ -863,7 +864,7 @@ class ProcessManager:
         except (OSError, ProcessLookupError):
             pass
 
-        kept_config.put_back(target.kept_config)
+        kept_config.put_back(target)
         profile_saves.release_session(target)
         self._sessions = [s for s in self._sessions if s is not target]
         self._save_state()
@@ -947,7 +948,7 @@ class ProcessManager:
         await session.proc.wait()
         elapsed = session.played_secs(time.time())
 
-        kept_config.put_back(session.kept_config)
+        kept_config.put_back(session)
         profile_saves.release_session(session)
         # Only the slot that still holds this session may be cleared by it.
         if session in self._sessions:

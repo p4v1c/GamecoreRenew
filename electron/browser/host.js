@@ -128,9 +128,13 @@ wv.addEventListener('dom-ready', () => {
 // Discord's page is there long before it draws anything: a first opening on a
 // slow line was a black screen for a minute.
 if (DISCORD) {
+  let failed = false
+  wv.addEventListener('did-fail-load', e => { if (e.errorCode !== -3 && e.isMainFrame) failed = true })
+  wv.addEventListener('did-navigate', () => { failed = false })
   const opening = () => { toastEl.classList.add('big'); toast('Opening Discord…', 1e9) }
   opening()
   wv.addEventListener('dom-ready', () => {
+    if (failed) return          // Chromium's own error page
     opening()
     wv.executeJavaScript(`new Promise((drawn) => {
       const look = () => document.body?.innerText.trim() ? drawn() : setTimeout(look, 200)

@@ -443,7 +443,7 @@ def test_a_flatpak_emulator_is_asked_through_its_window(manager, signals, monkey
     """`flatpak kill` is a SIGKILL, and bwrap told to end kills what it holds:
     every Super Nintendo save was lost, however long the player waited."""
     monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2 if window else 60)
-    monkeypatch.setattr(pm.kept_config, "read", lambda _id: None)
+    monkeypatch.setattr(pm.kept_config, "keep", lambda _s: None)
     from backend.services import window_focus
     close = AsyncMock(return_value=window)
     monkeypatch.setattr(window_focus, "close", close)
@@ -471,20 +471,49 @@ def test_a_flatpak_behind_a_launcher_is_recognised():
     assert pm.ProcessManager._flatpak_app_id(session) == "net.kuribo64.melonDS"
 
 
-def test_the_settings_are_as_they_were_when_the_game_was_closed(tmp_path, monkeypatch):
-    """Snes9x writes back the keys it read at its start, without those of a pad
-    plugged in since."""
+@pytest.fixture
+def snes_settings(tmp_path, monkeypatch):
     home = tmp_path / "home"
     monkeypatch.setattr(pm.kept_config.configgen, "HOME", home)
-    pack = pm.load_catalog()["snes9x"]
-    target = pm.kept_config.configgen.generator_opts(pack, home, tmp_path)["target"]
-    assert pm.kept_config.read("snes9x") is None        # never started: no file
+    target = pm.kept_config.configgen.generator_opts(pm.load_catalog()["snes9x"], home, tmp_path)["target"]
     target.parent.mkdir(parents=True)
     target.write_text("A = Joystick 1 Button 1\n")
-    kept = pm.kept_config.read("snes9x")
-    target.write_text("A = Unset\n")
-    pm.kept_config.put_back(kept)
-    assert target.read_text() == "A = Joystick 1 Button 1\n"
+    return target
+
+
+def test_the_settings_are_as_they_were_when_the_game_was_closed(snes_settings, monkeypatch):
+    """Snes9x writes back the keys it read at its start, without those of a pad
+    plugged in since."""
+    from backend.services import gamepad_monitor as gm
+    asked = []
+    monkeypatch.setattr(gm, "request_reprofile", lambda: asked.append(1))
+    monkeypatch.setattr(gm, "_roster", {"one": ("045e", "028e", "Pad", 3)})
+    session = pm.Session(system_id="snes9x")
+    pm.kept_config.keep(session)
+    snes_settings.write_text("A = Unset\n")
+    pm.kept_config.put_back(session)
+    assert snes_settings.read_text() == "A = Joystick 1 Button 1\n" and asked == []
+
+    snes_settings.write_text("written since\n")
+    pm.kept_config.put_back(session)
+    assert snes_settings.read_text() == "written since\n", "put back once only"
+
+    pm.kept_config.keep(session)
+    gm._roster["two"] = ("054c", "09cc", "Pad", 3)
+    pm.kept_config.put_back(session)
+    assert asked == [1], "the pad plugged in while the game was closing was dead in the next one"
+
+
+def test_an_adopted_game_seen_gone_first_gives_the_saves_back(manager, monkeypatch):
+    """The settings hold the profile's save folder. Put back after the release,
+    they left the first profile saving in the second one's folder for good."""
+    done = []
+    monkeypatch.setattr(pm.kept_config, "put_back", lambda s: done.append("settings"))
+    monkeypatch.setattr(pm.profile_saves, "release_session", lambda s: done.append("saves"))
+    monkeypatch.setattr(pm.Session, "alive", lambda self: False)
+    manager._sessions = [pm.Session(orphan_pgid=77, system_id="snes9x")]
+    assert manager.is_running is False
+    assert done == ["settings", "saves"]
 
 
 def test_a_second_close_does_not_cut_the_save_short(manager, signals, monkeypatch):
