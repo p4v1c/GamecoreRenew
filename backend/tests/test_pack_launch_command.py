@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import time
+import threading
 import types
 from pathlib import Path
 
@@ -36,9 +36,13 @@ def _wire(monkeypatch, module, *, autoconfig=True):
                         lambda key: {"k1": 1, "k2": 2}[key])
 
 
-def _run():
-    return asyncio.run(launch_service._pack_launch_command(
-        "testpack", "/roms/game.nds", "flatpak", "run net.kuribo64.melonDS -f"))
+def _run(then=lambda: None):
+    async def scenario():
+        command = await launch_service._pack_launch_command(
+            "testpack", "/roms/game.nds", "flatpak", "run net.kuribo64.melonDS -f")
+        then()
+        return command
+    return asyncio.run(scenario())
 
 
 def test_the_hook_sees_the_launch_and_the_players_in_slot_order(monkeypatch):
@@ -86,9 +90,11 @@ def test_a_failing_hook_keeps_the_usual_command(monkeypatch):
 def test_a_slow_hook_is_abandoned(monkeypatch):
     monkeypatch.setattr(launch_service, "PACK_PREPARE_BUDGET", 0.05)
 
+    hung = threading.Event()
+
     def launch_command(**kw):
-        time.sleep(0.5)
+        hung.wait(10)
         return "late", "late"
 
     _wire(monkeypatch, types.SimpleNamespace(launch_command=launch_command))
-    assert _run() == ("flatpak", "run net.kuribo64.melonDS -f")
+    assert _run(then=hung.set) == ("flatpak", "run net.kuribo64.melonDS -f")

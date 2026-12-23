@@ -45,7 +45,7 @@ def test_flatpak_resolution_does_not_freeze_the_event_loop(monkeypatch):
     observed = []
 
     def resolve(*_args):
-        observed.append(loop_responded.wait(1))
+        observed.append(loop_responded.wait(10))
         return ""
 
     monkeypatch.setattr(systems_service, "list_all", lambda: [GHOST])
@@ -88,6 +88,8 @@ def launcher(monkeypatch):
     """
     monkeypatch.setattr(systems_service, "list_all", lambda: [GHOST])
     monkeypatch.setattr(launch_service, "PROFILE_BUDGET", 0.0)
+    # Nor may a slow machine give up on the sweep whose calls are asserted here.
+    monkeypatch.setattr(launch_service, "RECONCILE_BUDGET", 30.0)
     monkeypatch.setattr(gm, "_find_gamepad_devices", dict)
     # And its slot sweep is severed at the function, not only at the input.
     # `release_profile` is one module object shared by the whole process, so
@@ -142,17 +144,16 @@ def test_a_cleanup_that_hangs_does_not_hold_the_launch(launcher, monkeypatch):
     which is the property the player experiences.
     """
     monkeypatch.setattr(launch_service, "RECONCILE_BUDGET", 0.05)
+    hung, over = threading.Event(), []
     monkeypatch.setattr(launch_service.controller_profiles, "release_profile",
-                        lambda *a, **k: time.sleep(1.0) or [])
+                        lambda *a, **k: hung.wait(10) or over.append("cleanup") or [])
 
-    start = time.monotonic()
     r = _launch(launcher)
-    elapsed = time.monotonic() - start
+    waited_for_it = bool(over)
+    hung.set()
 
     assert r.status_code == 503, r.text
-    assert elapsed < 1.0, (
-        f"the launch waited {elapsed:.2f}s on a hung cleanup — the budget did "
-        f"not cut it off")
+    assert not waited_for_it, "the launch waited for a hung cleanup — the budget did not cut it off"
 
 
 def test_the_cleanup_runs_before_the_emulator_starts(launcher, monkeypatch):
@@ -272,26 +273,32 @@ def test_the_launch_waits_for_a_pad_that_is_not_profiled_yet(launcher, waiting):
         f"config written — this is the race D1 measured")
 
 
+def _looks_at_the_pads(monkeypatch) -> list:
+    """One entry each time the wait looks whether the pads are written. A wait that
+    costs nothing looks once; a clock would also count how slow the machine is."""
+    looks, unprofiled = [], gm.unprofiled
+    monkeypatch.setattr(gm, "unprofiled", lambda: looks.append(1) or unprofiled())
+    return looks
+
+
 def test_a_settled_roster_costs_the_launch_nothing(launcher, waiting):
     """The normal case, and it must be free: one scan period after boot every
     pad is written, and a console that paused before every game would have
     traded one fault for a worse one."""
     waiting.setattr(launch_service, "PROFILE_BUDGET", 5.0)
     _pad_is_connected(unprofiled=False)
+    looks = _looks_at_the_pads(waiting)
 
-    start = time.monotonic()
     r = _launch(launcher)
-    elapsed = time.monotonic() - start
 
     assert r.status_code == 503, r.text
-    assert elapsed < 0.5, (
-        f"a launch with every pad already profiled waited {elapsed:.2f}s")
+    assert len(looks) == 1, "a launch with every pad already profiled waited"
 
 
 def test_the_wait_ends_as_soon_as_the_pad_is_written(launcher, waiting):
     """It waits for the event, not for the budget. The budget is only the
     point at which it gives up."""
-    waiting.setattr(launch_service, "PROFILE_BUDGET", 5.0)
+    waiting.setattr(launch_service, "PROFILE_BUDGET", 30.0)
     _pad_is_connected(unprofiled=True)
 
     async def profiled_shortly() -> None:
@@ -314,7 +321,7 @@ def test_the_wait_ends_as_soon_as_the_pad_is_written(launcher, waiting):
     elapsed = time.monotonic() - start
 
     assert r.status_code == 503, r.text
-    assert 0.25 <= elapsed < 2.0, (
+    assert 0.25 <= elapsed < 20.0, (
         f"the launch took {elapsed:.2f}s — it should have moved on the moment "
         f"the pad was written, not sat out the budget")
 
@@ -342,13 +349,12 @@ def test_a_monitor_that_never_started_is_not_waited_for(launcher, monkeypatch):
     fix for a cold-boot race becomes a permanent tax."""
     monkeypatch.setattr(launch_service, "PROFILE_BUDGET", 5.0)
     monkeypatch.setattr(gm, "_running", False)
+    looks = _looks_at_the_pads(monkeypatch)
 
-    start = time.monotonic()
     r = _launch(launcher)
-    elapsed = time.monotonic() - start
 
     assert r.status_code == 503, r.text
-    assert elapsed < 0.5, f"waited {elapsed:.2f}s on a monitor that is not running"
+    assert len(looks) == 1, "waited on a monitor that is not running"
 
 
 def test_the_wait_comes_before_the_emulator_starts(launcher, waiting):
