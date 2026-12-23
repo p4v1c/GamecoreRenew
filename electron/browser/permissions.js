@@ -6,6 +6,9 @@
  * camera and opening other programs included. There is no prompt to show on a
  * box driven by a pad, so what is not listed here is refused.
  */
+const { isIP } = require('net')
+const os = require('os')
+
 const ANY_PAGE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write',
   'mediaKeySystem', 'storage-access', 'top-level-storage-access'])
 
@@ -30,8 +33,16 @@ function guard(session, mayListen = () => false, mayShare = () => false) {
     allows(permission, origin, [details.mediaType], mayListen))
 }
 
-const OWN_PAGE = /^http:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])[:/]/
 const LOOPBACK = /^(127\.|0\.0\.0\.0$|::1?$|::ffff:(127\.|0\.0\.0\.0$))/
+
+/** An address of this box itself, or its name: /etc/hosts gives that one 127.0.1.1. */
+function isOwnPage(url) {
+  try {
+    const { protocol, hostname } = new URL(url)
+    const host = hostname.replace(/[[\]]/g, '')
+    return protocol === 'http:' && (host === 'localhost' || host === os.hostname().toLowerCase() || (isIP(host) > 0 && LOOPBACK.test(host)))
+  } catch { return false }
+}
 
 /**
  * This box's own services (the addons, the backend) ask nothing of a caller from
@@ -39,9 +50,10 @@ const LOOPBACK = /^(127\.|0\.0\.0\.0$|::1?$|::ffff:(127\.|0\.0\.0\.0$))/
  * Only their own pages reach them. An address the player goes to stays open.
  */
 function keepOffLoopback(session) {
-  const refused = async ({ url, method, resourceType, frame }) => {
+  const refused = async ({ url, method, resourceType, frame, referrer }) => {
     if (resourceType === 'mainFrame' && method === 'GET') return false
-    if (OWN_PAGE.test(frame?.top?.url)) return false
+    // A service worker has no frame. No page can name another site as its referrer.
+    if (isOwnPage(frame ? frame.top?.url : referrer)) return false
     // Resolved: any name can point here.
     const { endpoints } = await session.resolveHost(new URL(url).hostname.replace(/[[\]]/g, ''))
     return endpoints.some(({ address }) => LOOPBACK.test(address))
