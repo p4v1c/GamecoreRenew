@@ -23,6 +23,10 @@ interface GamecoreAPI {
    *  is one colour. */
   bootBackground: string | null
 
+  /** GameCore is an application opened from a desktop (console mode off): the
+   *  menus offer to close it. Absent or false on a console. */
+  appMode?: boolean
+
   /** Sent once, when the interface is worth looking at. Absent outside
    *  Electron — the browser dev server has nothing to tell. */
   bootReady: (report?: BootReadyReport) => void

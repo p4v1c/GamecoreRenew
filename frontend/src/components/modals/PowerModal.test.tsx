@@ -41,6 +41,28 @@ describe('the power menu', () => {
     expect(last().focusIdx).toBe(0)
   })
 
+  it('leads with closing GameCore when it is an application, and offers no Rest mode', () => {
+    const quit = vi.fn()
+    vi.stubGlobal('gamecore', { appMode: true, quit })
+    vi.stubGlobal('close', vi.fn())   // jsdom would take the document away
+    render(<PowerModal onClose={() => {}} />)
+    expect(screen.queryByText('Rest mode')).toBeNull()
+    expect(screen.getByText('Close GameCore')).toBeTruthy()
+    press('gp:confirm')
+    expect(quit).not.toHaveBeenCalled()
+    press('gp:confirm')
+    expect(quit).toHaveBeenCalledOnce()
+  })
+
+  it('puts the cursor on closing GameCore even when the session row leads', () => {
+    vi.stubGlobal('gamecore', { appMode: true })
+    useStore.setState({ backgroundSessions: [SUSPENDED] })
+    const { Spy, last } = spyView()
+    render(<PowerModal onClose={() => {}} view={Spy as never} />)
+    expect(last().ids).toEqual(['sessions', 'desktop', 'shutdown', 'restart'])
+    expect(last().focusIdx).toBe(1)
+  })
+
   it('opens on Rest mode even when the session row leads', () => {
     useStore.setState({ backgroundSessions: [SUSPENDED] })
     const { Spy, last } = spyView()

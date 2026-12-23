@@ -206,7 +206,7 @@ and returns an unsubscribe.
 | `hooks/useLaunchCover.ts` | — | relays `game:loading` to `coverShow` and the matching `game:ready` / `game:failed` / `game:finished` to `coverHide`; mounted in `App.tsx` next to `useEmulatorOverlay` |
 | `hooks/useRestUnderDiscord.ts` | — | pauses every CSS and SVG animation while Discord covers the interface, whichever theme draws it: the window stays mapped under it, unlike under a game |
 | `components/modals/SettingsModal.tsx` | 85 | menu; pages live in `settings/`. **Every id in `ITEMS` needs a matching `page === …` line** — `themes` was missing one and the button was silently dead. |
-| `components/modals/PowerModal.tsx` | — | **flow**: Rest mode (cursor opens on it), Turn off, Restart, Return to desktop (led by In the background), two-press confirm, ↑↓ and ←→ both move, `POWER_FAILSAFE_MS = 10000`, `REST_FAILSAFE_MS = 35000`; Rest mode is `api.power.rest()`, a refusal shows in the row's subtitle |
+| `components/modals/PowerModal.tsx` | — | **flow**: Rest mode (cursor opens on it), Turn off, Restart, Return to desktop (led by In the background), two-press confirm, ↑↓ and ←→ both move, `POWER_FAILSAFE_MS = 10000`, `REST_FAILSAFE_MS = 35000`; Rest mode is `api.power.rest()`, a refusal shows in the row's subtitle. As an application (`window.gamecore.appMode`): Close GameCore (cursor), Turn off, Restart |
 | `components/modals/power/DefaultPowerView.tsx` | 68 | **markup** of the default power menu |
 | `components/modals/power/types.ts` | 32 | `PowerViewProps` |
 | `components/modals/GamepadModal.tsx` | 178 | **flow**: the pad being read (the bus's active pad), the roster (`api.controllers.pads`), live state, the △ hold to the wizard |
