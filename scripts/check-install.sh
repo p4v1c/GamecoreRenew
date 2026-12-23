@@ -79,8 +79,15 @@ n_app=$("$PY" -c "import json;print(len(json.load(open('$GAMECORE_DATA/config/ap
 
 # A launcher naming a Flatpak nobody installed is a dead tile. This is the
 # gopher64 class of failure, checked from the outside.
-"$PY" - "$GAMECORE_DATA" <<'PY' 2>/dev/null | while IFS='|' read -r kind msg; do
+while IFS='|' read -r kind msg; do
+  case "$kind" in
+    OK)   ok "launchers" "$msg" ;;
+    WARN) warn "launchers" "$msg" ;;
+    *)    bad "launchers" "$msg" ;;
+  esac
+done < <(cd "$GAMECORE_PATH" && GAMECORE_PATH="$GAMECORE_PATH" GAMECORE_DATA="$GAMECORE_DATA" "$PY" - "$GAMECORE_DATA" 2>/dev/null <<'PY'
 import json, subprocess, sys
+from backend.services.catalog.launch import resolve_args
 root = sys.argv[1]
 try:
     rows = json.load(open(f"{root}/config/systems.json"))
@@ -99,18 +106,17 @@ dead = []
 for s in rows:
     if s.get("path") != "flatpak":
         continue
-    parts = s.get("args", "").split()
+    try:
+        parts = resolve_args(s["id"], s.get("args", "")).split()    # @APPID@, as at a launch
+    except LookupError as e:
+        dead.append(str(e))
+        continue
     app = parts[1] if len(parts) > 1 and parts[0] == "run" else ""
     if app and app not in installed:
         dead.append(f"{s['id']}→{app}")
 print(("FAIL|dead launchers: " + ", ".join(dead)) if dead else "OK|every Flatpak launcher resolves")
 PY
-    case "$kind" in
-      OK)   ok "launchers" "$msg" ;;
-      WARN) warn "launchers" "$msg" ;;
-      *)    bad "launchers" "$msg" ;;
-    esac
-  done
+)
 
 # ── 3. what the catalogue says should be installed, is ────────────────────
 head_ "Emulators"
