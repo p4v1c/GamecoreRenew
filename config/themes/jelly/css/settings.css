@@ -161,6 +161,8 @@
 .jelly-settings .gcs-pack, .jelly-settings .gcs-bios, .jelly-settings .gcs-bios-detail, .jelly-settings .gcs-grp, .jelly-settings .gcs-dlg-row {
   border-radius: 18px; border: 2px solid #ece4f5; background: #fff; box-shadow: 0 4px 0 #30204e12;
 }
+/* An open maker keeps the white card here, so its name stays ink: the host's is white. */
+.jelly-settings .gcs-grp[data-open="1"] { color: var(--set-ink); }
 .jelly-settings .gcs-row2[data-on="1"], .jelly-settings .gcs-wifi-row[data-on="1"], .jelly-settings .gcs-bt-row[data-on="1"],
 .jelly-settings .gcs-pack[data-on="1"], .jelly-settings .gcs-bios[data-on="1"], .jelly-settings .gcs-grp[data-on="1"] {
   background: #fff; border-color: var(--jl-ink); box-shadow: 0 0 0 4px var(--jl-yellow), 0 4px 0 #30204e30;
