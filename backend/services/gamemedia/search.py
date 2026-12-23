@@ -93,6 +93,11 @@ def find_game(db: sqlite3.Connection, parsed: dict, platforms: list[str],
     if hits:
         return _pick(db, hits, parsed, names), 1.0
 
+    # An arcade set's short name is a code: near another title, it is still another
+    # game (of 500 sets with no exact name, 89 got a wrong game and none the right one).
+    if "Arcade" in names and " " not in parsed["title"].strip():
+        return None, 0.0
+
     # 3. Fuzzy: compare only against titles sharing a common prefix.
     prefix = target[:4]
     cands = rows("norm LIKE ?", (prefix + "%",)) if len(prefix) == 4 else []

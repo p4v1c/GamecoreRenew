@@ -70,6 +70,12 @@ def test_a_game_is_found_on_its_own_console(index, system, name, title, platform
     assert (found["meta"]["title"], found["meta"]["platform"]) == (title, platform)
 
 
+@pytest.mark.parametrize("system", ["mame", "naomi"])
+def test_an_arcade_set_nobody_lists_gets_no_other_game(index, system):
+    """`ikarugb` is a file name, not a title spelt nearly right."""
+    assert not gm.resolve(system, "ikarugb.zip", only=set()).get("found")
+
+
 def test_a_dump_without_the_arcade_list_still_gives_an_index(tmp_path, monkeypatch):
     build(tmp_path, monkeypatch, {"Metadata.xml": METADATA})
     db = sqlite3.connect(tmp_path / "launchbox.sqlite")
