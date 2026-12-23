@@ -20,6 +20,30 @@ router = APIRouter(prefix="/auth")
 log = logging.getLogger(__name__)
 
 
+# One password at a time: sent together, every guess passed blocked_for() before
+# the first failure was counted, and each of them holds 64 MB while it is checked.
+_checking = asyncio.Lock()
+
+
+async def _refusal(ip: str, password: str) -> JSONResponse | None:
+    """None for the right password, else the answer: blocked, or wrong and counted."""
+    async with _checking:
+        wait = auth.blocked_for(ip)
+        if wait:
+            return JSONResponse(
+                {"ok": False, "error": "too_many_attempts", "retry_in": wait},
+                status_code=429, headers={"Retry-After": str(wait)},
+            )
+        # Off the event loop: argon2id with the library defaults allocates 64 MiB
+        # and takes real CPU time by design. Called inline, a burst of failed
+        # logins from the LAN froze the TV — the UI talks to this same process.
+        if not await asyncio.to_thread(auth.verify_password, password):
+            auth.register_failure(ip)
+            return JSONResponse({"ok": False, "error": "bad_password"}, status_code=401)
+        auth.register_success(ip)
+    return None
+
+
 def _client_ip(request: Request) -> str:
     # The backend only listens on loopback, so a non-loopback peer is
     # impossible; when the peer is Caddy, X-Forwarded-For carries the real
@@ -46,25 +70,13 @@ def _set_session(resp: Response) -> None:
 async def login(request: Request):
     if not auth.is_configured():
         return JSONResponse({"ok": False, "error": "auth_not_configured"}, status_code=503)
-    ip = _client_ip(request)
-    wait = auth.blocked_for(ip)
-    if wait:
-        return JSONResponse(
-            {"ok": False, "error": "too_many_attempts", "retry_in": wait},
-            status_code=429, headers={"Retry-After": str(wait)},
-        )
     try:
         body = await request.json()
     except Exception:
         body = {}
-    # Off the event loop: argon2id with the library defaults allocates 64 MiB
-    # and takes real CPU time by design. Called inline, a burst of failed
-    # logins from the LAN froze the TV — the UI talks to this same process.
-    ok = await asyncio.to_thread(auth.verify_password, str(body.get("password", "")))
-    if not ok:
-        auth.register_failure(ip)
-        return JSONResponse({"ok": False, "error": "bad_password"}, status_code=401)
-    auth.register_success(ip)
+    refused = await _refusal(_client_ip(request), str(body.get("password", "")))
+    if refused:
+        return refused
     resp = JSONResponse({"ok": True})
     _set_session(resp)
     return resp
@@ -169,19 +181,9 @@ async def change_password(request: Request):
         return JSONResponse(
             {"ok": False, "error": "auth_not_configured"}, status_code=503
         )
-    ip = _client_ip(request)
-    wait = auth.blocked_for(ip)
-    if wait:
-        return JSONResponse(
-            {"ok": False, "error": "too_many_attempts", "retry_in": wait},
-            status_code=429, headers={"Retry-After": str(wait)},
-        )
-    # Same reason as /login: argon2 is deliberately expensive, so it does not
-    # get to run on the event loop.
-    if not await asyncio.to_thread(auth.verify_password, current):
-        auth.register_failure(ip)
-        return JSONResponse({"ok": False, "error": "bad_password"}, status_code=401)
-    auth.register_success(ip)
+    refused = await _refusal(_client_ip(request), current)
+    if refused:
+        return refused
     await asyncio.to_thread(auth.set_password, new)  # bumps generation → every session dies
     resp = JSONResponse({"ok": True})
     _set_session(resp)  # the caller stays logged in with a fresh cookie

@@ -7,12 +7,14 @@ can trigger against the owner.
 Run under pytest:  pytest backend/tests/test_auth.py
 Or directly:       python backend/tests/test_auth.py
 """
+import asyncio
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import httpx
 import pytest
 
 from backend.services import auth
@@ -86,6 +88,25 @@ def test_password_round_trip():
     assert not auth.verify_password("batterystaple")
 
 
+def test_guesses_sent_together_are_counted_one_by_one():
+    """All of them passed the check before the first failure was written, and
+    each took 64 MB: a phone could empty the memory of the box."""
+    from fastapi import FastAPI
+
+    from backend.routers import auth as auth_router
+    auth.set_password("correcthorse")
+    app = FastAPI()
+    app.include_router(auth_router.router)
+
+    async def burst():
+        transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1))
+        async with httpx.AsyncClient(transport=transport, base_url="http://box") as c:
+            return await asyncio.gather(*(c.post("/auth/login", json={"password": f"no{i}"})
+                                          for i in range(20)))
+    codes = [r.status_code for r in asyncio.run(burst())]
+    assert codes.count(401) == auth._MAX_FREE_FAILS and codes.count(429) == 15
+
+
 def test_a_corrupt_auth_file_does_not_take_the_whole_lan_down():
     """_auth() must swallow anything on that path — every LAN request calls it.
 
@@ -111,6 +132,7 @@ if __name__ == "__main__":
         test_a_success_clears_the_block,
         test_a_typo_does_not_pin_a_client_to_the_global_breaker_forever,
         test_password_round_trip,
+        test_guesses_sent_together_are_counted_one_by_one,
         test_a_corrupt_auth_file_does_not_take_the_whole_lan_down,
     ):
         saved = (auth.AUTH_FILE, auth.SECRET_FILE)
