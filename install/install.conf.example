@@ -5,6 +5,14 @@
 USER_NAME=pavic                 # required — Linux user running GameCore
 GAMECORE_PATH=/opt/GameCore
 WEB_PORT=8765
+# Console mode: 1 (the default) or 0.
+#   1  the PC becomes a console: it signs in by itself, opens GameCore's own
+#      session when it starts, and its services run from boot.
+#   0  GameCore is an application: USER_NAME's desktop gets a menu entry that
+#      opens it, and nothing runs once it is closed. The login screen, the
+#      desktop, SSH and the power settings are left alone. USER_NAME must exist.
+# Absent, an install over another one keeps the present choice.
+CONSOLE_MODE=1
 # Where the player's data lives — ROMs, saves, covers, config.
 # Absent, it defaults to GAMECORE_PATH, which is where every GameCore before the
 # split kept it. Do NOT "fix" that default: the code reading it ships over OTA

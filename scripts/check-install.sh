@@ -137,6 +137,24 @@ fi
 
 # ── 4. services and the kiosk chain ───────────────────────────────────────
 head_ "Services"
+# An application (console mode off) starts nothing by itself: what would be a
+# fault on a console is the right state there, and the other way round.
+CONSOLE_MODE=$(systemctl show gamecore-backend.service -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n 's/^GAMECORE_CONSOLE_MODE=//p')
+CONSOLE_MODE="${CONSOLE_MODE:-1}"
+gc_home=$(getent passwd "${GC_USER:-$USER}" | cut -d: -f6)
+if [[ "$CONSOLE_MODE" == 0 ]]; then
+  ok "console mode off" "GameCore is an application"
+  for unit in gamecore-backend gamecore-wake gamecore-rearm-console; do
+    en=$(systemctl is-enabled "$unit" 2>/dev/null || true)
+    [[ "$en" != enabled ]] && ok "$unit does not start with the PC" || bad "$unit" "enabled: it starts with the PC"
+  done
+  for f in /usr/share/xsessions/gamecore.desktop /etc/sddm.conf.d/zz-gamecore-autologin.conf \
+           /etc/systemd/logind.conf.d/90-gamecore.conf; do
+    [[ ! -e "$f" ]] && ok "no ${f##*/}" || bad "${f##*/}" "a console file is still there: run the installer again"
+  done
+  grep -qs '^Exec=.*/gamecore-app$' "$gc_home/.local/share/applications/gamecore.desktop" \
+    && ok "menu entry" || bad "menu entry" "nothing opens GameCore: run the installer again"
+else
 for unit in gamecore-backend sddm; do
   en=$(systemctl is-enabled "$unit" 2>/dev/null || echo unknown)
   [[ "$en" == enabled ]] && ok "$unit enabled" || bad "$unit" "is-enabled=$en — it will not start at boot"
@@ -163,17 +181,22 @@ else
   bad "console session" "missing gamecore.desktop or /usr/local/bin/gamecore-session"$'\n'"      this box still hosts the kiosk over a desktop"
 fi
 
+fi  # console mode
+
 # The user unit, read from disk rather than from the user manager: this script
 # may well be run over SSH, where there is no session and `systemctl --user`
 # answers about a manager that is not the one running the console.
-gc_home=$(getent passwd "${GC_USER:-$USER}" | cut -d: -f6)
 if [[ -f "$gc_home/.config/systemd/user/gamecore-ui.service" ]]; then
   ok "user unit present" "$gc_home/.config/systemd/user/gamecore-ui.service"
 else
-  bad "user unit" "the console session has nothing to start"
+  bad "user unit" "the interface has nothing to start it"
 fi
 act=$(systemctl is-active gamecore-backend 2>/dev/null)
-[[ "$act" == active ]] && ok "backend running" || bad "backend" "is-active=$act"
+if [[ "$act" == active ]]; then ok "backend running"
+elif [[ "$CONSOLE_MODE" == 0 ]]; then warn "backend" "not running: open GameCore, then run this again to check the API"
+else bad "backend" "is-active=$act"; fi
+
+if [[ "$CONSOLE_MODE" != 0 ]]; then
 
 # X11-only: overlays, the fullscreen enforcer, gamecore-xsetup and the gamepad
 # bridge all need X. Besides GameCore's own session, a desktop one is the way
@@ -197,12 +220,15 @@ case "$sess" in
   "$want") ok  "SDDM autologin session" "$sess" ;;
   *)       warn "SDDM autologin" "session is '$sess', the install recorded '$want'"$'\n'"      something else in /etc/sddm.conf.d/ sorts later and overrode it" ;;
 esac
+fi  # console mode
 
 # ── 5. the API actually answers ───────────────────────────────────────────
 head_ "API"
 PORT=$(grep -oP 'GAMECORE_BACKEND_PORT=\K[0-9]+' /etc/systemd/system/gamecore-backend.service 2>/dev/null || echo 8765)
 code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/api/sysinfo" 2>/dev/null)
-[[ "$code" == 200 ]] && ok "GET /api/sysinfo" "port $PORT" || bad "API" "port $PORT answered $code"
+if [[ "$code" == 200 ]]; then ok "GET /api/sysinfo" "port $PORT"
+elif [[ "$CONSOLE_MODE" == 0 && "$act" != active ]]; then warn "API" "not checked: GameCore is closed"
+else bad "API" "port $PORT answered $code"; fi
 
 if [[ "$code" == 200 ]]; then
   # Every tile must have an image. The logos moved into the packs, and a

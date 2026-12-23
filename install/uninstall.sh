@@ -194,6 +194,8 @@ KDE_SDDM_CONF_PATCHED=0
 KDE_SDDM_BACKUP=""
 USER_CREATED=0
 INPUT_GROUP_ADDED=0
+# 0: installed as an application, so the console's parts were never there.
+CONSOLE_MODE=1
 LINGER_ENABLED=0
 BRIDGE_VENV_CREATED=""
 
@@ -285,6 +287,12 @@ msg "Stopping GameCore"
 if [[ -f /etc/systemd/system/gamecore-restart.service ]]; then
   run systemctl stop gamecore-restart.service 2>/dev/null
   ok "gamecore-restart.service stopped (no more queued OTA restarts)."
+fi
+
+if [[ "$CONSOLE_MODE" == 0 && -n "$GC_UID" && -f "$GC_PATH/install/bin/gamecore-app" ]]; then
+  run sudo -u "$GC_USER" -H env XDG_RUNTIME_DIR="/run/user/$GC_UID" \
+    bash "$GC_PATH/install/bin/gamecore-app" --close >/dev/null 2>&1
+  ok "GameCore closed, with the services it had started."
 fi
 
 # UI before backend: the UI Requires= the backend, and letting systemd cascade
@@ -526,8 +534,12 @@ if [[ -n "${KDE_SDDM_RESTORED:-}" ]]; then
 elif [[ "$KDE_SDDM_CONF_PATCHED" == "1" ]]; then
   warn "kde_settings.conf was modified but its backup is gone — check your login settings."
 fi
-ok "SDDM drop-ins removed — the distribution defaults apply again."
-warn "The login screen will ask for a password again on the next boot."
+if [[ "$CONSOLE_MODE" != 0 ]]; then
+  ok "SDDM drop-ins removed — the distribution defaults apply again."
+  warn "The login screen will ask for a password again on the next boot."
+else
+  info "Nothing to undo: GameCore was an application, the login was never changed."
+fi
 
 # ================================================================
 #  7. Helper binaries, sudoers, udev
@@ -595,7 +607,8 @@ CADDYFILE_IS_OURS=false
 # still ours: with no --cert it fetches the root certificate from the admin
 # API. Leaving this CA installed means the machine permanently trusts a
 # private CA whose key sits in /var/lib/caddy — a silent security regression.
-if command -v caddy >/dev/null 2>&1; then
+# An application never had it trusted: what is there belongs to the owner.
+if [[ "$CONSOLE_MODE" != 0 ]] && command -v caddy >/dev/null 2>&1; then
   if run caddy untrust --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
     ok "Caddy root CA removed from the system trust store."
   else
@@ -910,7 +923,7 @@ msg "Final touches"
 # arch.sh pins the governor to `performance`. Left alone, the box burns idle
 # power forever after GameCore is gone. Restore a sane default rather than
 # disabling cpupower.service, which may predate GameCore.
-if command -v cpupower >/dev/null 2>&1 && [[ -d /sys/devices/system/cpu/cpu0/cpufreq ]]; then
+if [[ "$CONSOLE_MODE" != 0 ]] && command -v cpupower >/dev/null 2>&1 && [[ -d /sys/devices/system/cpu/cpu0/cpufreq ]]; then
   if grep -qw schedutil /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors 2>/dev/null; then
     run cpupower frequency-set -g schedutil >/dev/null 2>&1 \
       && ok "CPU governor back to schedutil (was pinned to performance)."
@@ -930,12 +943,14 @@ fi
 echo -e "${BLU}╚══════════════════════════════════════╝${RST}"
 echo
 if ! $DRY; then
-  ok "GameCore no longer starts at boot."
+  [[ "$CONSOLE_MODE" == 0 ]] || ok "GameCore no longer starts at boot."
   { $PURGE && ! $SPLIT; } || info "Your ROMs are still in $GC_DATA/emu"
   echo
   echo -e "${YLW}  Left in place on purpose:${RST}"
-  echo "  · sshd, bluetooth and sddm — system services that likely predate GameCore"
-  echo "    (GameCore did enable sshd: 'sudo systemctl disable --now sshd' if you want it closed)"
+  if [[ "$CONSOLE_MODE" != 0 ]]; then
+    echo "  · sshd, bluetooth and sddm — system services that likely predate GameCore"
+    echo "    (GameCore did enable sshd: 'sudo systemctl disable --now sshd' if you want it closed)"
+  fi
   $HOME_DELETED || echo "  · emulator save data in ~/.var/app/ (flatpak uninstall --delete-data <id>)"
   $REMOVE_FLATPAKS || echo "  · the Flatpak emulators themselves"
   $REMOVE_PACKAGES || echo "  · the system packages GameCore added"
@@ -944,5 +959,5 @@ if ! $DRY; then
   echo "  · the full 'pacman -Syu' the installer ran — your system stays upgraded"
   echo "  · config/systems.json and config/apps.json were rewritten in place"
   echo
-  echo "  Reboot to land on a normal desktop session."
+  [[ "$CONSOLE_MODE" == 0 ]] || echo "  Reboot to land on a normal desktop session."
 fi

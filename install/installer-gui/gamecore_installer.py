@@ -14,6 +14,7 @@ downloads the latest gamecore-full.tar.gz release and installs from it.
 """
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
@@ -103,6 +104,29 @@ def default_user() -> str:
     return u if u != "root" else ""
 
 
+def installed_console_mode() -> bool:
+    """The present choice, so that running the wizard again shows it.
+
+    Read from the backend's unit, which any account may ask for. No unit, or
+    one from before the setting: a console, the default.
+    """
+    try:
+        r = subprocess.run(["systemctl", "show", "gamecore-backend.service",
+                            "-p", "Environment", "--value"],
+                           capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return "GAMECORE_CONSOLE_MODE=0" not in r.stdout.split()
+
+
+def user_exists(name: str) -> bool:
+    try:
+        pwd.getpwnam(name)
+    except KeyError:
+        return False
+    return True
+
+
 def addons_cache() -> Path:
     """Private per-user checkout for the addons list.
 
@@ -185,8 +209,9 @@ class WelcomePage(QWizardPage):
             "This wizard installs the GameCore living-room console on this machine: "
             "the TV interface, the emulators of your choice, curated controller "
             "configurations and optional addons.\n\n"
-            "The installation modifies the system (packages, services, auto-login) — "
-            "run it on the machine that will live under the TV."))
+            "By default it turns the machine into a console: it signs in by itself and "
+            "opens GameCore when it starts. You can also keep the machine as it is and "
+            "open GameCore from its menu, like any application."))
         if not self.isComplete():
             lay.addWidget(QLabel("GameCore installs on Arch Linux and Manjaro only, and this is another system."))
         lay.addStretch()
@@ -224,8 +249,7 @@ class SystemPage(QWizardPage):
         super().__init__()
         lay = QVBoxLayout(self)
         lay.addWidget(title("System"))
-        lay.addWidget(subtitle("The Linux user that runs GameCore (created if missing, "
-                               "auto-login is configured for it), the install location, "
+        lay.addWidget(subtitle("The Linux user that runs GameCore, the install location, "
                                "and the password protecting the web interface on your network."))
         self.user = QLineEdit(default_user())
         self.path = QLineEdit("/opt/GameCore")
@@ -294,7 +318,24 @@ class ModePage(QWizardPage):
         self.minimal = QRadioButton("Minimal — GameCore interface only, no emulator, no application")
         self.full.setChecked(True)
         lay.addSpacing(10); lay.addWidget(self.full); lay.addWidget(self.minimal)
+        self.console = QCheckBox("Console mode")
+        self.console.setChecked(installed_console_mode())
+        lay.addSpacing(18); lay.addWidget(self.console)
+        lay.addWidget(subtitle(
+            "On: this machine signs in by itself and opens GameCore when it starts, "
+            "with SSH and its services always running.\n"
+            "Off: GameCore is an application you open from the menu. Nothing starts with "
+            "the machine, and your login screen, desktop and power settings stay as they are."))
         lay.addStretch()
+
+    def validatePage(self):
+        user = self.wizard().page(Pages.SYSTEM).user.text().strip()
+        if not self.console.isChecked() and not user_exists(user):
+            QMessageBox.warning(self, "GameCore",
+                                f"There is no account named {user}. Without console mode, GameCore "
+                                "opens from the desktop of an account that already exists.")
+            return False
+        return True
 
 
 class EmulatorsPage(QWizardPage):
@@ -477,7 +518,9 @@ class SummaryPage(QWizardPage):
             ("User", c["user"]), ("Install path", c["path"]),
             ("Data path", c["data"] + (" (inside the install)" if c["data"] == c["path"] else "")),
             ("Backend port", str(c["port"])),
-            ("Type", c["mode"]), ("Emulators", emus), ("Applications", apps),
+            ("Type", c["mode"]),
+            ("Console mode", "on" if c["console"] else "off (an application in the menu)"),
+            ("Emulators", emus), ("Applications", apps),
             ("Addons", c["addons"] or "none"),
             ("Web password", "set" if c["web_password"] else "NOT SET"),
             ("Twitch (EmberTV)", "credentials set" if c["twitch_id"] else "demo mode"),
@@ -534,6 +577,7 @@ class InstallPage(QWizardPage):
             f"GAMECORE_DATA={shlex.quote(c['data'])}",
             f"WEB_PORT={c['port']}",
             f"MODE={c['mode']}",
+            f"CONSOLE_MODE={int(c['console'])}",
             f"EMULATORS={shlex.quote(c['emulators'])}",
             f"APPS={shlex.quote(c['apps'])}",
             f"ADDONS={shlex.quote(c['addons'])}",
@@ -638,7 +682,9 @@ class InstallPage(QWizardPage):
         if code == 0:
             self.bar.setValue(100)
             self.head.setText("Installation complete 🎉")
-            self.sub.setText("Reboot the machine — GameCore starts automatically on the TV. "
+            console = self.wizard().page(Pages.MODE).console.isChecked()
+            self.sub.setText(("Reboot the machine — GameCore starts automatically on the TV. " if console
+                              else "Reboot the machine once, then open GameCore from the menu. ") +
                              "ROM upload and addons are linked from the interface.")
             self.step.setText("Done.")
         else:
@@ -743,6 +789,7 @@ class InstallerWizard(QWizard):
             "path": sysp.path.text().strip(),
             "data": sysp.data.text().strip(),
             "port": sysp.port.value(),
+            "console": mode.console.isChecked(),
             "mode": "minimal" if mode.minimal.isChecked() else "full",
             "emulators": "all" if len(checked) == len(EMULATORS) else " ".join(checked),
             "apps": "all" if len(checked_apps) == len(APPS) else " ".join(checked_apps),
