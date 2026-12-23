@@ -28,6 +28,18 @@ test('the very first press counts: it is what makes Chromium show the pad', () =
   assert.deepEqual(sent, ['mouseDown'])
 })
 
+test('every pad in the room is obeyed: Windows gives them all one timestamp', () => {
+  const browser = rig()
+  const second = browser.plug()
+  second.axes[0] = 1
+  browser.frame()
+  assert.deepEqual(browser.sent, ['mouseMove'])
+  second.axes[0] = 0
+  second.buttons[CROSS].pressed = true
+  browser.frame()
+  assert.deepEqual(browser.sent, ['mouseMove', 'mouseDown'])
+})
+
 test('R3 opens the keyboard on what the field holds now', () => {
   for (const mode of ['', '?discord=1']) {
     const { kb, field, page, down } = rig(mode)

@@ -155,9 +155,18 @@ const repeatAt = {}
 // Back on the screen (Discord): a button still down was pressed for the game or the interface.
 let reappeared = false
 document.addEventListener('visibilitychange', () => { reappeared = true })
+// Every pad in the room as one. Not the one used last: on Windows Chromium stamps
+// them all at each poll, and only one player's pad was obeyed.
 function pad() {
-  const pads = [...navigator.getGamepads()].filter(Boolean)
-  return pads.sort((a, b) => b.timestamp - a.timestamp)[0] || null
+  const all = [...navigator.getGamepads()].filter(Boolean)
+  const known = all.filter((p) => p.mapping === 'standard')
+  const pads = known.length ? known : all
+  if (pads.length < 2) return pads[0] || null
+  const furthest = (i) => pads.map((p) => p.axes[i] || 0).reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a)
+  return {
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pads.some((p) => p.buttons[i]?.pressed) })),
+    axes: [0, 1, 2, 3].map(furthest),
+  }
 }
 const dz = v => Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD)
 

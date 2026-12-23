@@ -27,7 +27,9 @@ const run = (file, globals) => {
 }
 
 module.exports = function rig(search = '', { top } = {}) {
-  const buttons = Array.from({ length: 17 }, () => ({ pressed: false }))
+  const pad = () => ({ timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) })
+  const pads = [pad()]
+  const { buttons } = pads[0]
   const sent = []
   const orders = target()
   const timers = []
@@ -47,7 +49,7 @@ module.exports = function rig(search = '', { top } = {}) {
   const host = {
     document, URLSearchParams, location: { search }, innerWidth: 1920, innerHeight: 1080, console,
     performance: { now: () => now }, setTimeout: (fn) => timers.push(fn), clearTimeout() {}, addEventListener() {},
-    navigator: { getGamepads: () => [{ timestamp: 0, axes: [], buttons }] },
+    navigator: { getGamepads: () => pads },
     requestAnimationFrame: (fn) => { next = fn },
   }
   run('host.js', host)
@@ -72,6 +74,8 @@ module.exports = function rig(search = '', { top } = {}) {
     later: async () => { await new Promise(setImmediate); for (const fn of timers.splice(0)) fn() },
     down: (button) => { buttons[button].pressed = true; frame() },
     up: (button) => { buttons[button].pressed = false; frame() },
+    // Another player's pad.
+    plug: () => { pads.push(pad()); return pads.at(-1) },
     // The page stops drawing in between, so no frame sees what the pad did.
     hiddenWhile: (button) => {
       document.emit('visibilitychange')
