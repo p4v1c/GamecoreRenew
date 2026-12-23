@@ -85,7 +85,7 @@ export const createHomeView = (sdk) => {
                   <div class="sm-tile-meta">
                     ${isApp ? (played === '0m' ? '' : `${played} played`)
                       : count === 0 ? 'No games'
-                      : `${count} games, ${played}`}
+                      : `${count} ${count === 1 ? 'game' : 'games'}, ${played}`}
                   </div>
                   <i class="sm-tile-rule" />
                   <span class="sm-tile-caret">▸</span>

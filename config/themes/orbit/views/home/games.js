@@ -121,7 +121,7 @@ export function createGamesTab({sdk, tabs, sessions, backdrop, Details, Jacket, 
       return html`<div className="hero" style=${{'--home-service-accent': tint}}>
         <div className="hero-copy">
           <div className="eyebrow"><span className="platform">Games</span><span>Your collection</span>
-            <span className="dot" /><span>${totals.games} games</span></div>
+            <span className="dot" /><span>${totals.games} ${totals.games === 1 ? 'game' : 'games'}</span></div>
           <h1 id="hero-title" className="home-app-title">Your library.</h1>
           <p id="hero-description">Find all your games, consoles, and favourites.</p>
           <div className="hero-actions">

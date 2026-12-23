@@ -119,7 +119,7 @@ export const createLibraryView = (sdk) => {
           </span>
           <div class="sm-lib-title">
             <b>${system?.label || system?.platform || systemId}</b>
-            <i>${totalCount} games</i>
+            <i>${totalCount} ${totalCount === 1 ? 'game' : 'games'}</i>
           </div>
           <div class="sm-lib-spacer" />
           <div class="sm-lib-search">

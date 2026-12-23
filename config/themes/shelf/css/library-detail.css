@@ -124,9 +124,14 @@
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 10px; text-align: center;
 }
-.cz-empty-body { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.cz-empty b { font-family: var(--font-display); font-size: 26px; font-weight: 700; }
-.cz-empty i { font-style: normal; font-size: 15px; color: var(--ink-2); max-width: 52ch; line-height: 1.5; }
+/* On paper, as everything read on the wall (base.css), and sized for the sofa:
+   the address typed on a phone is read here. */
+.cz-empty-body {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 34px 48px; border-radius: 24px; background: var(--paper); box-shadow: 0 0 0 1px var(--rule);
+}
+.cz-empty b { font-family: var(--font-display); font-size: 32px; font-weight: 700; }
+.cz-empty i { font-style: normal; font-size: 22px; color: var(--ink-2); max-width: 46ch; line-height: 1.5; }
 .cz-btn {
   margin-top: 10px; padding: 10px 22px; border: 0; border-radius: var(--r-chip);
   background: var(--ink); color: var(--paper); cursor: pointer;

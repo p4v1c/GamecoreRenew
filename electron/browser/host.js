@@ -71,7 +71,8 @@ function openKeyboard(target) {
   if (kb.isOpen) return
   kbTarget = target
   if (target === 'url') {
-    kb.open({ value: wv.getURL(), title: 'Search or type an address', placeholder: 'Search Google or type a URL' })
+    // Empty: what is typed goes at the end, and the page's address in front of a search made one address of both.
+    kb.open({ title: 'Search or type an address', placeholder: 'Search Google or type a URL' })
   } else {
     const pwd = edit.type === 'password'
     // The rect is in the page's CSS px: times the zoom, it is in the window's, the view being at (0,0).

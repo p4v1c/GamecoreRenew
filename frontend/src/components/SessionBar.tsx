@@ -440,12 +440,13 @@ export default function SessionBar(
            Themes are forbidden to write a z-index (docs/themes/README.md §6:
            the shell owns stacking), and Shelf's stylesheet says so in its own
            header. A bar that had to position itself would force every theme to
-           break that rule to be visible at all. */
+           break that rule to be visible at all. Over the theme's decoration
+           (400, DefaultShell): Summer's grass grew across the words. */
         <motion.div
           key="session-bar"
           initial={{ y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           exit={{ y: 90, opacity: 0 }} transition={{ duration: 0.22 }}
-          style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 300 }}
+          style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 410 }}
         >
           {/* A theme can lose the bar by CRASHING as surely as by omitting it,
               and the outcome is identical: a frozen emulator holding gigabytes

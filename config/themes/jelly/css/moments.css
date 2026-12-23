@@ -62,9 +62,12 @@
   100% { transform: scale(1) rotate(0); }
 }
 
-/* ── the bar over a suspended game ── */
+/* ── the bar over a suspended game ──
+   Above the footer, not on it: it covered half of the button hints. Away while
+   a dialog is open, whose own hints are at the same height. */
+body:has(.jl-scrim) .jl-dock { display: none; }
 .jl-dock {
-  display: flex; align-items: center; gap: 16px; margin: 0 auto 18px; width: max-content; max-width: 92vw;
+  display: flex; align-items: center; gap: 16px; margin: 0 auto calc(78 * var(--px)); width: max-content; max-width: 92vw;
   padding: 10px 14px 10px 10px; border-radius: 22px; background: var(--jl-paper); color: var(--jl-ink);
   box-shadow: 0 6px 0 #30204e30, 0 18px 50px #30204e40; font-family: 'Jelly Red Hat', 'Trebuchet MS', Arial, sans-serif;
 }

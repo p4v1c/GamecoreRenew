@@ -75,6 +75,14 @@ describe('the host bar', () => {
     expect(screen.getByText('Zelda')).toBeTruthy()
   })
 
+  it('is above the theme decoration (400) and under the dialogs (500)', () => {
+    render(<SessionBar />)
+    held(SUSPENDED)
+    const layer = Number(screen.getByRole('region', { name: /suspended/i }).parentElement!.style.zIndex)
+    expect(layer).toBeGreaterThan(400)
+    expect(layer).toBeLessThan(500)
+  })
+
   it('names an application by its pack label, not its id', async () => {
     vi.spyOn(api.systems, 'list').mockResolvedValue([{ id: 'stremio', kind: 'app', label: 'Stremio' }] as never)
     render(<SessionBar />)

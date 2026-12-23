@@ -68,6 +68,13 @@
 }
 .gcs-set-rail[data-zone="off"] .gcs-set-row[data-sel="1"] .gcs-set-label i { color: var(--set-ink-3); }
 
+/* The caption under the title and the button hints are read on the wall: a paper
+   plate each, as on the other screens (base.css). */
+.gcs-set-crumb, .gcs-set-foot .gcs-set-hints {
+  width: fit-content; padding: 5px 14px; border-radius: var(--r-chip);
+  background: var(--paper); box-shadow: 0 0 0 1px var(--rule); font-size: 16px;
+}
+
 .gcs-set-hints kbd {
   border-radius: 7px;
   background: var(--board);

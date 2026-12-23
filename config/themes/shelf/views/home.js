@@ -270,7 +270,7 @@ export const createHomeView = (sdk) => {
 
         <div class="cz-foot">
           <div class="cz-count">
-            ${totals.games} games on ${totals.systems} systems, ${totals.hours} h played
+            ${totals.games} ${totals.games === 1 ? 'game' : 'games'} on ${totals.systems} ${totals.systems === 1 ? 'system' : 'systems'}, ${totals.hours} h played
           </div>
           <div class="cz-keys">
             <${PadKey} k="← →" /><span>Move</span>

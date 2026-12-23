@@ -2,11 +2,14 @@
  * electron/browser/host.js: what a button does, and what the keyboard opens on.
  */
 const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
 const { test } = require('node:test')
 const rig = require('./host-rig.cjs')
 
 const CROSS = 0
 const CIRCLE = 1
+const TRIANGLE = 3
 const R3 = 11
 
 test('a button held since before the window came back clicks nothing', () => {
@@ -34,6 +37,18 @@ test('R3 opens the keyboard on what the field holds now', () => {
     down(R3)
     assert.equal(kb.shown?.value, '', 'or the same message is sent twice')
   }
+})
+
+test('a search starts from an empty line, not behind the address of the page', () => {
+  const { kb, view, down } = rig()
+  view.getURL = () => 'https://www.google.com/'
+  down(TRIANGLE)
+  assert.ok(kb.shown && !kb.shown.value, 'or "mario" opens google.com/mario')
+})
+
+test('the button hints say how to leave, on the web as on Discord', () => {
+  const hints = readFileSync(join(__dirname, '../browser/host.html'), 'utf8').match(/<span[^>]*><b>PS.*?<\/span>/g)
+  assert.deepEqual(hints.map((h) => h.match(/class="([^"]+)"/)[1]).sort(), ['only-discord', 'web'])
 })
 
 test('a page that asks something is answered with the pad, and the press goes no further', async () => {

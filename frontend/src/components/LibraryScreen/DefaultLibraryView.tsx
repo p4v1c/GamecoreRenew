@@ -50,7 +50,7 @@ export default function DefaultLibraryView({
               {system?.label || system?.platform || systemId}
             </div>
             <div style={{ fontSize: 14, color: 'var(--gc-ink-3)' }}>
-              {totalCount} games
+              {totalCount} {totalCount === 1 ? 'game' : 'games'}
             </div>
           </div>
         </div>

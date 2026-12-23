@@ -196,12 +196,17 @@ export const createSettings = (sdk, ownPages = {}, parts = {}) => {
       api.audio.sinks()
         .then((ss) => { const d = ss.find((s) => s.default); put('audio', d && d.name) })
         .catch(() => {})
-      api.catalog.list()
-        .then((cs) => put('catalog', `${cs.filter((c) => c.installed).length} installed`))
-        .catch(() => {})
-      api.bios.list()
-        .then((bs) => put('bios', biosSummary(bs)))
-        .catch(() => {})
+      const collection = () => {
+        api.catalog.list()
+          .then((cs) => put('catalog', `${cs.filter((c) => c.installed).length} installed`))
+          .catch(() => {})
+        api.bios.list()
+          .then((bs) => put('bios', biosSummary(bs)))
+          .catch(() => {})
+      }
+      collection()
+      // An install ends while this list is on the screen, and brings the BIOS its emulator wants.
+      const offCatalog = sdk.system.onWsEvent('catalog:done', collection)
       sdk.themes.list()
         .then((i) => {
           const t = (i.themes || []).find((x) => x.id === i.active)
@@ -235,7 +240,7 @@ export const createSettings = (sdk, ownPages = {}, parts = {}) => {
         .then((a) => { if (!a.enabled) put('controllers', 'Auto setup off') })
         .catch(() => {})
 
-      return () => { alive = false; offDiscord() }
+      return () => { alive = false; offDiscord(); offCatalog() }
     }, [])
 
     const list = CATS

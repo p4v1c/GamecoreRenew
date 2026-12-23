@@ -204,7 +204,7 @@ export const createLibraryView = (sdk, { accent, useBrowse, useDossier, useSwap:
                 <b>${totalCount === 0 ? 'This shelf is empty' : 'Nothing matches that'}</b>
                 <i>${totalCount === 0
                   ? `Drop ROMs into ${system?.romsPath || 'the system’s folder'} and they appear here.`
-                  : `${totalCount} games on the shelf, none called “${search}”.`}</i>
+                  : `${totalCount} ${totalCount === 1 ? 'game' : 'games'} on the shelf, none called “${search}”.`}</i>
                 <button class="cz-btn" onClick=${totalCount === 0 ? onBack : () => onSearch('')}>
                   ${totalCount === 0 ? 'Back to systems' : 'Clear the search'}
                 </button>
@@ -339,8 +339,8 @@ export const createLibraryView = (sdk, { accent, useBrowse, useDossier, useSwap:
         <div class="cz-foot">
           <div class="cz-count">
             ${phase ? 'Booting selected cartridge'
-              : search ? `${games.length} of ${totalCount} games match “${search}”`
-                : `${totalCount} games indexed`}
+              : search ? `${games.length} of ${totalCount} ${totalCount === 1 ? 'game' : 'games'} match “${search}”`
+                : `${totalCount} ${totalCount === 1 ? 'game' : 'games'} indexed`}
           </div>
 
           <div class="cz-keys">
