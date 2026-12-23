@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 
 from .. import ws
-from . import kept_config, logs, playtime_rows, process_identity, profile_saves
+from . import kept_config, logs, native_ports, playtime_rows, process_identity, profile_saves
 from .catalog import load_catalog
 from .paths import config_dir
 from ..db import get_db
@@ -24,6 +24,8 @@ SESSION_FILE = config_dir() / "session.json"
 
 # RetroArch leaves in half a second. Past this it is killed.
 CLOSE_CAP_SECS = 3
+# A game that lasted no longer was not played: no playtime, and it is said.
+DIED_AT_START_SECS = 5
 
 
 async def kill_process_group(proc) -> None:
@@ -92,7 +94,7 @@ class Session:
     __slots__ = ("proc", "orphan_pgid", "game_key", "system_id", "rom_path",
                  "exec_path", "launch_args", "start_time", "session_id",
                  "state", "bg_since", "bg_total", "leader_start", "asked_to_leave",
-                 "kept_config")
+                 "kept_config", "closed")
 
     def __init__(self, *, proc=None, orphan_pgid: int = 0, game_key: str = "",
                  system_id: str = "", rom_path: str = "", exec_path: str = "",
@@ -103,6 +105,8 @@ class Session:
         self.leader_start = leader_start
         self.asked_to_leave = False
         self.kept_config = None
+        #: GameCore ended it, a button or a sleep: not a game that failed.
+        self.closed = False
         # Set only for a session adopted from a previous backend: we cannot
         # await() something that is not our child, so it is polled by pgid.
         self.orphan_pgid = orphan_pgid
@@ -828,6 +832,7 @@ class ProcessManager:
                            if s.session_id == session_id), None)
         if target is None:
             return
+        target.closed = True
 
         # Thawed first: a frozen process never handles the request to leave.
         if target.state == "background":
@@ -950,7 +955,7 @@ class ProcessManager:
             self._save_state()
             self._publish()
 
-        if elapsed > 5:
+        if elapsed > DIED_AT_START_SECS:
             try:
                 db = await get_db()
                 now = datetime.now(timezone.utc).isoformat()
@@ -971,6 +976,28 @@ class ProcessManager:
             })
         except Exception:
             log.exception("_watch: failed to broadcast game:finished")
+        if elapsed <= DIED_AT_START_SECS and not session.closed:
+            await self._say_it_died(session)
+
+    async def _say_it_died(self, session: Session) -> None:
+        """Without a word, an emulator that dies on this PC (no graphics driver it
+        can use) is a dark screen and the shelf again."""
+        pack = load_catalog().get(session.system_id)
+        # Only an emulator GameCore installs: a port, or a PC game a store starts,
+        # may end as it hands over.
+        if (session.is_app or session.exec_path == native_ports.ENV_BIN
+                or "--app-id" in session.launch_args        # Lutris
+                or not (pack and pack.data.get("kind") == "emulator" and pack.data.get("install"))):
+            return
+        log.warning("%s ended by itself as it started (%s)", session.system_id, session.game_key)
+        try:
+            await ws.broadcast("game:failed", {
+                "game_key": session.game_key, "system_id": session.system_id,
+                "detail": f"The {pack.data.get('label') or session.system_id} emulator closed as it "
+                          "started. Try again, or install it again in Settings > Emulators & apps.",
+            })
+        except Exception:
+            log.exception("_watch: failed to broadcast game:failed")
 
 
 def _as_float(value) -> float:

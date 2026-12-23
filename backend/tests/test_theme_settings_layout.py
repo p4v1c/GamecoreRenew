@@ -111,3 +111,11 @@ def test_a_theme_that_narrows_the_grid_keeps_the_detail_column(theme_dir: Path):
         "420px, and is clipped by the bottom of the frame. Either keep a third "
         "track or give the aside a grid-column."
     )
+
+
+def test_a_focus_ring_survives_a_theme_without_a_background_colour():
+    """Shelf's settings are a picture of paper and name no `--set-bg`. One unknown
+    variable voids the whole `box-shadow`: on a profile's page the pad moved
+    between pictures and colours with nothing on the TV to show where."""
+    rings = re.findall(r"box-shadow:[^;}]*", read_css(HOST_CSS))
+    assert rings and [r for r in rings if "var(--set-bg)" in r] == []

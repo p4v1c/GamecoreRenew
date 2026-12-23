@@ -143,7 +143,7 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
   return (
     <div className={className} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {title && (
-        <div style={{ fontSize: 13, color: 'var(--gc-accent-soft, #f2a46a)', textAlign: 'center', marginBottom: 2 }}>
+        <div style={{ fontSize: 18, color: 'var(--gc-accent-soft, #f2a46a)', textAlign: 'center', marginBottom: 2 }}>
           {title}
         </div>
       )}
@@ -153,18 +153,18 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
       <div style={{
         background: 'var(--gc-kb-field, rgba(0,0,0,0.45))',
         border: '1px solid color-mix(in srgb, var(--gc-accent, #b8501b) 50%, transparent)',
-        borderRadius: 10, padding: '10px 16px', minHeight: 44,
+        borderRadius: 10, padding: '12px 18px', minHeight: 56,
         // NOT `--gc-kb-ink-strong`: that one is the lettering on the focused
         // key, which sits on an accent fill and stays light in every theme.
         // This sits on `--gc-kb-field`, which a paper theme makes pale — one
         // token for both put white text on a white field.
-        fontSize: 20, letterSpacing: 4, color: 'var(--gc-kb-field-ink, #fff)',
+        fontSize: 26, letterSpacing: 4, color: 'var(--gc-kb-field-ink, #fff)',
         fontFamily: 'monospace',
         display: 'flex', alignItems: 'center',
         justifyContent: displayValue ? 'flex-end' : 'center',
         overflow: 'hidden', whiteSpace: 'nowrap',
       }}>
-        {displayValue || <span style={{ opacity: 0.25, fontSize: 14, }}>{placeholder ?? (password ? 'enter password' : 'start typing…')}</span>}
+        {displayValue || <span style={{ opacity: 0.6, fontSize: 18, letterSpacing: 0 }}>{placeholder ?? (password ? 'enter password' : 'start typing…')}</span>}
       </div>
 
       {/* A masked field is the one place a stray character is invisible: the
@@ -173,7 +173,7 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
           that reason. The number is small, but it is the only thing on screen
           that disagrees with "I typed eight characters". */}
       {password && value.length > 0 && (
-        <div style={{ fontSize: 11, opacity: 0.45, textAlign: 'right', marginTop: -4 }}>
+        <div style={{ fontSize: 16, opacity: 0.7, textAlign: 'right', marginTop: -4 }}>
           {value.length} character{value.length === 1 ? '' : 's'}
         </div>
       )}
@@ -201,8 +201,8 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
                 key={`${layout}-${ri}-${ci}`}
                 onClick={() => pressKey(key)}
                 style={{
-                  minWidth:   isSpace ? 100 : isShift || isEnter ? 64 : isDel || isClr ? 52 : isMode ? 54 : 34,
-                  height:     34,
+                  minWidth:   isSpace ? 140 : isShift || isEnter ? 90 : isDel || isClr ? 73 : isMode ? 76 : 48,
+                  height:     48,
                   borderRadius: 7,
                   border:     focused
                     // Was a hardcoded #b8501b while the fill beside it already
@@ -222,7 +222,7 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
                     : isEnter || isMode
                       ? 'var(--gc-accent-bright, #f8cfa9)'
                       : 'var(--gc-kb-ink, rgba(255,255,255,0.78))',
-                  fontSize:   isSpecial ? 11 : 13,
+                  fontSize:   isSpecial ? 16 : 20,
                   fontWeight: isSpecial ? 600 : 400,
                   cursor:     'pointer',
                   transition: 'all 0.08s',
@@ -241,16 +241,16 @@ export function VirtualKeyboard({ title, password = false, initialValue = '', pl
       <button
         onClick={onCancelRef.current}
         style={{
-          marginTop: 2, padding: '7px', borderRadius: 8, cursor: 'pointer',
+          marginTop: 2, padding: '9px', borderRadius: 8, cursor: 'pointer',
           background: 'transparent',
           border: '1px solid var(--gc-kb-key-edge, rgba(255,255,255,0.08))',
-          color: 'var(--gc-kb-ink-dim, rgba(255,255,255,0.3))', fontSize: 12,
+          color: 'var(--gc-kb-ink-dim, rgba(255,255,255,0.65))', fontSize: 17,
         }}
       >
         Cancel
       </button>
 
-      <div style={{ textAlign: 'center', fontSize: 10, color: 'var(--gc-kb-ink-faint, rgba(255,255,255,0.18))', }}>
+      <div style={{ textAlign: 'center', fontSize: 16, color: 'var(--gc-kb-ink-faint, rgba(255,255,255,0.65))' }}>
         <PadHints text="D-Pad navigate · ✕ type · ○ cancel · L1 shift · R1 symbols · ↵ OK" />
       </div>
     </div>

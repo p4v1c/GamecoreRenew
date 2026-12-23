@@ -13,11 +13,13 @@ test('missing and entirely invalid tokens preserve the original fallback', () =>
   for (const value of ['red;}</style><script>', 'url(javascript:alert(1))', '"Outfit"', '#12345', '33px', '9px;']) {
     r.context.showHudToast({ title: 'Connected', accent: '#4ade80', theme: Object.fromEntries(Object.keys(contract.tokens).map(k => [k, value])) })
     assert.equal(r.windows.at(-1).html, first.html)
-    assert.equal(r.windows.at(-1).options.height, 100)
+    assert.equal(r.windows.at(-1).options.height, 240)
   }
   assert.match(first.html, /background:rgba\(18,18,26,0.94\)/)
   assert.match(first.html, /border-radius:14px/)
-  assert.equal(first.options.width, 440)
+  // Read from the sofa: they were 14 and 13 px, for want of a theme's colours.
+  assert.deepEqual(first.html.match(/font-size:(\d+)px/g).slice(1), ['font-size:20px', 'font-size:18px'])
+  assert.equal(first.options.width, 560)
 })
 
 test('IPC tokens are allowlisted and text is escaped, even for controller names and systems', () => {

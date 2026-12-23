@@ -31,7 +31,7 @@ State: `_proc`, `_launching`, `_game_key`, `_system_id`, `_start_time`,
 | `kill()` | `_ask_to_leave()` and 3 s for a pack that saves as it leaves; then orphan → `_kill_orphan()`; otherwise `_flatpak_kill()`, SIGKILL via `_signal()`, then `_proc_kill()` |
 | `_flatpak_kill()` | finds the app-id (token after `run`) and runs `flatpak kill <app-id>`, 1 s timeout |
 | `_proc_kill()` | delegates to `kill_process_group()` |
-| `_watch()` | awaits exit, clears the session file, records playtime if > 5 s, broadcasts `game:finished` |
+| `_watch()` | awaits exit, clears the session file, records playtime if > 5 s, broadcasts `game:finished`; an installed emulator that ended by itself before that is said (`game:failed`) |
 
 Decisions that look odd until you know why:
 

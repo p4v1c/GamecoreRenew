@@ -125,6 +125,19 @@ wv.addEventListener('dom-ready', () => {
   wv.insertCSS('*, *::before, *::after { cursor: none !important }')
   wv.setZoomFactor(zoom)
 })
+// Discord's page is there long before it draws anything: a first opening on a
+// slow line was a black screen for a minute.
+if (DISCORD) {
+  const opening = () => { toastEl.classList.add('big'); toast('Opening Discord…', 1e9) }
+  opening()
+  wv.addEventListener('dom-ready', () => {
+    opening()
+    wv.executeJavaScript(`new Promise((drawn) => {
+      const look = () => document.body?.innerText.trim() ? drawn() : setTimeout(look, 200)
+      look()
+    })`).then(() => { toastEl.hidden = true; toastEl.classList.remove('big') }).catch(() => { /* another page comes */ })
+  })
+}
 wv.addEventListener('console-message', e => console.log('[page]', e.message))
 let lost = false              // nothing could be loaded, and the player has been told
 wv.addEventListener('did-navigate', () => { if (lost) { lost = false; toastEl.hidden = true } })

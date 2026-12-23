@@ -255,7 +255,7 @@ export function CatalogPage({ onClose, onBack }: { onClose: () => void; onBack: 
    */
   if (showSearch) {
     return (
-      <Overlay onClose={onClose}>
+      <Overlay width={660} onClose={onClose}>
         <BackHeader label="Search" onBack={() => setShowSearch(false)} />
         <VirtualKeyboard
           title="Search emulators & apps"

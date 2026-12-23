@@ -147,7 +147,7 @@ export function WifiPage({ onClose, onBack }: { onClose: () => void; onBack: () 
 
   if (showKeyboard) {
     return (
-      <Overlay onClose={onClose} width={560}>
+      <Overlay onClose={onClose} width={660}>
         <BackHeader label="Wi-Fi" onBack={() => setShowKeyboard(false)} />
         <VirtualKeyboard
           title={`Password for "${pendingSsid}"`}

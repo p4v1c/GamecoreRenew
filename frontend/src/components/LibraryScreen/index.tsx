@@ -513,7 +513,7 @@ export default function LibraryScreen({ view: View = DefaultLibraryView, omit }:
           to search, and the keyboard is what registers as a modal. */}
       <AnimatePresence>
         {showSearch && (
-          <Overlay onClose={() => setShowSearch(false)}>
+          <Overlay width={660} onClose={() => setShowSearch(false)}>
             <VirtualKeyboard
               // The hook a theme needs to dress this one.
               // Themes styled their settings keyboard and left this one in the

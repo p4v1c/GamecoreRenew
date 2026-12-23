@@ -375,15 +375,14 @@ function hudIcon(icon) {
 function showHudToast({ icon = 'gamepad', title = '', body = '', accent = '#fbbf24', theme, tone } = {}) {
   icon = hudIcon(icon); title = escHtml(title); body = escHtml(body)
   const t = hudTokens(theme)
-  const themed = Object.keys(t).length > 0
   accent = t[tone] || safeColor(accent)
   const html = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"></head><body style="margin:0;background:transparent;overflow:hidden;font-family:${t.font || 'sans-serif'}">
     <div style="display:flex;align-items:center;gap:14px;margin:8px;padding:14px 18px;border-radius:${t.radius || '14px'};
                 background:${t.panel || 'rgba(18,18,26,0.94)'};backdrop-filter:blur(${t.blur || '0px'});border:1px solid ${t.border || accent};box-shadow:0 8px 32px rgba(0,0,0,0.6)">
-      <div style="width:40px;height:40px;flex-shrink:${themed ? 0 : 1};border-radius:10px;background:${accent.length === 7 ? accent + '33' : accent};display:flex;align-items:center;justify-content:center;font-size:20px;color:${accent}">${icon}</div>
-      <div style="${themed ? 'min-width:0;overflow-wrap:anywhere' : ''}">
-        <div style="font-size:${themed ? 20 : 14}px;font-weight:700;color:${accent}">${title}</div>
-        <div style="font-size:${themed ? 18 : 13}px;color:${t.text || 'rgba(255,255,255,0.7)'};margin-top:3px">${body}</div>
+      <div style="width:40px;height:40px;flex-shrink:0;border-radius:10px;background:${accent.length === 7 ? accent + '33' : accent};display:flex;align-items:center;justify-content:center;font-size:20px;color:${accent}">${icon}</div>
+      <div style="min-width:0;overflow-wrap:anywhere">
+        <div style="font-size:20px;font-weight:700;color:${accent}">${title}</div>
+        <div style="font-size:18px;color:${t.text || 'rgba(255,255,255,0.7)'};margin-top:3px">${body}</div>
       </div>
     </div></body></html>`
 
@@ -393,11 +392,11 @@ function showHudToast({ icon = 'gamepad', title = '', body = '', accent = '#fbbf
   if (hudToastWindow) { hudToastWindow.destroy(); hudToastWindow = null }
 
   const { width } = screen.getPrimaryDisplay().workAreaSize
-  const W = themed ? 560 : 440, H = themed ? 240 : 100
+  const W = 560, H = 240
   hudToastWindow = new BrowserWindow({
     // The shipped themed headers are taller than the default 54px bar.
     // Keep their notifications below the header as well as over emulators.
-    x: width - W - 24, y: themed ? 140 : 66, width: W, height: H,
+    x: width - W - 24, y: 140, width: W, height: H,
     transparent: true, backgroundColor: '#00000000', frame: false,
     alwaysOnTop: true, skipTaskbar: true, focusable: false,
     resizable: false, hasShadow: false,

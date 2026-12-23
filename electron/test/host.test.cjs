@@ -173,3 +173,17 @@ test('a frame says nothing to the window: only the page is followed', async () =
   await later()
   assert.ok(!kb.isOpen, 'its field is not where the text would go')
 })
+
+test('Discord says it is opening until its page has drawn something', async () => {
+  const { view, said } = rig('?discord=1')
+  assert.match(said(), /Opening Discord/)
+  let drawn
+  Object.assign(view, { insertCSS() {}, setZoomFactor() {}, executeJavaScript: () => new Promise((done) => { drawn = done }) })
+  view.emit('did-fail-load', { errorCode: -106, isMainFrame: true })
+  view.emit('dom-ready')
+  assert.match(said(), /Opening Discord/, 'the page is there, and still empty')
+  drawn()
+  await new Promise(setImmediate)
+  assert.equal(said(), false)
+  assert.equal(rig().said(), undefined, 'the Browser says nothing')
+})

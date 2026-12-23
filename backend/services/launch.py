@@ -370,6 +370,8 @@ async def _start(system: dict, system_id: str, rom_path: str, exec_path: str,
     except SessionConflict as e:
         # The resident cap; the manager's message names what to close.
         log.info("launch refused — %s", e)
+        if not process_manager.is_foreground:       # a second press is not a refusal to read
+            await _broadcast("game:failed", game_key, system_id, str(e))
         raise LaunchRefused(409, str(e)) from e
     except (FileNotFoundError, PermissionError) as e:
         detail = (f"{system['id']}: cannot start {exec_path!r} — "

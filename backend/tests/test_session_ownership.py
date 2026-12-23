@@ -17,6 +17,7 @@ children are fakes with a `wait()` this file resolves by hand, and the database
 is `:memory:`.
 """
 import asyncio
+from types import SimpleNamespace
 import sys
 import time
 from pathlib import Path
@@ -112,6 +113,47 @@ def test_each_launch_is_announced_under_its_own_number(monkeypatch):
         assert finished and finished[0]["session"] == started[0]["session"]
 
     asyncio.run(scenario())
+
+
+# ── a game that never appeared ───────────────────────────────────────────────
+
+async def _dies(monkeypatch, system_id, seconds, *, closed=False, launch_args=None) -> list[str]:
+    """The `game:failed` sentences after a session of `seconds` ended."""
+    conn = await _memory_db(monkeypatch)
+    _silence(monkeypatch)
+    manager = pm.ProcessManager()
+    _silence(monkeypatch, manager)
+    said = []
+
+    async def broadcast(event, data):
+        if event == "game:failed":
+            said.append(data["detail"])
+
+    async def ended():
+        return 1
+
+    monkeypatch.setattr(pm.ws, "broadcast", broadcast)
+    proc = SimpleNamespace(pid=77, returncode=1, wait=ended)
+    session = pm.Session(proc=proc, game_key="hello.n64", system_id=system_id,
+                         launch_args=launch_args, start_time=time.time() - seconds, session_id=1)
+    session.closed = closed
+    await manager._watch(session)
+    await conn.close()
+    return said
+
+
+def test_an_emulator_that_dies_as_it_starts_is_said(monkeypatch):
+    """No Vulkan driver: RMG left in 2 s, and the TV went dark and back to the
+    shelf without a word."""
+    said = asyncio.run(_dies(monkeypatch, "gopher64", 2))
+    assert len(said) == 1 and "closed as it started" in said[0]
+
+
+def test_only_an_emulator_nobody_closed_is_said_to_have_failed(monkeypatch):
+    assert asyncio.run(_dies(monkeypatch, "gopher64", 2, closed=True)) == []
+    assert asyncio.run(_dies(monkeypatch, "gopher64", 60)) == []
+    # A PC game's launcher may hand over to a store and end: the game is coming.
+    assert asyncio.run(_dies(monkeypatch, "lutris", 2, launch_args=["s.py", "--app-id", "x"])) == []
 
 
 # ── the console a played hour belongs to ─────────────────────────────────────

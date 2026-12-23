@@ -51,6 +51,15 @@ describe('the on-screen keyboard', () => {
     expect(root.contains(screen.getByRole('button', { name: 'SPACE' }))).toBe(true)
   })
 
+  it('is read from the sofa: no letter under 16 px', () => {
+    const { container } = render(<VirtualKeyboard password title="Password" initialValue="a"
+      onConfirm={() => {}} onCancel={() => {}} />)
+    const sizes = [...container.querySelectorAll<HTMLElement>('*')]
+      .map((el) => parseFloat(el.style.fontSize)).filter(Boolean)
+    expect(sizes.length).toBeGreaterThan(40)
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16)
+  })
+
   it('carries no class when the caller names no surface', () => {
     // The built-in UI passes nothing and must be untouched by all of this.
     const { container } = render(<VirtualKeyboard onConfirm={() => {}} onCancel={() => {}} />)
