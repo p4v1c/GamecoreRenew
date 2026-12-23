@@ -30,3 +30,6 @@ html, body { margin:0; height:100%; overflow:hidden; background:var(--bg); color
 body.discord .web, body:not(.discord) .only-discord { display:none; }
 #toast { position:fixed; top:40px; right:60px; z-index:45; padding:12px 22px; border-radius:14px; background:var(--panel); font-size:20px; }
 #toast.big { top:50%; left:50%; right:auto; transform:translate(-50%,-50%); font-size:34px; padding:26px 44px; border-radius:20px; }
+#ask { top:50%; left:50%; transform:translate(-50%,-50%); max-width:min(60vw,1100px); padding:34px 48px; border-radius:20px; background:var(--panel); box-shadow:0 0 0 100vmax rgba(0,0,0,.55); }
+#ask p { margin:0 0 28px; max-height:50vh; overflow:hidden; font-size:28px; white-space:pre-wrap; overflow-wrap:anywhere; }
+#ask:not(.choice) .no { display:none; }

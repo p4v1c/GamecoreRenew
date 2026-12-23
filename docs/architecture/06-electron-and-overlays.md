@@ -221,7 +221,8 @@ preload: the page it belongs to refuses the drag there, once the cursor enters.
 `permissions.js` answers every permission request, in every mode. Electron
 grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and
-storage, and nothing else.
+storage, and nothing else. It also keeps the pages of the internet off this box's
+own services ([SECURITY](../SECURITY.md)).
 
 `links.js` opens a link that asks for a new window in the same view, since a pad
 cannot change windows. It has to follow a press, within 5 s, and one press opens
@@ -229,6 +230,20 @@ one page: anything else is an advert, and it would replace what is being read. A
 form sent to a new window loses its data, and a sign-in that reports back to the
 page that opened it does not complete. The `<webview>` needs `allowpopups`, or
 Electron drops the request before `main.js` hears of it.
+
+`dialogs.js` keeps a page from opening a dialog of the desktop, which a pad can
+neither answer nor close. `alert()` and `confirm()` are asked in the browser's own
+window (✕ accepts, ○ refuses): a hotel's sign-in page uses them. A download, a file
+to send and `print()` have no answer there, so they are refused, the first two with
+a message. DevTools holds the file pickers and runs `REFUSED` in every frame before
+its first script, one without an address included, where no preload runs: nothing
+prints, no page closes the view, and a video put in a small window over the console
+is taken back. A page that asks to stay (`beforeunload`) is left all the same:
+Electron asks nothing and stays, so Back and the address bar did nothing.
+
+A list or a date opens in a window that the cursor cannot reach: the d-pad chooses
+and ✕ accepts, and the browser says so. A page that cannot be reached is said until
+one comes, with the buttons that try again.
 
 ### Discord mode
 
@@ -242,7 +257,7 @@ Electron drops the request before `main.js` hears of it.
   stops drawing and stops reading the pad, and the sound goes on. Shown again, it
   ignores a button that is already down: it was pressed for the game.
 - **It stays on Discord.** Another page in the view would end the call, so links
-  out of it, new windows and downloads are refused with a message. Frames inside
+  out of it and new windows are refused with a message. Frames inside
   Discord (captchas, video embeds) may load other sites.
 - **The microphone is allowed, for Discord's own pages only.** Never the camera.
 - **The screen can be shared, the game included.** There is no picker, which no
@@ -256,8 +271,11 @@ Electron drops the request before `main.js` hears of it.
   take everything, and friends would hear themselves. `share-sound.js` adds one
   PipeWire input while a screen is shared, links every program to it once a
   second, Discord's own processes left out, and `guest-preload.js` adds it to
-  what Discord captures. The voice still goes through the microphone. Without
-  PipeWire, the screen goes without sound.
+  what Discord captures. A suspended game is unlinked: one that speaks to PipeWire
+  itself would hold up the others. The voice still goes through the microphone;
+  a console that has none does not get this input instead. Without PipeWire, the
+  screen goes without sound. If PipeWire restarts, the shared sound stops, and
+  Chromium finds no sound device any more: Discord has to be started afresh.
 - **○ is Escape, △ is Enter, □ is a right click** (a person's volume in a call
   is only in that menu). Finishing a message on the virtual keyboard sends it.
   The keyboard opens when the box itself was clicked: Discord moves the focus

@@ -21,6 +21,7 @@ byte the one that ran before it was added.
 Misses are remembered (<stem>.miss, TTL) so the library UI doesn't re-hit
 the network for every unmatched game on every visit.
 """
+import asyncio
 import json
 import logging
 import shutil
@@ -29,7 +30,7 @@ from pathlib import Path
 
 import httpx
 
-from ..utils import rom_in_root, rom_or_name
+from ..utils import atomic_write_bytes, rom_in_root, rom_or_name
 from . import cover_encode, gamemedia, local_media
 from .paths import covers_dir
 from .scraper import Unreachable, _is_transient, fetch_cover
@@ -93,7 +94,7 @@ async def _fetch_by_id(kind: str, value: str, base: Path) -> Path | None:
                 continue
             if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
                 dest = base.with_suffix(ext)
-                dest.write_bytes(r.content)
+                await asyncio.to_thread(atomic_write_bytes, dest, r.content)
                 return dest
     if not reached or transient:
         raise Unreachable(f"no disc-ID lookup completed for {kind}/{value}")
@@ -152,7 +153,7 @@ async def _from_gamemedia(sid: str, target: str, base: Path,
         if not src:
             continue
         dest = base.with_suffix(src.suffix if src.suffix in (".png", ".jpg") else ".png")
-        dest.write_bytes(src.read_bytes())
+        await asyncio.to_thread(atomic_write_bytes, dest, src.read_bytes())
         return dest, False
     # Found the game, but it has no box art at all. That is an answer.
     return None, False

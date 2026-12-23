@@ -6,6 +6,7 @@ const { test } = require('node:test')
 const rig = require('./host-rig.cjs')
 
 const CROSS = 0
+const CIRCLE = 1
 const R3 = 11
 
 test('a button held since before the window came back clicks nothing', () => {
@@ -35,6 +36,19 @@ test('R3 opens the keyboard on what the field holds now', () => {
   }
 })
 
+test('a page that asks something is answered with the pad, and the press goes no further', async () => {
+  const { ask, asked, sent, down, up } = rig()
+  for (const [button, answer] of [[CROSS, true], [CIRCLE, false]]) {
+    const answered = ask('Accept the terms?', true)
+    assert.equal(asked(), 'Accept the terms?')
+    down(button)
+    assert.equal(await answered, answer)
+    up(button)
+    assert.ok(!asked(), 'off the screen again')
+  }
+  assert.ok(!sent.includes('mouseDown'), 'the page would take it for a click')
+})
+
 test('a press in a captcha does not bring the keyboard, wherever the page puts the focus next', async () => {
   for (const mode of ['', '?discord=1']) {
     const { kb, page, field, down, up, landOn, later } = rig(mode)
@@ -52,6 +66,37 @@ test('a press in a captcha does not bring the keyboard, wherever the page puts t
     await later()
     assert.ok(kb.isOpen, 'a press on the field itself still does')
   }
+})
+
+test('in Discord, a press on the name of a field opens the keyboard like one on the field', async () => {
+  const { kb, page, field, down, landOn, later } = rig('?discord=1')
+  field.contains = (el) => el === field
+  landOn('page')
+  page.emit('mousedown', { target: { closest: (what) => (what === 'label' ? { control: field } : null) } })
+  down(CROSS)
+  page.emit('focusin', { target: field })
+  await later()
+  assert.ok(kb.isOpen, 'Discord\'s sign-in form puts the cursor in the field, and nothing could be typed')
+})
+
+test('without a network the screen says so until a page comes, and an advert that fails says nothing', () => {
+  const { view, said } = rig()
+  view.emit('did-fail-load', { errorCode: -106, isMainFrame: false })
+  assert.ok(!said(), 'the page itself is there')
+  view.emit('did-fail-load', { errorCode: -3, isMainFrame: true })
+  assert.ok(!said(), 'replaced by the next page, not a failure')
+  view.emit('did-fail-load', { errorCode: -106, isMainFrame: true })
+  assert.match(said(), /□.*△/, 'a black screen, with nothing to say what to press')
+  view.emit('did-navigate')
+  assert.ok(!said())
+})
+
+test('a list says how it is answered: its lines are out of the cursor\'s reach', () => {
+  const { page, said } = rig()
+  page.emit('mousedown', { target: { matches: () => false } })
+  assert.ok(!said())
+  page.emit('mousedown', { target: { matches: (what) => what.startsWith('select') } })
+  assert.match(said(), /Croix/)
 })
 
 const PAGE_ABOVE = {}

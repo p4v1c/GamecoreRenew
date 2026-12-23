@@ -37,17 +37,20 @@ module.exports = function rig(search = '', { top } = {}) {
     tagName: 'TEXTAREA', value: '', getAttribute: () => null, contains: () => true,
     getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 0 }),
   }
+  const question = {}
   const elements = {
+    ask: element({ querySelector: () => question, showPopover() { this.shown = true }, hidePopover() { this.shown = false } }),
     kb: element({ isOpen: false, open(shown) { this.isOpen = true; this.shown = shown } }),
     wv: element({ sendInputEvent: async ({ type }) => { sent.push(type); return landsOn }, send: (channel) => orders.emit(channel) }),
   }
   const document = target({ body: element(), getElementById: (id) => (elements[id] ??= element()) })
-  run('host.js', {
+  const host = {
     document, URLSearchParams, location: { search }, innerWidth: 1920, innerHeight: 1080, console,
     performance: { now: () => now }, setTimeout: (fn) => timers.push(fn), clearTimeout() {}, addEventListener() {},
     navigator: { getGamepads: () => [{ timestamp: 0, axes: [], buttons }] },
     requestAnimationFrame: (fn) => { next = fn },
-  })
+  }
+  run('host.js', host)
 
   const page = target({ document: { activeElement: field }, location: { hostname: 'example.org' }, setTimeout() {} })
   run('guest-preload.js', {
@@ -61,6 +64,8 @@ module.exports = function rig(search = '', { top } = {}) {
   const frame = () => next(now += 16)
   return {
     kb: elements.kb, field, page, sent, frame,
+    // What main.js calls for a page's alert() or confirm(), and what is shown for it.
+    ask: (...args) => host.gcbAsk(...args), view: elements.wv, said: () => !elements.toast.hidden && elements.toast.textContent, asked: () => elements.ask.shown && question.textContent,
     // Where the next presses land, as pointer.js answers: 'page' or 'frame'.
     landOn: (where) => { landsOn = where },
     // Let what was put off happen, answers to a press included.

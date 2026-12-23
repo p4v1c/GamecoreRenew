@@ -45,6 +45,22 @@ def test_a_libretro_cover_comes_from_the_repository_of_its_console(web, tmp_path
     assert asked[0] == RAW + "Mario%20%26%20Luigi%20%28France%29.png"       # its own name first
 
 
+def _full(*_args):
+    raise OSError(28, "No space left on device")
+
+
+def test_a_drive_that_fills_up_leaves_no_half_picture(web, tmp_path, monkeypatch):
+    """A cover that is there is served for good, broken or not."""
+    pages, _ = web
+    pages[RAW + "Game.png"] = httpx.Response(200, content=PNG)
+    with monkeypatch.context() as m:
+        m.setattr("os.fsync", _full)
+        with pytest.raises(OSError):
+            _cover(tmp_path, "Game.nds")
+    assert list(tmp_path.iterdir()) == []
+    assert Path(_cover(tmp_path, "Game.nds")).read_bytes() == PNG
+
+
 def test_a_game_never_gets_the_box_of_its_sequel(web, tmp_path):
     """Its name without a region begins both, and the sequel's is the shorter one."""
     pages, _ = web

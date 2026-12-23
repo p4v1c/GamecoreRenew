@@ -566,7 +566,17 @@ def fetch(url: str, dest: Path, verbose: bool) -> Path | None:
         return None
     dest = dest.with_suffix(sniff_ext(data))
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(data)
+    # Whole or absent: a file that is there is never downloaded again.
+    part = dest.with_name(dest.name + ".part")
+    try:
+        with open(part, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(part, dest)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
     return dest
 
 

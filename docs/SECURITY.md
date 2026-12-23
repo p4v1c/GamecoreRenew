@@ -207,6 +207,13 @@ The breaker now only weighs on addresses already known to have failed. It still
 slows a distributed spray — every sprayer is in that set by construction — while
 a client that has not got a password wrong is not treated as part of it.
 
+### No page of the Browser reaches loopback (`electron/browser/permissions.js`)
+
+The addons carry no check of their own: Caddy stands before them on the network, but
+a page open in the Browser calls them straight on `127.0.0.1`. A form, a frame or a
+`fetch` could overwrite a game or a save. The Browser refuses such a request, after
+resolving its name, unless it comes from a page on loopback itself.
+
 ### Path containment
 
 `/api/covers/{system_id}/{filename:path}` passed `filename` straight into

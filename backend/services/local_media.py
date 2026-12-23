@@ -29,9 +29,9 @@ already got, so nothing changes for the eleven packs that never had one.
 """
 import logging
 import re
-import shutil
 from pathlib import Path
 
+from ..utils import atomic_write_bytes
 from . import sfo
 from .iso9660 import Iso9660
 
@@ -241,10 +241,7 @@ def extract_icon(system_id: str, rom: Path, dest: Path) -> Path | None:
         src = resolved[0].icon(rom)
         if src is None:
             return None
-        if isinstance(src, bytes):
-            dest.write_bytes(src)
-        else:
-            shutil.copyfile(src, dest)
+        atomic_write_bytes(dest, src if isinstance(src, bytes) else src.read_bytes())
         return dest
     except OSError:
         return None
