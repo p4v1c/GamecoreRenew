@@ -5,6 +5,7 @@ const path = require('path')
 const fs   = require('fs')
 const os   = require('os')
 const hudContract = require('./hud-tokens.json')
+const appMode = require('./app-mode.js')
 
 // Electron shows an error nobody caught in a box, which a pad cannot close: the
 // television stays on it, and a stop waits ten seconds for systemd to kill this
@@ -132,7 +133,7 @@ function createWindow() {
       // interface's own cover is drawn on its very first render, and a value
       // that arrives one round trip later is a value that arrives after the
       // frame it was needed for.
-      additionalArguments: [`--gamecore-boot-bg=${bootBg}`],
+      additionalArguments: [`--gamecore-boot-bg=${bootBg}`, ...(appMode.APP_MODE ? ['--gamecore-app'] : [])],
       // This window is the WebSocket bridge for battery alerts even while
       // buried under an emulator or hidden behind a bezel overlay — never
       // let Chromium throttle it in the background.
@@ -173,6 +174,7 @@ function createWindow() {
 
   if (DEBUG) mainWindow.webContents.openDevTools({ mode: 'detach' })
 
+  if (appMode.APP_MODE) appMode.leaveOnClose(mainWindow, () => { quitting = true; app.quit() })
   // Here and not in `window-all-closed`: the launch cover's hidden window
   // outlives this one, so that event never comes.
   mainWindow.on('closed', () => {
@@ -966,6 +968,7 @@ ipcMain.on('boot:ready', (_, payload) => {
 
 require('./power.js').register({ app, ipcMain, exec, powerMonitor,
   getWindow: () => mainWindow, sessionOwnsScreen: () => sessionOwnsScreen })
+appMode.register({ getWindow: () => mainWindow, sessionOwnsScreen: () => sessionOwnsScreen })
 const launchCover = require('./cover.js').register({ app, ipcMain, BrowserWindow, bounds: overlayBounds,
   pageUrl: `${DEV ? DEV_URL : BACKEND_URL}/cover`, preload: path.join(__dirname, 'preload.js') })
 

@@ -276,6 +276,9 @@ rule). `GET /power/state` → `{resting, resumes, sleeping}`; `resumes` grows by
 one per wake, counted once the TV shows a picture (`resume.resume_count()`);
 `sleeping` is true from the sleep announcement until then.
 
+`POST /power/close` → `rest_mode.close_everything()` alone, no sleep: how
+`install/bin/gamecore-app` ends the games before it stops the backend.
+
 ## `discord.py`
 
 `GET /discord` → `{enabled, signed_in, open}`. `POST /discord/config`

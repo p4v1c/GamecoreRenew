@@ -36,6 +36,11 @@ const ITEMS = [
   { id: 'desktop',   label: 'Desktop Mode',     sub: 'Leave for the system session', danger: true },
 ]
 
+/** As an application GameCore is closed, not left for another session. */
+const itemsHere = () => window.gamecore?.appMode
+  ? ITEMS.map(it => it.id === 'desktop' ? { ...it, label: 'Close GameCore', sub: 'Back to the desktop' } : it)
+  : ITEMS
+
 export default function SettingsModal({ onClose }: Props) {
   const [page, setPage] = useState<Page>('main')
   const [focusIdx, setFocusIdx] = useState(0)
@@ -117,7 +122,7 @@ export default function SettingsModal({ onClose }: Props) {
     <Overlay onClose={onClose} width={560}>
       <OverlayLabel text="Settings" />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {ITEMS.map((it, idx) => {
+        {itemsHere().map((it, idx) => {
           const on = idx === focusIdx
           const danger = (it as typeof it & { danger?: boolean }).danger
           return (

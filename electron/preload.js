@@ -22,6 +22,9 @@ contextBridge.exposeInMainWorld('gamecore', {
   /** `null` outside Electron and on an older shell: callers fall back. */
   bootBackground: BOOT_BG,
 
+  /** True when GameCore is an application on a desktop, not the PC's console. */
+  appMode: process.argv.includes('--gamecore-app'),
+
   // The host, once it has something worth looking at. One signal, sent once,
   // decided in frontend/src/lib/boot.ts — never by a theme and never by a
   // timer. See the `boot:ready` handler in main.js.

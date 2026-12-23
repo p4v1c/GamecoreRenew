@@ -272,6 +272,12 @@ cannot see a pad or a game, and handing them back blanked Ryujinx ten minutes
 in. Standby off keeps X's timers at zero (`claim_x()`) and only gives the
 desktop's PowerDevil timeout back (`release()`).
 
+Without console mode (`CONSOLE_MODE` in `backend/config.py`) standby is off until
+the player turns it on, and none of this is taken: `claim()` only gives back what a
+console left, `_governor()` and `bt_wake.set_wake_permissions()` do nothing. The
+desktop is told on every tick of a game instead, standby on or off, and
+`_signal_user_activity()` also resets X's own saver.
+
 **The state is in memory; its effect is not.** `xset dpms force off` is a
 property of the X server, and X belongs to SDDM — it does not restart with the
 backend. So a box asleep when the backend restarted (crash, `systemctl restart`,

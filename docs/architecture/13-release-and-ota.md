@@ -104,7 +104,9 @@ In order, and the order is the interesting part:
    is how a release adds root pieces with no manual step: Rest mode's sudoers
    rule, wake helper, boot unit and udev rule (`install/steps/setup-rest-mode.sh`)
    land on the first update after they ship, even though the migrate helper
-   that runs is the old copy.
+   that runs is the old copy. The step reads `CONSOLE_MODE` from the manifest, so an
+   application stays one: no console file is added, and `gamecore-restart` restarts
+   only what is running.
 7. **Start `gamecore-restart.service` with `--no-block`** and exit.
 
 That last step matters: `update/linux.sh` runs *inside the backend's cgroup*, so

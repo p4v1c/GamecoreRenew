@@ -109,6 +109,7 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
   const context = vm.createContext({
     require: (id) => id === './hud-tokens.json' ? require('../hud-tokens.json')
       : id === './power.js' ? require('../power.js')
+      : id === './app-mode.js' ? require('../app-mode.js')
       // Not the real one: its warm window would count as a second one here.
       : id === './cover.js'
         ? { register: () => ({ close: () => coverCalls.push('close'), warm: () => coverCalls.push('warm') }) }

@@ -98,6 +98,7 @@ All emulators are installed via **Flatpak**. Make sure Flatpak is available on y
 
 > Run this on the machine that will act as the kiosk.  
 > The installer sets up auto-login, auto-start, and all dependencies.
+> To keep your PC as it is, untick [Console mode](#without-console-mode).
 
 **Graphical installer** — a native step-by-step wizard, like any
 desktop installer. Download `gamecore-installer` from the
@@ -147,6 +148,19 @@ gamecore-session-select status           # which mode, and the sessions availabl
 It rewrites the SDDM auto-login (`/etc/sddm.conf.d/zz-gamecore-autologin.conf`)
 and remembers the desktop session the box used before, so `desktop` goes back
 to it.
+
+### Without console mode
+
+**Console mode** is a box of the wizard, on by default (`CONSOLE_MODE=1` in the
+scripted conf). Turn it off and GameCore is an application: your account gets a
+GameCore entry in its menu, and that is all that starts it. No auto-login, no
+session of its own, no service at boot, no change to SSH, sleep or the CPU
+governor. The entry starts what GameCore needs; **Close GameCore** in the Power
+menu stops all of it and leaves you on your desktop. Updates from Settings keep
+that choice. To change it, run the installer again: it shows the present one.
+
+The account must already exist and have a desktop. The page your phone opens is
+there only while GameCore is open.
 
 Verify an install from the outside — it changes nothing:
 

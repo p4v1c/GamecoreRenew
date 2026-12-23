@@ -42,6 +42,10 @@ ASSETS_DIR    = paths.assets_dir()
 
 BACKEND_PORT  = int(os.environ.get("GAMECORE_BACKEND_PORT", 8765))
 
+# False: an application on somebody's desktop (CONSOLE_MODE=0 in the installer).
+# The idle timers, the CPU governor and what may wake the PC are then its owner's.
+CONSOLE_MODE  = os.environ.get("GAMECORE_CONSOLE_MODE", "1") != "0"
+
 THEGAMESDB_API_KEY = os.environ.get("THEGAMESDB_API_KEY", "")
 
 # Language of the scraped text — synopses and genre names, which ScreenScraper

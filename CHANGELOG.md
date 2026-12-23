@@ -17,6 +17,11 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Installer: a new **Console mode** choice, on by default, and nothing changes with
+  it on. Off, GameCore is an application you open from the menu and close from its
+  Power menu: no auto-login and nothing at boot. Run the installer again to change
+  it, in either direction. See the README.
+
 - Security, on a box that is already installed: Caddy's admin API let any program
   of the box read the key of the certificate your phones trust, or open the box
   without its password. An update cannot write Caddy's file, so run once:

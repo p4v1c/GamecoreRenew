@@ -89,6 +89,34 @@ manifest_owned() {  # manifest_owned <KEY> <0|1> — "did THIS install create it
   [[ "$2" == 0 ]] && grep -qx "$1=1" "$MANIFEST" 2>/dev/null && return 0
   manifest_set "$1" "$2"
 }
+# Enable and start a service, recording whether this install enabled it: a PC
+# taken out of console mode gives back only what was ours.
+enable_service() {  # enable_service <unit> <KEY>
+  if ! systemctl is-enabled --quiet "$1" 2>/dev/null; then manifest_owned "$2" 1
+  # On a console's second run, "already on" may be our own first run: unknown.
+  elif [[ "$PREV_CONSOLE_MODE" != 1 ]]; then manifest_owned "$2" 0; fi
+  systemctl enable --now "$1"
+}
+
+# The other direction. A box installed before the record existed cannot tell:
+# the service is left on, and named.
+give_back_service() {  # give_back_service <KEY> <unit...>
+  if grep -qx "$1=1" "$MANIFEST" 2>/dev/null; then
+    systemctl disable --now "${@:2}" 2>/dev/null || true
+    manifest_set "$1" 0
+    ok "$2 switched off (the console had switched it on)."
+  elif ! grep -q "^$1=" "$MANIFEST" 2>/dev/null; then
+    info "$2 is left as it is. Not yours?  sudo systemctl disable --now ${*:2}"
+  fi
+}
+
+# 1 or 0, from the last install; empty on a PC that has none.
+installed_console_mode() {
+  [[ -f "$MANIFEST" ]] || return 0
+  # Every install before the setting was a console.
+  grep -qx 'CONSOLE_MODE=0' "$MANIFEST" && echo 0 || echo 1
+}
+
 record_new_pkgs() {  # record_new_pkgs <pkg...>
   local p
   mkdir -p "$MANIFEST_DIR"; touch "$PKG_MANIFEST"
@@ -174,6 +202,9 @@ validate_conf() {
     conf_bad "WEB_PORT '$WEB_PORT' is not a port number (1-65535)."
   fi
 
+  [[ "$CONSOLE_MODE" =~ ^[01]$ ]] \
+    || conf_bad "CONSOLE_MODE '$CONSOLE_MODE' must be 1 (console) or 0 (application)."
+
   _conf_tokens EMULATORS "${EMULATORS:-}"
   _conf_tokens APPS      "${APPS:-}"
   _conf_tokens ADDONS    "${ADDONS:-}"
@@ -256,6 +287,12 @@ TWITCH_CLIENT_ID=""; TWITCH_CLIENT_SECRET=""; TGDB_API_KEY=""
 # ScreenScraper — two credential levels, both required, see the prompt below.
 SS_DEV_ID=""; SS_DEV_PASSWORD=""; SS_USER=""; SS_PASSWORD=""
 
+# 1: the PC becomes a console (own session, auto-login, services at boot).
+# 0: GameCore is an application opened from the desktop's menu.
+# Running the installer again keeps the present choice unless it is given.
+PREV_CONSOLE_MODE="$(installed_console_mode)"
+CONSOLE_MODE="${PREV_CONSOLE_MODE:-1}"
+
 LOCAL_IP=$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1); exit}')
 
 if $UNATTENDED; then
@@ -264,6 +301,7 @@ if $UNATTENDED; then
   [[ -n "${USER_NAME:-}" ]] || die "USER_NAME missing in $CONF"
   GAMECORE_PATH="${GAMECORE_PATH:-/opt/GameCore}"
   WEB_PORT="${WEB_PORT:-8765}"
+  CONSOLE_MODE="${CONSOLE_MODE:-${PREV_CONSOLE_MODE:-1}}"
   MODE="${MODE:-full}"
   [[ "$MODE" == "full" || "$MODE" == "minimal" ]] || die "MODE must be full or minimal"
   APPS="${APPS-all}"
@@ -275,6 +313,16 @@ else
   GAMECORE_PATH="${GAMECORE_PATH:-/opt/GameCore}"
   read -rp "  Web ROM port [default: 8765]          : " WEB_PORT
   WEB_PORT="${WEB_PORT:-8765}"
+  echo
+  info "Console mode: the PC signs in by itself and opens GameCore when it starts."
+  info "Without it, GameCore is an application you open from the menu."
+  if [[ "$CONSOLE_MODE" == 1 ]]; then
+    read -rp "  Console mode? (Y/n)                   : " ANSWER
+    [[ "$ANSWER" =~ ^[nN] ]] && CONSOLE_MODE=0
+  else
+    read -rp "  Console mode? (y/N, now off)          : " ANSWER
+    [[ "$ANSWER" =~ ^[yY] ]] && CONSOLE_MODE=1
+  fi
 
   if [[ -z "$MODE" ]]; then
     echo
@@ -305,6 +353,17 @@ else
     read -rsp "  ScreenScraper member password (hidden): " SS_PASSWORD; echo
   fi
 fi
+
+console() { [[ "$CONSOLE_MODE" == 1 ]]; }
+# As an application it lives in somebody's desktop: an account that exists and
+# can sign in. The one GameCore creates has no password, only the auto-login.
+check_application_user() {
+  id "$USER_NAME" >/dev/null 2>&1 \
+    || die "Without console mode, USER_NAME must be the account whose desktop opens GameCore. '$USER_NAME' does not exist."
+  [[ "$(passwd -S "$USER_NAME" 2>/dev/null | awk '{print $2}')" != L ]] \
+    || die "'$USER_NAME' has no password, and without console mode this PC no longer signs in by itself. Give it one first: sudo passwd $USER_NAME"
+}
+console || check_application_user
 
 want_emu() { [[ "$EMULATORS" == "all" || " $EMULATORS " == *" $1 "* ]]; }
 want_app() { [[ "$MODE" == "full" ]] && [[ "$APPS" == "all" || " $APPS " == *" $1 "* ]]; }
@@ -385,6 +444,7 @@ msg "Summary"
 info "User         : $USER_NAME"
 info "Install path : $GAMECORE_PATH"
 info "Data path    : $GAMECORE_DATA$([ "$GAMECORE_DATA" = "$GAMECORE_PATH" ] && echo ' (inside the install, as before)')"
+info "Console mode : $(console && echo 'on (GameCore opens when the PC starts)' || echo 'off (an application in the menu)')"
 info "API port     : $WEB_PORT"
 info "Detected IP  : $LOCAL_IP"
 info "Mode         : $MODE $([ "$MODE" = minimal ] && echo '(no emulators, no apps)' || echo '(emulators + apps + configs)')"
@@ -417,6 +477,9 @@ manifest_set GAMECORE_PATH  "$GAMECORE_PATH"
 manifest_set GAMECORE_DATA  "$GAMECORE_DATA"
 manifest_set WEB_PORT       "$WEB_PORT"
 manifest_set MODE           "$MODE"
+# A change of mode is recorded when it is made, further down: cut short before
+# that, the next run must still know what this PC was.
+[[ -n "$PREV_CONSOLE_MODE" ]] || manifest_set CONSOLE_MODE "$CONSOLE_MODE"
 manifest_owned USER_CREATED   "$USER_CREATED"
 manifest_set INSTALLED_AT   "$(date -Iseconds)"
 # Create the list files up front, even empty. "We installed no Flatpaks" and
@@ -504,25 +567,30 @@ pacman -Syu --noconfirm
 progress 14 "Installing base packages (desktop, drivers, node, caddy)"
 PKGS=(
   mesa
-  base-devel git flatpak openssh
+  base-devel git flatpak
   python python-pip
   nodejs npm
   # ffmpeg: general media tooling. Stremio no longer needs it — its desktop
   # client plays through mpv and never transcodes (see docs/STREMIO.md) — but
   # nothing else replaces it on a media box, so it stays.
   ffmpeg
-  plasma-desktop sddm xorg-xdpyinfo xorg-xrandr xorg-xset unclutter
+  xorg-xdpyinfo xorg-xrandr xorg-xset unclutter
   bluez bluez-utils
   caddy
-  # mDNS: avahi answers for <hostname>.local, nss-mdns is what makes glibc ask
-  # it. Both, always — nss-mdns alone resolves nothing and avahi alone is only
-  # reachable by software that speaks mDNS itself. See the mDNS section below
-  # for why these are installed rather than assumed from the distro.
-  avahi nss-mdns
   # update/linux.sh does all of its file installation with rsync, and rsync is
   # not in Arch's `base` — an OTA on a box without it failed at the first step.
   rsync
 )
+if console; then
+  PKGS+=(
+    openssh plasma-desktop sddm
+    # mDNS: avahi answers for <hostname>.local, nss-mdns is what makes glibc ask
+    # it. Both, always — nss-mdns alone resolves nothing and avahi alone is only
+    # reachable by software that speaks mDNS itself. See the mDNS section below
+    # for why these are installed rather than assumed from the distro.
+    avahi nss-mdns
+  )
+fi
 
 # Kernel series — needed by both the headers and the Manjaro NVIDIA module,
 # so it is computed before the GPU branch. `uname -r` is the RUNNING kernel;
@@ -691,6 +759,7 @@ pacman -S --noconfirm --needed "${PKGS[@]}"
 ok "System packages installed."
 
 progress 20 "Optional packages"
+if console; then
 # The X11 session Plasma is hosted on. Manjaro ships it as its own package;
 # Arch's plasma-workspace carries it, and pacman_optional skips cleanly when the
 # name does not exist. Without an X11 session file there is nothing for SDDM to
@@ -707,10 +776,12 @@ pacman_optional plasma-x11-session
 pacman_optional kwin-x11
 # Plasma 6.8 dropped it altogether: setup-gamecore-session.sh installs what the
 # session falls back to.
+fi  # console mode
 # The Flatpak emulators send their sound to PulseAudio's socket, and on a bare
 # Arch nobody listens there: no sound, and mGBA waits for it on a black screen.
 # The two servers exclude each other, so a box that has PulseAudio keeps it.
 pacman -Qq pulseaudio >/dev/null 2>&1 || pacman_optional pipewire-pulse
+if console; then
 pacman_optional cpupower
 # Microcode for the CPU this box has: amd-ucode on every box left Intel CPUs
 # without their fixes. mkinitcpio's microcode hook loads whichever is present.
@@ -718,12 +789,14 @@ case "$(grep -m1 '^vendor_id' /proc/cpuinfo 2>/dev/null)" in
   *GenuineIntel*) pacman_optional intel-ucode ;;
   *AuthenticAMD*) pacman_optional amd-ucode ;;
 esac
+fi  # console mode
 pacman_optional feh
 
 # ── CPU governor ─────────────────────────────────────────────────
+if console; then
 progress 22 "CPU governor"
 msg "CPU governor"
-if systemctl enable --now cpupower.service 2>/dev/null \
+if enable_service cpupower.service CPUPOWER_ENABLED 2>/dev/null \
    && cpupower frequency-set -g performance 2>/dev/null; then
   ok "Performance mode set."
 elif [ ! -d /sys/devices/system/cpu/cpu0/cpufreq ]; then
@@ -740,6 +813,7 @@ cat > /etc/udev/rules.d/99-gamecore-gpu.rules <<'UDEV'
 SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="amdgpu", ATTR{device/power_dpm_force_performance_level}="high"
 UDEV
 ok "GPU clock rule written (amdgpu only, applied at the udev reload below)."
+fi  # console mode
 
 # ── Flatpak ──────────────────────────────────────────────────────
 progress 24 "Flatpak / Flathub"
@@ -945,7 +1019,7 @@ EOF
     manifest_owned LINGER_ENABLED 0
   else
     loginctl enable-linger "$USER_NAME" 2>/dev/null \
-      && { manifest_owned LINGER_ENABLED 1; ok "user services will start at boot (linger)."; } || true
+      && { manifest_owned LINGER_ENABLED 1; ! console || ok "user services will start at boot (linger)."; } || true
   fi
 
   # Make the freshly written user units effective NOW, not only after reboot:
@@ -1193,18 +1267,20 @@ SupplementaryGroups=input
 Environment=GAMECORE_PATH=$GAMECORE_PATH
 Environment=GAMECORE_DATA=$GAMECORE_DATA
 Environment=GAMECORE_BACKEND_PORT=$WEB_PORT
+Environment=GAMECORE_CONSOLE_MODE=$CONSOLE_MODE
 WorkingDirectory=$GAMECORE_PATH
 # Wait (max 20 s, always exit 0) for an X display that ANSWERS, not just a
 # socket: on a cold boot the backend starts before X, and the first socket
 # (X0) can appear before the only usable display (X1). Each socket is tried
-# with each cookie location, as session.py's probe does.
+# with each cookie location, as session.py's probe does. An application skips
+# it: gamecore-app has already written down which display it opens on.
 #
 # The doubled dollar is load-bearing: systemd expands the braced form in an
 # Exec line itself, before bash sees it. Undoubled, DISPLAY became ":" and the
 # loop always ran its full 20 s at boot.
 # NOTE: this comment is inside the heredoc that writes the unit: keep it free
 # of sigils, they would be expanded on the way in.
-ExecStartPre=/bin/bash -c 'command -v xdpyinfo >/dev/null || exit 0; for i in \$(seq 1 20); do for s in /tmp/.X11-unix/X*; do [ -S "\$s" ] || continue; for c in /run/user/\$(id -u)/xauth_* /tmp/xauth_* "\$HOME/.Xauthority" ""; do DISPLAY=":\$\${s##*/X}" XAUTHORITY="\$c" xdpyinfo >/dev/null 2>&1 && exit 0; done; done; sleep 1; done; exit 0'
+ExecStartPre=/bin/bash -c '[ "\$GAMECORE_CONSOLE_MODE" = 0 ] && exit 0; command -v xdpyinfo >/dev/null || exit 0; for i in \$(seq 1 20); do for s in /tmp/.X11-unix/X*; do [ -S "\$s" ] || continue; for c in /run/user/\$(id -u)/xauth_* /tmp/xauth_* "\$HOME/.Xauthority" ""; do DISPLAY=":\$\${s##*/X}" XAUTHORITY="\$c" xdpyinfo >/dev/null 2>&1 && exit 0; done; done; sleep 1; done; exit 0'
 ExecStart=$GAMECORE_PATH/.venv/bin/python3 -m uvicorn backend.main:app --host 127.0.0.1 --port $WEB_PORT
 Restart=on-failure
 RestartSec=5
@@ -1260,9 +1336,11 @@ fi
 # The interface is a USER unit belonging to a session of its own now. One
 # script installs it, and the OTA calls the same one: a migration written apart
 # from the installation is a migration that drifts from it.
+manifest_set CONSOLE_MODE   "$CONSOLE_MODE"
 bash "$GAMECORE_PATH/install/steps/setup-gamecore-session.sh" \
      "$USER_NAME" "$GAMECORE_PATH" "$GAMECORE_DATA" "$WEB_PORT" \
   || die "the console session could not be installed"
+if console; then
 ok "Console session installed (gamecore.desktop + user units)."
 
 # ── SDDM auto-login ──────────────────────────────────────────────
@@ -1355,13 +1433,36 @@ DisplayCommand=/usr/local/bin/gamecore-xsetup
 EOF
 ok "Display mode is applied by the UI session (saved preference, otherwise 1080p)."
 
+fi  # console mode
+
 systemctl daemon-reload
+if console; then
 systemctl enable sddm.service
 systemctl enable gamecore-backend.service
 # The interface is a user unit of the console session — started by
 # `gamecore-session`, not by graphical.target. Enabling anything system-wide
 # here is what used to put a second Electron over the first.
 ok "Services enabled."
+elif [[ "$PREV_CONSOLE_MODE" == 1 ]]; then
+  msg "Taking the PC out of console mode"
+  give_back_service SSHD_ENABLED sshd.service
+  give_back_service AVAHI_ENABLED avahi-daemon.service avahi-daemon.socket
+  give_back_service BLUETOOTH_ENABLED bluetooth.service
+  give_back_service CPUPOWER_ENABLED cpupower.service
+  if grep -qw schedutil /sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors 2>/dev/null; then
+    cpupower frequency-set -g schedutil >/dev/null 2>&1 && ok "CPU governor back to schedutil." || true
+  fi
+  # The certificate authority was trusted for the console's own browsers.
+  caddy untrust --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
+  if [[ -f /etc/caddy/Caddyfile.pre-gamecore ]]; then
+    mv -f /etc/caddy/Caddyfile.pre-gamecore /etc/caddy/Caddyfile
+    manifest_set CADDYFILE_BACKUP ""
+    systemctl restart caddy.service 2>/dev/null || true
+    ok "The Caddyfile that was here before GameCore is back."
+  elif grep -qs GameCore /etc/caddy/Caddyfile; then
+    systemctl disable --now caddy.service 2>/dev/null || true
+  fi
+fi  # console mode
 
 # ── Caddy reverse-proxy — the only GameCore port exposed to the LAN ──
 msg "Caddy reverse-proxy (HTTPS :8443)"
@@ -1387,15 +1488,23 @@ if ! grep -qxF caddy "$PKG_MANIFEST" 2>/dev/null \
    && pacman -Qkk caddy 2>/dev/null | grep -q '/etc/caddy/Caddyfile'; then
   # caddy predates this install AND its config has been modified by someone.
   CADDY_PREEXISTING=true
+  if console; then
   CADDY_BACKUP="/etc/caddy/Caddyfile.pre-gamecore"
   [[ -e "$CADDY_BACKUP" ]] || cp /etc/caddy/Caddyfile "$CADDY_BACKUP"
   manifest_set CADDYFILE_BACKUP "$CADDY_BACKUP"
   warn "An existing /etc/caddy/Caddyfile was saved as $CADDY_BACKUP."
+  fi
 fi
 $CADDY_PREEXISTING && manifest_set CADDY_WAS_ACTIVE active \
                    || manifest_set CADDY_WAS_ACTIVE inactive
-sed "s|127\.0\.0\.1:8765|127.0.0.1:${WEB_PORT}|g" \
-  "$GAMECORE_PATH/install/system/Caddyfile" > /etc/caddy/Caddyfile
+if ! console && $CADDY_PREEXISTING; then
+  warn "Your own Caddy site is kept: GameCore's web page (ROM upload) is not available."
+else
+  sed "s|127\.0\.0\.1:8765|127.0.0.1:${WEB_PORT}|g" \
+    "$GAMECORE_PATH/install/system/Caddyfile" > /etc/caddy/Caddyfile
+  console || ok "Web page ready: it opens and closes with GameCore."
+fi
+if console; then
 systemctl enable caddy.service
 # restart, not `enable --now`: on a re-run caddy is already active and
 # `--now` is a no-op, so it would keep serving the previous config.
@@ -1434,7 +1543,7 @@ fi
 #      ships avahi and leaves the unit disabled — which is exactly the state the
 #      production box was found in ("Daemon not running" in the journal).
 msg "mDNS (avahi) — reaching the box by name"
-systemctl enable --now avahi-daemon.service 2>/dev/null \
+enable_service avahi-daemon.service AVAHI_ENABLED 2>/dev/null \
   && ok "avahi-daemon enabled — the box answers to $(uname -n).local." \
   || warn "avahi-daemon failed to start — the box stays reachable by IP only."
 
@@ -1497,13 +1606,15 @@ fi
 # ── Bluetooth ────────────────────────────────────────────────────
 progress 92 "Bluetooth, power & desktop launcher"
 msg "Bluetooth"
-systemctl enable --now bluetooth.service
+enable_service bluetooth.service BLUETOOTH_ENABLED
 ok "Bluetooth service enabled."
+fi  # console mode
 
 # ── Power management (reboot/shutdown from UI) ───────────────────
 msg "Sudoers — power management"
 # Rest mode's `systemctl suspend` is in /etc/sudoers.d/gamecore-rest, written by
 # install/steps/setup-rest-mode.sh (via the session step above) so OTAs carry it.
+if console; then
 cat > /etc/sudoers.d/gamecore-power <<EOF
 $USER_NAME ALL=(ALL) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
 # Gamepad hotplug (backend/services/launch.py) — the only udevadm this needs.
@@ -1523,9 +1634,19 @@ $USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl start gamecore-backend.servic
 # is off. Enumerated, not wildcarded: only the two governors GameCore uses.
 $USER_NAME ALL=(root) NOPASSWD: /usr/bin/cpupower frequency-set -g powersave, /usr/bin/cpupower frequency-set -g performance
 EOF
+else
+# What gamecore-app starts and stops, and nothing the console needs.
+cat > /etc/sudoers.d/gamecore-power <<EOF
+$USER_NAME ALL=(ALL) NOPASSWD: /usr/bin/systemctl poweroff, /usr/bin/systemctl reboot
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/udevadm trigger
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl start gamecore-backend.service, /usr/bin/systemctl stop gamecore-backend.service
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl start caddy.service, /usr/bin/systemctl stop caddy.service
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl start bluetooth.service, /usr/bin/systemctl stop bluetooth.service
+EOF
+fi
 chmod 440 /etc/sudoers.d/gamecore-power
 if visudo -cf /etc/sudoers.d/gamecore-power >/dev/null; then
-  ok "Sudoers rules created (power + udevadm + governor + GameCore start for $USER_NAME)."
+  ok "Sudoers rules created (power, controllers, starting GameCore) for $USER_NAME."
 else
   rm -f /etc/sudoers.d/gamecore-power
   warn "sudoers validation failed — power menu and standby governor will not work."
@@ -1533,7 +1654,7 @@ fi
 
 # ── Desktop launcher (clickable "GameCore" icon: back to the console) ─
 msg "Desktop launcher"
-chmod +x "$GAMECORE_PATH/install/bin/gamecore-launcher"
+chmod +x "$GAMECORE_PATH/install/bin/gamecore-launcher" "$GAMECORE_PATH/install/bin/gamecore-app"
 DESKTOP_DIR=$(sudo -u "$USER_NAME" bash -lc 'xdg-user-dir DESKTOP 2>/dev/null' || true)
 [[ -n "$DESKTOP_DIR" && -d "$DESKTOP_DIR" ]] || DESKTOP_DIR="$USER_HOME/Desktop"
 APPS_DIR="$USER_HOME/.local/share/applications"
@@ -1543,13 +1664,20 @@ sudo -u "$USER_NAME" mkdir -p "$DESKTOP_DIR" "$APPS_DIR"
 # under the install — a code path, stable across updates. The generic icon
 # stays as the fallback for a tree that somehow lacks it.
 LAUNCHER_ICON="$(launcher_icon "$GAMECORE_PATH")"
+if console; then
+  LAUNCHER_COMMENT="Return to the GameCore console"
+  LAUNCHER_EXEC="$GAMECORE_PATH/install/bin/gamecore-launcher"
+else
+  LAUNCHER_COMMENT="Play your games"
+  LAUNCHER_EXEC="$GAMECORE_PATH/install/bin/gamecore-app"
+fi
 LAUNCHER_DESKTOP="[Desktop Entry]
 Type=Application
 Name=GameCore
-Comment=Return to the GameCore console
-Exec=$GAMECORE_PATH/install/bin/gamecore-launcher
+Comment=$LAUNCHER_COMMENT
+Exec=$LAUNCHER_EXEC
 Icon=$LAUNCHER_ICON
-Terminal=true
+Terminal=$(console && echo true || echo false)
 Categories=Game;"
 echo "$LAUNCHER_DESKTOP" | sudo -u "$USER_NAME" tee "$APPS_DIR/gamecore.desktop" >/dev/null
 echo "$LAUNCHER_DESKTOP" | sudo -u "$USER_NAME" tee "$DESKTOP_DIR/GameCore.desktop" >/dev/null
@@ -1563,9 +1691,11 @@ bash "$GAMECORE_PATH/install/steps/setup-update-permissions.sh" "$USER_NAME" \
   && ok "OTA restart permissions installed." || warn "OTA restart setup failed."
 
 # ── SSH ──────────────────────────────────────────────────────────
+if console; then
 msg "SSH"
-systemctl enable --now sshd
+enable_service sshd.service SSHD_ENABLED
 ok "SSH active."
+fi  # console mode
 
 # ── Node / frontend + Electron ───────────────────────────────────
 # Deliberately the LAST thing before addons. Both steps pull ~150 MB
@@ -1711,6 +1841,20 @@ if [[ -n "$ADDONS" ]]; then
   done
 fi
 
+# ── Application: nothing stays running ───────────────────────────
+# The services above were started to be installed and checked. From here they
+# run while GameCore is open, and only then (install/bin/gamecore-app).
+if ! console; then
+  cd /   # the player cannot read the folder pkexec starts in
+  sudo -u "$USER_NAME" -H env XDG_RUNTIME_DIR="/run/user/$(id -u "$USER_NAME")" \
+    bash "$GAMECORE_PATH/install/bin/gamecore-app" --close || warn "Some GameCore services are still running."
+  if grep -qx 'LINGER_ENABLED=1' "$MANIFEST"; then
+    loginctl disable-linger "$USER_NAME" 2>/dev/null || true
+    manifest_set LINGER_ENABLED 0
+  fi
+  ok "Nothing of GameCore runs until you open it."
+fi
+
 # ── Final summary ────────────────────────────────────────────────
 progress 100 "Installation complete"
 echo
@@ -1718,16 +1862,26 @@ echo -e "${BLU}╔════════════════════�
 echo -e "${BLU}║     Installation complete!           ║${RST}"
 echo -e "${BLU}╚══════════════════════════════════════╝${RST}"
 echo
-ok "Web (LAN)     → https://${LOCAL_IP}:8443/roms  (login required)"
+ok "Web (LAN)     → https://${LOCAL_IP}:8443/roms  (login required$(console || echo ', while GameCore is open'))"
 ok "Backend API   → http://127.0.0.1:${WEB_PORT}  (loopback only)"
-ok "SSH           → ssh ${USER_NAME}@${LOCAL_IP}"
+console && ok "SSH           → ssh ${USER_NAME}@${LOCAL_IP}"
 echo
 echo -e "${YLW}  Next steps:${RST}"
-echo "  1. Reboot — GameCore launches automatically."
+if console; then
+  echo "  1. Reboot — GameCore launches automatically."
+else
+  echo "  1. Reboot once (system upgrade, controller access), then open GameCore from the menu."
+fi
 echo "  2. Upload ROMs at https://${LOCAL_IP}:8443/roms  (drag & drop)"
 echo "  3. Only manual step left: copy BIOS/firmwares (PS1/PS2/PS3, DS/3DS, Switch keys)."
 echo
-if [[ ! -f /usr/share/xsessions/gamecore.desktop ]]; then
+if ! console; then
+  bash "$GAMECORE_PATH/install/bin/gamecore-session-select" pick-desktop >/dev/null 2>&1 || {
+    warn "No desktop is installed, and GameCore needs one to open from. Install one, or"
+    warn "  run this installer again with console mode on."
+    echo
+  }
+elif [[ ! -f /usr/share/xsessions/gamecore.desktop ]]; then
   warn "The console session was not installed — GameCore will NOT start after the reboot."
   warn "  Re-run:  sudo bash install/arch.sh"
   echo

@@ -270,6 +270,33 @@ argument: `gamecore-session-select gamecore --restart-dm`, back to the console
 session. It used to draw the interface over the desktop, where games failed to
 launch; that is now `gamecore-launcher --over-desktop`, for development only.
 
+## Console mode off: an application
+
+`CONSOLE_MODE` is a line of the installer's conf and of
+`/var/lib/gamecore/manifest.env`: `1`, the default, is everything above. With `0`
+there is no GameCore session, no auto-login, and nothing is enabled at boot or at
+sign-in. No line in the manifest means `1`: every box installed before the setting.
+
+`install/bin/gamecore-app` is what the menu entry runs. In order, it:
+
+1. takes a lock. A second start finds it held, touches `app-show` in
+   `$XDG_RUNTIME_DIR/gamecore`, and exits; `electron/app-mode.js` raises the window.
+   Another program on GameCore's port is said, and nothing starts;
+2. writes `session.env`, as `gamecore-session` does, for the backend to read;
+3. moves the packs' and addons' user units from the sign-in targets to
+   `gamecore-session.target`, and starts that target: the interface and them;
+4. starts `gamecore-backend.service`, `caddy.service` if the Caddyfile is ours, and
+   `bluetooth.service` if it was off, by exact command lines in
+   `/etc/sudoers.d/gamecore-power`;
+5. waits until `gamecore-ui.service` has been down for one more look (an update
+   restarts it), waits for an update to end, then has the backend close the games
+   (`POST /api/power/close`) and stops all it started. Signing out does the same.
+
+The interface and the updater read the mode from `GAMECORE_CONSOLE_MODE`, set in
+both units. Changing it is running the installer again, in either direction:
+`install/steps/leave-console-mode.sh` takes the console's files away. The installer
+refuses `0` for an account without a password, which only the auto-login opens.
+
 ## Environment reconstruction
 
 A process started by systemd has no session environment. Two places rebuild it:

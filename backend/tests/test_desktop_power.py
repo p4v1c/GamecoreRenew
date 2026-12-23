@@ -188,3 +188,13 @@ def test_a_claim_that_could_not_write_leaves_no_note_behind(monkeypatch, tmp_pat
     # And release must then know it holds nothing, rather than writing a value
     # back over a desktop nobody took.
     assert run(dp.release()) is False
+
+
+def test_an_application_takes_nothing_and_gives_a_former_claim_back(desktop, monkeypatch):
+    """CONSOLE_MODE=0: a PC cut off with GameCore open would never go dark again."""
+    before = desktop["timeout"]
+    run(dp.claim())
+    monkeypatch.setattr(dp.config, "CONSOLE_MODE", False)
+    assert run(dp.claim()) is True
+    assert desktop["timeout"] == before
+    assert not dp._HANDOFF.exists()

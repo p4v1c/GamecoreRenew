@@ -277,3 +277,10 @@ def test_standby_switched_off_still_holds_the_x_timers(watcher):
     from backend.services import standby
     asyncio.run(standby._tick(CFG_OFF))
     assert watcher == ["x"]
+
+
+def test_an_application_leaves_the_x_timers_to_the_desktop(xserver, monkeypatch):
+    """They are never handed back, so the desktop would stay without them after closing."""
+    monkeypatch.setattr(dp.config, "CONSOLE_MODE", False)
+    assert run(dp.claim()) is True and run(dp.claim_x()) is True
+    assert xserver["argv"] == []

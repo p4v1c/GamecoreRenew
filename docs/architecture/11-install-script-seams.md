@@ -94,6 +94,11 @@ shipped logo (`frontend/src/assets/logo.png`, kept in sync by the OTA), not the
 theme's generic gamepad. The graphical installer asks for the data path
 (default `/userdata`) and refuses one nested inside the install.
 
+With `CONSOLE_MODE=0` the first line changes: after a reboot the PC is as it was
+before, GameCore opens from the menu, and once closed `systemctl` shows none of its
+units active. `scripts/check-install.sh` knows both. `arch.sh` wraps the
+console-only blocks in `if console; then … fi  # console mode`, not indented.
+
 ## Also noted, and also left alone
 
 `install/steps/apply-multi-ds4.sh` names two emulators in plain text. It stays

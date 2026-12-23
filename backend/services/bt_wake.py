@@ -22,6 +22,7 @@ import asyncio
 import json
 import logging
 
+from .. import config
 from . import gamepad_monitor
 from .controller_registry import normalize_mac
 
@@ -125,8 +126,11 @@ async def _set_wake(path: str, allowed: bool) -> None:
 async def set_wake_permissions() -> bool | None:
     """One pass: arm pads, disarm keyboards and mice.
 
-    True when BlueZ answered, None when it could not be asked.
+    True when BlueZ answered, None when it could not be asked. An application
+    changes nothing: a PC in a bag must not wake for a pad.
     """
+    if not config.CONSOLE_MODE:
+        return True
     objects = await _devices()
     if objects is None:
         return None

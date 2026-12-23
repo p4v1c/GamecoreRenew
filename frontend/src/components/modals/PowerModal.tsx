@@ -46,6 +46,16 @@ const OPTIONS: PowerOption[] = [
 ]
 
 /**
+ * The same menu when GameCore is an application on somebody's desktop: closing
+ * it leads, under the cursor. No Rest mode: how that PC sleeps is its own affair.
+ */
+const APP_OPTIONS: PowerOption[] = [
+  { ...OPTIONS[3], label: 'Close GameCore', busy: 'Closing…', desc: 'Closes games and apps, back to the desktop' },
+  { ...OPTIONS[1], desc: 'Power off the PC' },
+  { ...OPTIONS[2], desc: 'Reboot the PC' },
+]
+
+/**
  * The way to a suspended session for pads whose guide button never reaches the
  * box (PS ×2 is the other way). Not a power action, so no second press.
  */
@@ -78,7 +88,8 @@ export default function PowerModal({ onClose, view }: Props) {
   // Why the last Rest mode was refused, shown in that row's subtitle: every
   // theme draws `desc`, so no view needs a new prop for it.
   const [restError, setRestError] = useState<string | null>(null)
-  const base = hasSessions ? [SESSIONS, ...OPTIONS] : OPTIONS
+  const ways = window.gamecore?.appMode ? APP_OPTIONS : OPTIONS
+  const base = hasSessions ? [SESSIONS, ...ways] : ways
   const options = restError
     ? base.map(o => (o.id === 'rest' ? { ...o, desc: restError } : o))
     : base
@@ -86,7 +97,7 @@ export default function PowerModal({ onClose, view }: Props) {
   optionsRef.current = options
 
   const [confirm, setConfirm] = useState<string | null>(null)
-  const [focusIdx, setFocusIdx] = useState(() => Math.max(0, options.findIndex(o => o.id === 'rest')))
+  const [focusIdx, setFocusIdx] = useState(() => Math.max(0, options.findIndex(o => o.id !== SESSIONS.id)))
   const { powerPending, setPowerPending } = useStore()
 
   // Stable refs to avoid stale closure in confirm handler

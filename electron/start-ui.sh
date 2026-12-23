@@ -61,7 +61,8 @@ fi
 
 # The only owner of the startup mode: X and its cookie are now resolved.
 # Old SDDM hooks are harmless because gamecore-xsetup requires --session.
-if [ -x /usr/local/bin/gamecore-xsetup ]; then
+# Not as an application: the screen's mode belongs to the desktop around it.
+if [ "${GAMECORE_CONSOLE_MODE:-1}" != 0 ] && [ -x /usr/local/bin/gamecore-xsetup ]; then
     /usr/local/bin/gamecore-xsetup --session >/dev/null 2>&1
 fi
 

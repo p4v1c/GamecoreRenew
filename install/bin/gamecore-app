@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# ================================================================
+#  gamecore-app — GameCore as an application (CONSOLE_MODE=0).
+#
+#      gamecore-app           open GameCore, or show the one already open
+#      gamecore-app --close   close it and stop everything it started
+#
+#  Behind the menu entry install/arch.sh writes when console mode is off.
+#  Nothing of GameCore runs before this, and nothing after it: it starts the
+#  backend, the web front, Bluetooth if the PC had it off, and the packs' and
+#  addons' user services, waits for the interface to close, then stops them.
+#
+#  The two root commands it needs are in /etc/sudoers.d/gamecore-power.
+# ================================================================
+set -u
+
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+RUN_DIR="$XDG_RUNTIME_DIR/gamecore"
+SESSION_ENV="$RUN_DIR/session.env"
+# A file, not a variable: --close is another process.
+BLUETOOTH_MARK="$RUN_DIR/bluetooth-started"
+SHOW_MARK="$RUN_DIR/app-show"
+CLOSING_MARK="$RUN_DIR/app-closing"
+UNIT_DIR="$HOME/.config/systemd/user"
+TARGET=gamecore-session.target
+WANTS="$UNIT_DIR/$TARGET.wants"
+UI=gamecore-ui.service
+CADDYFILE="${GAMECORE_CADDYFILE:-/etc/caddy/Caddyfile}"
+POLL="${GAMECORE_APP_POLL:-2}"
+
+log() {
+  echo "[gamecore-app] $*"
+  command -v logger >/dev/null 2>&1 && logger -t gamecore-app -- "$*" || true
+}
+
+# The menu entry has no terminal: a failure is said on the desktop as well.
+complain() {
+  log "$*"
+  command -v notify-send >/dev/null 2>&1 && notify-send -a GameCore "GameCore" "$*" || true
+}
+
+PORT="$(sed -n 's/^Environment=GAMECORE_BACKEND_PORT=//p' "$UNIT_DIR/$UI" 2>/dev/null)"
+PORT="${PORT:-8765}"
+
+api() {  # api <curl args…> <path>
+  curl -sf "${@:1:$#-1}" "http://127.0.0.1:${PORT}${*: -1}"
+}
+
+# The backend would restart for ever behind a boot screen that no pad leaves.
+port_is_taken() {
+  ! systemctl is-active --quiet gamecore-backend.service \
+    && (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
+}
+
+system_unit() { sudo -n /usr/bin/systemctl "$1" "$2"; }
+
+# The owner's own Caddy site is not ours to start or stop.
+web_front_is_ours() { grep -qs GameCore "$CADDYFILE"; }
+
+# Packs and addons enable their units for every sign-in (default.target). Here
+# they belong to the time GameCore is open, so their links move to its target.
+# Swept at each start and close: one may be installed while GameCore runs.
+sweep_user_units() {
+  local link name
+  mkdir -p "$WANTS"
+  for link in "$UNIT_DIR"/{default,timers,graphical-session}.target.wants/*; do
+    [[ -L "$link" || -e "$link" ]] || continue
+    name="${link##*/}"
+    case "$name" in
+      embertv.service|gamepad-tv-bridge.service|gamecore-*) ;;
+      # Only the packs' copy: these two daemons also exist on their own.
+      azahar-layout-toggle.service|melonds-layout-toggle.service)
+        grep -qsF '.local/share/gamecore/layout-toggle/' "$UNIT_DIR/$name" || continue ;;
+      *) continue ;;
+    esac
+    mv -f "$link" "$WANTS/$name"
+  done
+  systemctl --user daemon-reload 2>/dev/null || true
+}
+
+close_all() {
+  local units=("$TARGET" "$UI") link
+  trap : INT TERM HUP   # a second signal would leave half of it running
+  touch "$CLOSING_MARK" 2>/dev/null || true
+  systemctl --user stop "$UI" 2>/dev/null || true
+  # An update runs inside the backend: stopping it now would leave the install
+  # half replaced. The backend bounds an update to 10 minutes itself.
+  while api --max-time 5 /api/update/status 2>/dev/null | grep -q '"running": *true'; do
+    log "an update is running: waiting for it before stopping"
+    sleep "$POLL"
+  done
+  # Before the backend stops: a Flatpak game has its own scope and would stay.
+  api --max-time 30 -X POST /api/power/close >/dev/null 2>&1 || true
+  sweep_user_units
+  for link in "$WANTS"/*; do
+    [[ -L "$link" || -e "$link" ]] && units+=("${link##*/}")
+  done
+  systemctl --user stop "${units[@]}" 2>/dev/null || true
+  # While session.env is there: the backend gives the screen timeout back.
+  system_unit stop gamecore-backend.service || log "could not stop the backend"
+  if web_front_is_ours; then
+    system_unit stop caddy.service || log "could not stop the web front"
+  fi
+  if [[ -e "$BLUETOOTH_MARK" ]]; then
+    system_unit stop bluetooth.service || log "could not stop Bluetooth"
+  fi
+  rm -f "$BLUETOOTH_MARK" "$SESSION_ENV" "$CLOSING_MARK"
+}
+
+# Restarted by an update, the interface is down for a moment: only a unit still
+# inactive after a pause is a GameCore that closed.
+interface_is_open() {
+  case "$(systemctl --user is-active "$UI" 2>/dev/null)" in
+    active|activating|deactivating|reloading) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+mkdir -p "$RUN_DIR" 2>/dev/null && chmod 700 "$RUN_DIR"
+
+case "${1:-}" in
+  "") ;;
+  --close) close_all; exit 0 ;;
+  *) echo "usage: $(basename "$0") [--close]" >&2; exit 2 ;;
+esac
+
+if [[ -z "${DISPLAY:-}" ]]; then
+  complain "GameCore needs a graphical session with X11 or XWayland."
+  exit 1
+fi
+
+exec 9>"$RUN_DIR/app.lock"
+if ! flock -n 9; then
+  if [[ ! -e "$CLOSING_MARK" ]]; then
+    # electron/app-mode.js watches this file and brings the window to the front.
+    touch "$SHOW_MARK"
+    exit 0
+  fi
+  # Opened again while it is still closing: after it, not beside it.
+  flock -w 60 9 || { complain "GameCore is still closing. Try again in a moment."; exit 1; }
+fi
+rm -f "$CLOSING_MARK"
+if port_is_taken; then
+  complain "Another program uses port $PORT, which GameCore needs. Close it, then open GameCore again."
+  exit 1
+fi
+
+# What the backend, a system unit, cannot see for itself (services/session.py).
+( umask 077
+  { printf 'DISPLAY=%s\n' "$DISPLAY"
+    [[ -n "${XAUTHORITY:-}" ]] && printf 'XAUTHORITY=%s\n' "$XAUTHORITY"
+    printf 'STARTED=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } > "$SESSION_ENV" )
+systemctl --user import-environment DISPLAY XAUTHORITY 2>/dev/null || true
+
+trap 'exit 0' INT TERM HUP   # signing out: the EXIT trap does the work
+trap close_all EXIT
+
+sweep_user_units
+# The interface first: its boot screen covers the time the backend takes.
+systemctl --user reset-failed "$UI" 2>/dev/null || true
+systemctl --user start "$TARGET" || log "$TARGET refused to start"
+if ! system_unit start gamecore-backend.service; then
+  complain "GameCore could not start its backend. Run the installer again."
+  exit 1
+fi
+if web_front_is_ours; then
+  system_unit start caddy.service || log "no web page: caddy did not start"
+fi
+if ! systemctl is-active --quiet bluetooth.service; then
+  system_unit start bluetooth.service && touch "$BLUETOOTH_MARK"
+fi
+
+log "GameCore is open"
+while interface_is_open || { sleep "$POLL"; interface_is_open; }; do
+  # In the background, because a signal ends `wait` at once but not a `sleep`;
+  # without the lock, which it would hold after us.
+  sleep "$POLL" 9>&- &
+  wait $!
+done
+log "GameCore closed"
