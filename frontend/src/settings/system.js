@@ -45,6 +45,21 @@ export const createSystemPage = (sdk, Rows) => {
       // Whether one is already running is the backend's to know: the flag does
       // not survive leaving the page, and an update outlives that by minutes.
       sdk.api.update.status().then((r) => { if (r.running) setBusy('update') }).catch(() => {})
+      // A failure restarts nothing, nor does a success on a box without the
+      // restart unit: the page has to say so, with the updater's own words.
+      let last = '', error = ''
+      const offs = [
+        sdk.system.onWsEvent('update:log', (d) => {
+          last = String((d && d.line) || last).replace(/^\[update\]\s*/, '')
+          if (/^(\[ERROR\]|ERROR:)/.test(last)) error = last.replace(/^(\[ERROR\]|ERROR:)\s*/, '')
+        }),
+        sdk.system.onWsEvent('update:done', (d) => {
+          setBusy('')
+          setMsg(d && d.success ? last : `The update failed. ${error || last}`.trim())
+          last = error = ''
+        }),
+      ]
+      return () => offs.forEach((off) => off())
     }, [])
 
     const saverIdx = standby ? nearest(SAVER_MINS, standby.screensaver_mins) : 2
