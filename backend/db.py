@@ -1,5 +1,8 @@
 """SQLite database — playtime."""
+import contextlib
+
 import aiosqlite
+
 from .config import PLAYTIME_DB
 
 _DB: aiosqlite.Connection | None = None
@@ -9,10 +12,14 @@ async def get_db() -> aiosqlite.Connection:
     global _DB
     if _DB is not None:
         try:
-            await _DB.execute("SELECT 1")
+            # Reads the file: "SELECT 1" was answered by a connection whose
+            # drive had gone and come back, and which failed ever after.
+            await _DB.execute_fetchall("SELECT 1 FROM sqlite_master LIMIT 1")
             return _DB
         except Exception:
-            _DB = None
+            stale, _DB = _DB, None
+            with contextlib.suppress(Exception):
+                await stale.close()
     _DB = await aiosqlite.connect(PLAYTIME_DB)
     _DB.row_factory = aiosqlite.Row
     return _DB

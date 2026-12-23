@@ -3,6 +3,7 @@ where every figure from before profiles is; another profile's are its own."""
 from __future__ import annotations
 
 import asyncio
+import os
 
 import pytest
 
@@ -61,3 +62,20 @@ def test_each_profile_has_its_own_playtime_and_recents(box):
 def test_a_box_without_profiles_reads_and_writes_playtime_as_before(box):
     primary, others, legacy = _played(box, [(None, "zelda.nes", 60)])
     assert primary == legacy == [("zelda.nes", 60)] and others == []
+
+
+def test_a_connection_whose_drive_came_back_is_opened_again(box, tmp_path):
+    """Such a connection still answers what reads no file, and fails on every row."""
+    async def main():
+        await box.init_db()
+        file = str(tmp_path / "playtime.db")
+        opened = next(int(fd) for fd in os.listdir("/proc/self/fd")
+                      if os.path.realpath(f"/proc/self/fd/{fd}") == file)
+        gone = os.open(tmp_path, os.O_RDONLY)
+        os.dup2(gone, opened)               # every read of the old descriptor now fails
+        os.close(gone)
+        db = await box.get_db()
+        rows = await db.execute_fetchall("SELECT * FROM playtime")
+        await db.close()
+        return rows
+    assert asyncio.run(main()) == []
