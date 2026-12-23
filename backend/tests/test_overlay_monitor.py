@@ -14,6 +14,7 @@ import importlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -259,6 +260,18 @@ def test_a_resumed_multi_window_game_is_never_forced_into_the_bezel(monkeypatch,
     assert mgr.forced == 0
     assert events[-1]["reason"] == "several-windows"
     assert not any(e["event"] == "window:ready" for e in events)
+
+
+def test_an_empty_client_list_is_an_answer_not_a_missing_one():
+    """GameCore hides before the emulator's window is mapped: the list is empty
+    then. A scan of every window counted the emulator's inner widgets as more
+    games, and the bezel stepped aside for the whole session."""
+    mgr = object.__new__(om.X11Manager)
+    mgr._display = SimpleNamespace(intern_atom=lambda _name: 1)
+    mgr._root = SimpleNamespace(
+        get_full_property=lambda *_: SimpleNamespace(value=[]),
+        query_tree=lambda: SimpleNamespace(children=[]))
+    assert list(mgr._client_windows()) == []
 
 
 # ── as an application ──────────────────────────────────────────────────────

@@ -66,7 +66,9 @@ class X11Manager:
         Falls back to recursive scan if the atom is unavailable."""
         atom = self._display.intern_atom('_NET_CLIENT_LIST')
         prop = self._root.get_full_property(atom, 0)
-        if prop and prop.value:
+        # Empty is an answer: nothing is mapped yet. The scan below would find
+        # the emulator's inner widgets and count each as a game window.
+        if prop is not None:
             for wid in prop.value:
                 try:
                     yield self._display.create_resource_object('window', wid)

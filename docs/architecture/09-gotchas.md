@@ -214,6 +214,10 @@ Ryujinx was uninstalled: turn the Switch back on in Settings.
 `WAYLAND_DISPLAY` says what the desktop is, not what the emulator is: it is set
 in the application's own environment on Plasma, where every window is XWayland's.
 
+**An empty `_NET_CLIENT_LIST` is an answer.**
+It is empty between GameCore hiding and the emulator's window. Scanning every
+window instead counts the emulator's inner widgets as several games.
+
 **Leave fullscreen with a ClientMessage, not a property write.**
 EWMH reserves `_NET_WM_STATE` for the window manager once a window is mapped.
 Writing it directly does clear fullscreen on some WMs, but it clears **every**
