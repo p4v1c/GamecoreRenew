@@ -95,11 +95,10 @@ _pick() {   # _pick [--x11]
   done
   while IFS=$'\t' read -r name dir; do
     $only_x11 && [[ "$dir" != */xsessions ]] && continue
-    # The window manager the console keeps in reserve: a black screen with no
-    # panel. A Wayland desktop comes first.
-    $only_x11 && [[ "$name" == openbox ]] && continue
     printf '%s' "$name"; return 0
-  done < <(_sessions)
+  # The window manager the console keeps in reserve is a black screen with no
+  # panel: last of all, and not an answer to --x11, so a Wayland desktop wins.
+  done < <(_sessions | grep -v $'^openbox\t' || true; $only_x11 || _sessions)
   return 1
 }
 

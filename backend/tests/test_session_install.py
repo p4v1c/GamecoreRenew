@@ -325,15 +325,18 @@ def test_leaving_returns_to_the_desktop_the_box_was_using(switch, tmp_path):
     assert _autologin(switch["sddm"]) == "plasma", "it went to some other desktop"
 
 
-def test_openbox_is_not_a_desktop_when_there_is_one(switch):
+@pytest.mark.parametrize("desktop", ["plasma", "hyprland", ""])   # ranked, not ranked, none
+def test_openbox_is_not_a_desktop_when_there_is_one(switch, desktop):
     """A fresh Arch with Plasma 6.8: the console's own openbox is the only X11
     session, and "Return to desktop" opened it, an empty black screen."""
     (switch["xsessions"] / "plasmax11.desktop").unlink()
     (switch["xsessions"] / "openbox.desktop").write_text("[Desktop Entry]\nName=Openbox\n")
     switch["wayland"].mkdir(exist_ok=True)
-    (switch["wayland"] / "plasma.desktop").write_text("[Desktop Entry]\nName=Plasma\n")
+    if desktop:
+        (switch["wayland"] / f"{desktop}.desktop").write_text("[Desktop Entry]\nName=Desktop\n")
     switch["run"]("desktop")
-    assert _autologin(switch["sddm"]) == "plasma"
+    assert _autologin(switch["sddm"]) == (desktop or "openbox")
+    assert switch["run"]("pick-desktop").stdout.strip() == (desktop or "openbox")
 
 
 def test_the_console_is_never_recorded_as_the_desktop_to_return_to(switch):
