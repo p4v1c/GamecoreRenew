@@ -29,13 +29,16 @@
 #
 #  Env overrides (sandbox / ISO):
 #    GAMECORE_PATH  core install dir    (default: /opt/GameCore)
-#    GAMECORE_DATA  player data dir     (default: $GAMECORE_PATH)
+#    GAMECORE_DATA  player data dir     (default: the service's, else $GAMECORE_PATH)
 #    OFFLINE=1      refuse any network fetch
 #    GCT_MAX_MB     download size cap   (default: 64)
 # ================================================================
 set -euo pipefail
 
 GAMECORE_PATH="${GAMECORE_PATH:-/opt/GameCore}"
+# Without it, the data root of the running service: the installer puts it in
+# /userdata, not under the code.
+GAMECORE_DATA="${GAMECORE_DATA:-$(systemctl show gamecore-backend.service -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n 's/^GAMECORE_DATA=//p')}"
 GAMECORE_DATA="${GAMECORE_DATA:-$GAMECORE_PATH}"
 OFFLINE="${OFFLINE:-0}"
 GCT_MAX_MB="${GCT_MAX_MB:-64}"

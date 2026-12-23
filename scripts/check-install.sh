@@ -25,6 +25,9 @@ GAMECORE_PATH="${GAMECORE_PATH:-/opt/GameCore}"
 # The generated config and the ROMs follow the data root, which is the
 # install unless the box has been split. Checking them under GAMECORE_PATH
 # on a split box would report a perfectly healthy install as broken.
+# Without it, the data root of the running service: the installer puts it in
+# /userdata, not under the code.
+GAMECORE_DATA="${GAMECORE_DATA:-$(systemctl show gamecore-backend.service -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n 's/^GAMECORE_DATA=//p')}"
 GAMECORE_DATA="${GAMECORE_DATA:-$GAMECORE_PATH}"
 JSON=false
 [[ "${1:-}" == "--json" ]] && JSON=true
