@@ -1,4 +1,5 @@
 """Async cover scraper — libretro's thumbnail repositories with TheGamesDB fallback."""
+import asyncio
 import logging
 import re
 import time
@@ -97,6 +98,9 @@ _LANG_RE = re.compile(r"\(((?:En|Fr|De|Es|It|Ja|Ko|Ru|Pt){2,})\)")
 # TTL so a long-lived backend eventually sees new CDN entries.
 _INDEX_CACHE: dict[str, tuple[float, list[str]]] = {}
 _INDEX_TTL = 24 * 3600
+# The listing being fetched now, by console: the grid asks for a screen of covers
+# at once, and GitHub's API allows 60 requests an hour.
+_index_jobs: dict[str, asyncio.Future] = {}
 
 
 def _normalize(name: str) -> str:
@@ -148,20 +152,34 @@ async def _get_index(client: httpx.AsyncClient, system_name: str) -> tuple[list[
     cached = _INDEX_CACHE.get(system_name)
     if cached and time.time() - cached[0] < _INDEX_TTL:
         return cached[1], True, False
+    if job := _index_jobs.get(system_name):
+        return await asyncio.shield(job)
 
+    _index_jobs[system_name] = asyncio.get_running_loop().create_future()
+    answer: tuple[list[str], bool, bool] = [], False, True      # if this one is cut short
+    try:
+        answer = await _ask_index(client, system_name, cached[1] if cached else [])
+        return answer
+    finally:
+        _index_jobs.pop(system_name).set_result(answer)
+
+
+async def _ask_index(client: httpx.AsyncClient, system_name: str,
+                     stale: list[str]) -> tuple[list[str], bool, bool]:
     url = _LIBRETRO_INDEX.format(system=_repo(system_name))
     try:
         r = await client.get(url)
         if r.status_code in (200, 404):
-            # 404: libretro has nothing for this console. Kept like a list, for
-            # GitHub's API allows 60 requests an hour.
-            files = [e["path"] for e in r.json().get("tree", []) if e["path"].endswith(".png")]
+            # 404: libretro has nothing for this console. Kept like a list.
+            tree = r.json().get("tree", []) if r.status_code == 200 else []
+            files = [e["path"] for e in tree if e["path"].endswith(".png")]
             _INDEX_CACHE[system_name] = (time.time(), files)
             return files, True, False
         # Refresh failed — keep serving the stale listing rather than nothing
-        return (cached[1] if cached else []), True, _is_transient(r.status_code)
+        return stale, True, _is_transient(r.status_code)
     except Exception:
-        return (cached[1] if cached else []), False, False
+        # "Later", even when the images' own host answered: no list, no verdict.
+        return stale, False, True
 
 
 async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -> str | None:

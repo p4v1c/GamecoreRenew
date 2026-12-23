@@ -23,7 +23,8 @@ def web(monkeypatch):
 
     async def handle(self, request):
         asked.append(str(request.url))
-        return pages.get(asked[-1]) or httpx.Response(404, json={"message": "Not Found"})
+        await asyncio.sleep(0)          # as on a network, the other covers go on meanwhile
+        return pages.get(str(request.url)) or httpx.Response(404, json={"message": "Not Found"})
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handle)
     monkeypatch.setattr(scraper, "_INDEX_CACHE", {})
     monkeypatch.setitem(scraper.PLATFORM_MAP, "melonds", ["Nintendo - Nintendo DS"])
@@ -66,6 +67,22 @@ def test_a_console_libretro_does_not_have_costs_one_listing(web, tmp_path):
     _, asked = web
     assert _cover(tmp_path) is None and _cover(tmp_path, "Other.nds") is None
     assert asked.count(TREE) == 1       # GitHub allows 60 of these an hour
+
+
+def test_a_screen_of_covers_costs_one_listing(web, tmp_path):
+    """The grid asks for six at once; each fetched the same list, and ten consoles
+    spent the hour. A refusal is not asked again by the five that wait."""
+    pages, asked = web
+
+    async def screen():
+        await asyncio.gather(*(scraper.fetch_cover(f"Game {n}.nds", "melonds", dest=tmp_path / f"{n}.png")
+                               for n in range(6)), return_exceptions=True)
+    asyncio.run(screen())
+    assert asked.count(TREE) == 1
+    scraper._INDEX_CACHE.clear()
+    pages[TREE] = httpx.Response(403, json={"message": "API rate limit exceeded"})
+    asyncio.run(screen())
+    assert asked.count(TREE) == 2
 
 
 def test_thegamesdb_is_asked_for_the_title_without_its_tags(web, tmp_path, monkeypatch):
