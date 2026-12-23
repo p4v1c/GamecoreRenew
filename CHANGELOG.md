@@ -38,6 +38,17 @@ are the auto-incremented tags.
   console shows, the game included, and still do when Discord is behind the game.
   Without the sound for now.
 
+- Before a system update to Plasma 6.8, take this update of GameCore: that Plasma
+  has no KWin for X11, and games would be a black screen. GameCore now installs
+  `openbox` and `picom` for that day. A bezel may then stay behind its game.
+
+- A fresh install loses no console any more (PS1, PS2, PS3, DS, SNES and Game Boy
+  were missing), has sound on a bare Arch, and starts Ryujinx under its new
+  Flathub name, `app.ryujinx.Ryujinx`. A box that has the old one keeps it.
+
+- Uninstalling GameCore also removes its services, helpers and rules added since
+  the uninstaller was written.
+
 - Browser: a link that opens a new tab now opens, in the same view (○ goes back).
   It did nothing before. One press opens one page, so an advert cannot take its
   place. R3 no longer brings back a message that was already sent.
