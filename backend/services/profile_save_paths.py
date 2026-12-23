@@ -182,8 +182,8 @@ def apply_dir(path: Path, target: Path | None, root: Path) -> None:
     backup = _backup(path)
     taken = backup.exists() or backup.is_symlink()
     if target is not None:
-        if not path.parent.is_dir():
-            raise ServiceError(500, f"{path.parent} is missing: start the emulator once first.")
+        # The first start of RPCS3, Ryujinx or Cemu makes it, and this may be that start.
+        path.parent.mkdir(parents=True, exist_ok=True)
         target.mkdir(parents=True, exist_ok=True)
         if _is_ours(path, root):
             path.unlink()

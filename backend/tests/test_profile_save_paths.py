@@ -113,9 +113,13 @@ def test_a_folder_the_emulator_never_made_still_gets_a_link(tmp_path):
     assert not saves.exists()
 
 
-def test_a_folder_whose_parent_is_missing_refuses_the_profile(tmp_path):
-    with pytest.raises(ServiceError):
-        psp.apply_dir(tmp_path / "dev_hdd0" / "home" / "00000001" / "savedata", tmp_path / "sam", tmp_path)
+def test_a_second_profile_can_be_the_first_to_play(tmp_path):
+    """Nobody with a pad can "start the emulator once": the game is that start."""
+    saves = tmp_path / "dev_hdd0" / "home" / "00000001" / "savedata"
+    psp.apply_dir(saves, tmp_path / "sam", tmp_path)
+    assert saves.is_symlink()
+    psp.apply_dir(saves, None, tmp_path)
+    assert saves.parent.is_dir() and not saves.exists()
 
 
 def test_two_real_folders_are_never_merged(tmp_path):
