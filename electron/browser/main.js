@@ -26,6 +26,8 @@ const PORTAL_CHECK = (process.argv.find(a => a.startsWith('--portal-check=')) ||
 app.whenReady().then(() => {
   const web = session.fromPartition('persist:web')
   web.setUserAgent(app.userAgentFallback)
+  // GameCore ends a session by killing it: a sign-in that is not on disk is lost.
+  setInterval(() => { web.flushStorageData(); web.cookies.flushStore().catch(() => {}) }, 10000)
   let pressed = () => false     // in Discord, just now
   permissions.guard(web, discord?.isDiscord, (url) => !!discord?.isDiscord(url) && pressed())
   permissions.keepOffLoopback(web)
