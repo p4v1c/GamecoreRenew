@@ -3,6 +3,7 @@
 Every path is under a throwaway data root (`paths.use_roots`).
 """
 import json
+import os
 import types
 
 import pytest
@@ -151,6 +152,18 @@ def test_a_broken_file_is_set_aside_not_lost(store):
     assert profiles.list_profiles()["profiles"][0]["name"] == ""
     (aside,) = store.parent.glob("profiles.json.broken-*")
     assert aside.read_text() == "{not json"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_a_file_that_cannot_be_opened_is_not_a_broken_one(named):
+    """One refused read started the box again with no profile."""
+    profiles.create("Sam")
+    before = named.read_text()
+    named.chmod(0)
+    with pytest.raises(PermissionError):
+        profiles.list_profiles()
+    named.chmod(0o600)
+    assert named.read_text() == before and not list(named.parent.glob("*.broken-*"))
 
 
 def test_a_hand_edit_with_no_active_profile_falls_back_to_the_first(store):

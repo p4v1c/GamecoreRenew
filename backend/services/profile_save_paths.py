@@ -42,7 +42,9 @@ def _load(root: Path) -> dict:
     try:
         data = json.loads(_store_path(root).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    # Any other refusal stops the launch: the owner's own folders are in it, and
+    # an empty answer would have the next write forget them.
+    except (FileNotFoundError, ValueError):
         return {}
 
 

@@ -69,8 +69,9 @@ def _default_state() -> dict:
 def _load() -> dict:
     """Read the file, creating the primary profile the first time.
 
-    An unreadable file is set aside, not overwritten, so a hand edit gone
-    wrong can still be recovered.
+    A damaged file is set aside, not overwritten, so a hand edit gone wrong can
+    still be recovered. One that cannot be opened is not damaged: the request
+    fails and the profiles stay.
     """
     f = _file()
     try:
@@ -90,7 +91,7 @@ def _load() -> dict:
         return state
     except FileNotFoundError:
         pass
-    except (OSError, ValueError, LookupError, TypeError) as e:
+    except (ValueError, LookupError, TypeError) as e:
         aside = f.with_name(f"{f.name}.broken-{int(time.time())}")
         log.error("profiles: %s unreadable (%s), kept as %s", f, e, aside.name)
         f.replace(aside)

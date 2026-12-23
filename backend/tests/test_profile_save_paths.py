@@ -6,6 +6,7 @@ copied.
 """
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -141,3 +142,19 @@ def test_the_owners_own_symlink_is_kept_for_every_profile(tmp_path):
     psp.apply_dir(saves, None, root)
     assert saves.is_symlink() and saves.resolve() == elsewhere.resolve()
     assert (elsewhere / "0100").is_dir()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_a_record_that_cannot_be_read_stops_the_launch(tmp_path):
+    """Read as empty, the next write forgot where the owner's own saves are."""
+    root, cfg = tmp_path / "profile-saves", tmp_path / "emu.cfg"
+    cfg.write_text("saves = mine\n")
+    entries = [(cfg, {"key": "saves", "value": "@SAVES@"})]
+    psp.apply_keys(entries, tmp_path / "sam", root)
+    store = root / psp.STORE_NAME
+    store.chmod(0)
+    with pytest.raises(PermissionError):
+        psp.apply_keys(entries, tmp_path / "sam", root)
+    store.chmod(0o600)
+    psp.apply_keys(entries, None, root)
+    assert cfg.read_text() == "saves = mine\n"
