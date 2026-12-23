@@ -23,4 +23,4 @@ fi
 
 # -r without -l or -D: links and devices are not copied.
 rsync -rt --ignore-existing --chmod=D755,F644 -- "$SRC/" "$DEST/"
-chown -R "$OWNER" "$DEST"
+chown -R "$OWNER:" "$DEST"

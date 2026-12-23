@@ -213,6 +213,12 @@ def test_a_link_where_the_file_goes_is_left_alone(box, tmp_path):
     assert not (tmp_path / "elsewhere").exists()
 
 
+def test_a_wrong_folder_does_not_fill_the_tv(box, monkeypatch):
+    monkeypatch.setattr(intake, "MAX_UNKNOWN_ROWS", 3)
+    rows = box.drop({f"{n}.bin": b"?" for n in range(9)})
+    assert len(rows) == 4 and "6 more files" in rows
+
+
 def test_a_7z_and_a_damaged_zip_say_what_to_do(box):
     rows = box.drop({"a.7z": b"7z\xbc\xaf\x27\x1c" + b"\0" * 32, "b.zip": zip_of({"k": PROD_KEYS})[:-30]})
     assert "zip" in rows["a.7z"]["reason"]
@@ -234,6 +240,12 @@ def test_a_switch_firmware_is_installed_from_a_zip_or_a_folder(box):
     watch.use_dropped("new")
     assert box.look()["new"]["outcome"] == "replaced"
     assert {p.parent.name for p in registered.glob("*/00")} == set(newer)
+
+
+def test_a_firmware_of_one_folder_per_piece_is_one_firmware(box):
+    pieces = {f"fw/{name}/00": data for name, data in firmware_pieces().items()}
+    rows = box.drop(pieces)
+    assert {f: r["outcome"] for f, r in rows.items()} == {"fw": "filed"}
 
 
 def test_two_dropped_firmwares_are_never_mixed(box):

@@ -140,7 +140,10 @@ def _firmware_name(item: dict) -> str:
     """The archive or the folder the piece came in: one firmware, one row."""
     if item["file"].lower().endswith(".zip"):
         return item["file"]
-    return str(PurePosixPath(item["file"]).parent).removeprefix(".") or "Switch firmware files"
+    folder = PurePosixPath(item["file"]).parent
+    if folder.suffix.lower() == ".nca":         # `<id>.nca/00`
+        folder = folder.parent
+    return str(folder).removeprefix(".") or "Switch firmware files"
 
 
 def _place_switch_firmware(name: str, items: list[dict], run: Pass) -> dict:

@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 
 from .identify import identify, is_junk, unsupported_archive
 
+MAX_UNKNOWN_ROWS = 100         # a wrong folder must not bury the rest on the TV
 MAX_DEPTH = 3                  # a zip in a zip in a zip; deeper is not a BIOS pack
 MAX_FILES = 5000               # a Switch firmware is ~250 files
 MAX_FILE = 2 << 30             # a DSi NAND is 240 MB, a PS3 update 200 MB
@@ -136,4 +137,8 @@ def recognise(folder: Path, files: list[tuple[str, int, int]], work: Path,
             rest.append({"file": rel, "outcome": UNKNOWN, "reason":
                          "Nothing in it is a BIOS, firmware or key file GameCore knows." if made
                          else "Not a BIOS, firmware or key file GameCore knows."})
+    if len(rest) > MAX_UNKNOWN_ROWS:
+        more = len(rest) - MAX_UNKNOWN_ROWS
+        rest = rest[:MAX_UNKNOWN_ROWS] + [{"file": f"{more} more files", "outcome": UNKNOWN,
+                                           "reason": "Not BIOS, firmware or key files GameCore knows."}]
     return found, rest
