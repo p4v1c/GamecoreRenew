@@ -29,7 +29,7 @@ from pathlib import Path
 
 import httpx
 
-from ..utils import rom_in_root
+from ..utils import rom_in_root, rom_or_name
 from . import cover_encode, gamemedia, local_media
 from .paths import covers_dir
 from .scraper import Unreachable, _is_transient, fetch_cover
@@ -234,7 +234,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
     if gamemedia.available():
         try:
             found, gm_unreachable = await _from_gamemedia(
-                sid, str(rom or filename), base, refresh=refresh)
+                sid, rom_or_name(system, filename), base, refresh=refresh)
         except Exception:
             log.warning("gamemedia lookup failed for %s/%s", sid, filename, exc_info=True)
             found, gm_unreachable = None, True

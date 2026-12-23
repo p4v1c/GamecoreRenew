@@ -331,7 +331,8 @@ applied — resolve, then check against the root. It moved to `utils.py` when
 `routers/media.py` became its third caller: two near-identical copies were a
 convention, three would have been a rule to remember rather than import.
 `cover_pipeline._rom_in_root` remains as an alias, because that is the name the
-cover tests assert on.
+cover tests assert on. `utils.rom_or_name` is what a game is identified by: that
+path, or the bare name when the file is not there.
 
 ### `backend/utils.py` — the shared facts
 

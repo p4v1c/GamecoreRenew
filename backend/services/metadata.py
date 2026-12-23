@@ -33,7 +33,7 @@ import httpx
 
 from ..config import SCRAPER_LANG, THEGAMESDB_API_KEY
 from .paths import metadata_dir
-from ..utils import atomic_write_json, rom_in_root
+from ..utils import atomic_write_json, rom_in_root, rom_or_name
 from . import gamemedia, local_media
 from .rom_scanner import clean_name
 from .scraper import TGDB_PLATFORM_MAP, Unreachable
@@ -173,8 +173,7 @@ async def resolve(system: dict, filename: str) -> dict | None:
     # at all (the LaunchBox index is offline). Inert when neither source is
     # configured — `available()` is then False and this block does nothing.
     if gamemedia.available():
-        rom = rom_in_root(system, filename)
-        manifest = await gamemedia.resolve(sid, str(rom) if rom else filename)
+        manifest = await gamemedia.resolve(sid, rom_or_name(system, filename))
         if manifest is not None and manifest.get("found"):
             data = gamemedia.to_game_meta(manifest)
             atomic_write_json(cache, data, ensure_ascii=False)

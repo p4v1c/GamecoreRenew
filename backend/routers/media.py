@@ -21,7 +21,7 @@ call and no ScreenScraper quota, and every request after it costs a stat().
 from fastapi import APIRouter, HTTPException, Request
 
 from ..services import gamemedia, http_cache
-from ..utils import rom_in_root
+from ..utils import rom_or_name
 from ..services.systems import find
 
 router = APIRouter(tags=["media"])
@@ -41,23 +41,12 @@ def _system_or_404(system_id: str) -> dict:
     return system
 
 
-def _target(system: dict, filename: str) -> str:
-    """What to identify the game by: its path when it is really there.
-
-    The path is what unlocks the two exact methods — the file hash, and the
-    title a PS3/PS4/PSP directory carries in its PARAM.SFO. `rom_in_root`
-    confines it first: `filename` is a {path} parameter and accepts '..'.
-    """
-    rom = rom_in_root(system, filename)
-    return str(rom) if rom else filename
-
-
 @router.get("/media/{system_id}/{filename:path}/media/{media_type}")
 async def get_media(request: Request, system_id: str, filename: str, media_type: str):
     """One media file, fetched on first request and cached from then on."""
     system = _system_or_404(system_id)
     sid = system["id"].lower()
-    target = _target(system, filename)
+    target = rom_or_name(system, filename)
 
     manifest = gamemedia.cached(sid, target)
     if manifest is None or not manifest.get("found"):
@@ -98,7 +87,7 @@ async def list_media(system_id: str, filename: str, refresh: bool = False):
     """Everything known about one game: metadata plus the media catalogue."""
     system = _system_or_404(system_id)
     sid = system["id"].lower()
-    target = _target(system, filename)
+    target = rom_or_name(system, filename)
 
     manifest = None if refresh else gamemedia.cached(sid, target)
     if manifest is None or not manifest.get("found"):

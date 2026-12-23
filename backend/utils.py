@@ -32,6 +32,12 @@ def rom_in_root(system: dict, filename: str) -> Path | None:
     return candidate if candidate.exists() else None
 
 
+def rom_or_name(system: dict, filename: str) -> str:
+    """What to identify a game by: its path when it is really there, else its
+    bare name, never the path the request spelled."""
+    return str(rom_in_root(system, filename) or Path(filename).name)
+
+
 def fmt_size(n: int) -> str:
     """1024-based, and the labels now say so (KiB, not KB).
 
