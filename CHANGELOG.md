@@ -61,6 +61,9 @@ are the auto-incremented tags.
 - If the interface's window closes by accident, it comes back by itself. Since the
   launch cover, the TV stayed black until the box was restarted.
 
+- An internal error can no longer leave a grey box on the TV that no pad closes, nor
+  hold a shutdown or an update for ten seconds.
+
 - Uninstalling GameCore also removes its services, helpers and rules added since
   the uninstaller was written.
 

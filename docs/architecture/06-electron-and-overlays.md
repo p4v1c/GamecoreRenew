@@ -77,6 +77,10 @@ boot screen again, then the interface, three times in ten seconds at most. It
 listens to the window itself, not to `window-all-closed`: the launch cover's
 hidden window outlives it, so that event never comes.
 
+An error nobody caught goes to the journal (`uncaughtException`, here and in the
+Browser's `main.js`). Electron's own answer is a modal box: no pad closes it, and
+a stop waited for it until systemd killed the shell.
+
 The old `splashHoldMs()` held the splash's first black frame for 4 s whenever
 uptime was under 180 s, while X switched the mode and the TV re-synced HDMI. It
 is gone: the splash holds its last frame instead, for exactly as long as the

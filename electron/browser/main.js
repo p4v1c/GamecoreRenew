@@ -5,6 +5,9 @@ const links = require('./links.js')
 const permissions = require('./permissions.js')
 const pointer = require('./pointer.js')
 
+// Not in Electron's own error box: no pad closes it.
+process.on('uncaughtException', (error) => console.error('[browser] uncaught:', error))
+
 // `--discord`: the same window and pad control, kept on Discord and driven by the backend.
 const discord = process.argv.includes('--discord') ? require('./discord.js') : null
 

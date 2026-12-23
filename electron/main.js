@@ -6,6 +6,12 @@ const fs   = require('fs')
 const os   = require('os')
 const hudContract = require('./hud-tokens.json')
 
+// Electron shows an error nobody caught in a box, which a pad cannot close: the
+// television stays on it, and a stop waits ten seconds for systemd to kill this
+// process. The usual one is the overlay monitor, stopped just before us, that
+// `will-quit` still writes to.
+process.on('uncaughtException', (error) => console.error('[gamecore] uncaught:', error))
+
 // Required on Linux X11 for per-pixel transparency in BrowserWindow
 app.commandLine.appendSwitch('enable-transparent-visuals')
 

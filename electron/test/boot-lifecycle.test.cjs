@@ -144,6 +144,13 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
 /** Let the boot's promise chain and its polling run. */
 const settle = (ms = 60) => new Promise(r => setTimeout(r, ms))
 
+test('an error nobody caught opens no box a pad could not close', () => {
+  const box = rig()
+  assert.ok(box.hasSignal('uncaughtException'), "Electron's own handler shows it unless there is another")
+  assert.doesNotThrow(() => box.signal('uncaughtException'))
+  assert.match(fs.readFileSync(path.join(path.dirname(MAIN), 'browser', 'main.js'), 'utf8'), /process\.on\('uncaughtException'/)
+})
+
 test('the screen is covered before anything is waited for', async () => {
   // The order is the whole visible change. The window used to be created after
   // the backend answered, so what covered the television during that wait was
