@@ -777,6 +777,7 @@ exec /userdata/Recomp/Bloodborne/Bloodborne.AppImage --play
 | Rule | Why |
 |---|---|
 | `chmod +x` is what makes it a game | rom-manager writes uploads 0644: a file sent over the LAN is never run |
+| a `.cmd` in `emu/mame/` with any option but the game's media, `-rompath`, `-bios` and `-ramsize` is neither listed nor started (`services/mame_command.py`) | it is MAME's command line: `-autoboot_script` runs a Lua script, which starts any program |
 | launch = `env [GAMECORE_SAVES_DIR=…] <script>`, nothing else of the pack | no Flatpak app, BIOS gate, per-game config, `prepare_launch`, `launch_command`, fullscreen or the emulator's `profileSaves` (`launch._launch_port`) |
 | `# gamecore-saves: <folder>` in the first 40 lines, one per folder | the folder is swapped for a link to `emu/profile-saves/<profile>/<system>/ports/<name>-<hash>/` while another profile plays (`profile_save_paths.apply_dir`), and given back at the end. `~` and `@HOME@` = the player's home; relative = relative to the script |
 | folders only; a declared file refuses the launch | a game saving by atomic rename replaces a file link, and the save lands in the primary's place |

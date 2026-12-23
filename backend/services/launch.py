@@ -19,6 +19,7 @@ from . import (
     fullscreen_enforcer,
     gamepad_monitor,
     launch_ready,
+    mame_command,
     native_ports,
     pergame,
     profile_saves,
@@ -272,6 +273,9 @@ def _check_rom_path(system: dict, rom_path: str) -> None:
         Path(rom_path).resolve().relative_to(roms_root.resolve())
     except ValueError:
         raise LaunchRefused(403, "ROM path is outside the system's ROMs directory")
+    # Again after the listing: an upload may have replaced the file.
+    if mame_command.refused(Path(rom_path)):
+        raise LaunchRefused(403, f"{Path(rom_path).name} asks MAME for more than a game")
 
 
 async def _resume_or_refuse(system: dict, system_id: str, game_key: str) -> dict | None:

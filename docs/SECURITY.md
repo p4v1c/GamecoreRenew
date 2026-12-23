@@ -234,6 +234,15 @@ directory itself (`PurePosixPath(".").parts` is empty, so neither the
 `rmtree`'d the whole collection. For mgba and melonDS that collection *is* the
 ROM directory.
 
+### An upload never runs a program
+
+A native port needs `chmod +x`, which rom-manager never does. MAME's `.cmd` files
+are the other way in: they are its command line, where `-autoboot_script` and
+`-autoboot_command` run Lua, and Lua starts programs as the player's account. A
+file with anything but a game and its media is neither listed nor started
+(`services/mame_command.py`). It is checked as the game starts; MAME reads it a
+moment later, and a file replaced in between is not checked again.
+
 ### The catalogue is code, and it is treated as such
 
 `catalog/<id>/` can carry `generator.py`, a systemd unit, and shell run at

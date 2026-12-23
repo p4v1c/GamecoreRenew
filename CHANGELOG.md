@@ -24,6 +24,10 @@ are the auto-incremented tags.
   (on another port than 8765, the update's log prints the line for your box).
   Restart, not reload.
 
+- Arcade: a `.cmd` file may name a game, its media, `-rompath`, `-bios` and
+  `-ramsize`. One with another option leaves the list: some run a program, and the
+  file may have come from a phone.
+
 - Discord: turn it on in Settings → Discord and connect an account there. Then
   hold the Guide / PS button, in a game or in the menu, to open it over the
   paused game, and hold it again to go back. A call goes on while you play. It is

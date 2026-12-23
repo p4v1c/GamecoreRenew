@@ -618,7 +618,7 @@ already in memory.
 `(USA)`), `matches_ext(filename, extensions)`, and
 `iter_rom_files(roms_path, extensions, scan_dirs)` — alphabetical, applying the
 common exclusions, plus every native port (`native_ports.is_port`) whatever the
-system scans. The rom-manager addon keeps a mirrored copy.
+system scans, minus the MAME command files `mame_command.refused` turns down. The rom-manager addon keeps a mirrored copy.
 
 ### One game, one entry
 
