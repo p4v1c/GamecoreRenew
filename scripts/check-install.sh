@@ -73,9 +73,13 @@ if [[ -f "$GAMECORE_PATH/scripts/check-catalog.py" ]]; then
     bad "packs invalid" "$(echo "$out" | head -1)"
   fi
 fi
-n_sys=$("$PY" -c "import json;print(len(json.load(open('$GAMECORE_DATA/config/systems.json'))))" 2>/dev/null || echo 0)
+n_sys=$("$PY" -c "import json;print(len(json.load(open('$GAMECORE_DATA/config/systems.json'))))" 2>/dev/null || echo unreadable)
 n_app=$("$PY" -c "import json;print(len(json.load(open('$GAMECORE_DATA/config/apps.json'))))" 2>/dev/null || echo 0)
-[[ "$n_sys" -gt 0 ]] && ok "grid" "$n_sys systems, $n_app apps" || bad "grid" "systems.json is empty"
+case "$n_sys" in
+  unreadable) bad "grid" "systems.json is missing or unreadable" ;;
+  0)          warn "grid" "no emulator installed yet, $n_app apps" ;;
+  *)          ok "grid" "$n_sys systems, $n_app apps" ;;
+esac
 
 # A launcher naming a Flatpak nobody installed is a dead tile. This is the
 # gopher64 class of failure, checked from the outside.
