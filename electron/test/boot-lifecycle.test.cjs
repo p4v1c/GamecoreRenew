@@ -68,6 +68,10 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
     rendererGone(reason = 'crashed') {
       this.rendererHandlers.get('render-process-gone')?.({}, { reason })
     }
+    /** What Electron does when a document could not be loaded. */
+    loadFailed(code = -102, mainFrame = true) {
+      this.rendererHandlers.get('did-fail-load')?.({}, code, '', '', mainFrame)
+    }
   }
 
   const child = { stdout: { on: () => {} }, stdin: { write: () => {} }, on: () => {} }
@@ -526,4 +530,22 @@ test('a window that cannot stay up is not rebuilt for ever', async () => {
   r.stop()
   assert.equal(r.windows.length, 4, 'three rebuilds in ten seconds is the limit')
   assert.equal(r.quits.length, 1, 'systemd was not given its turn')
+})
+
+test('a page the backend was not there to serve is loaded again once it is', async () => {
+  // The interface reloads itself (a theme that failed to download, the retry
+  // button of the boot) while the backend restarts: Chromium's error page
+  // stayed on the TV, and no pad leaves it.
+  const r = rig({ answers: [true], env: { GAMECORE_MANAGED: '1' } })
+  r.start()
+  await settle(200)
+  const win = r.windows[0]
+  win.loadFailed(-3)            // replaced by the next document: not a failure
+  win.loadFailed(-102, false)   // a frame, not the page
+  await settle(100)
+  assert.deepEqual(win.loaded.map(l => l.kind), ['file', 'url'])
+  win.loadFailed()
+  await settle(200)
+  r.stop()
+  assert.deepEqual(win.loaded.map(l => l.kind), ['file', 'url', 'file', 'url'])
 })

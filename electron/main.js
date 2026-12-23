@@ -165,6 +165,11 @@ function createWindow() {
   // that cannot survive its first frame stops rather than spinning.
   mainWindow.webContents.on('render-process-gone', (_e, details) =>
     recover(`the renderer is gone (${details.reason})`))
+  // The interface reloads itself (themeSafety.ts, BootRecovery.tsx), maybe while
+  // the backend restarts: Chromium's error page would stay, and no pad leaves it.
+  mainWindow.webContents.on('did-fail-load', (_e, code, _text, _url, mainFrame) => {
+    if (mainFrame && code !== -3) recover(`the page did not load (${code})`)   // -3: superseded
+  })
 
   if (DEBUG) mainWindow.webContents.openDevTools({ mode: 'detach' })
 
