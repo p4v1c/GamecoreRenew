@@ -235,7 +235,11 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
                     cross_region_matches.append(remote_name)
 
             if not best_match and prefix_matches:
-                prefix_matches.sort(key=len)
+                # The same title first, then the shortest: "Sonic The Hedgehog 3 (USA)"
+                # is shorter than "Sonic The Hedgehog (USA, Europe)".
+                title = norm_clean or norm_base
+                prefix_matches.sort(key=lambda n: (
+                    _normalize(TAG_RE.sub("", n).strip()) != title, len(n)))
                 best_match = prefix_matches[0]
 
             if not best_match and cross_region_matches:

@@ -44,6 +44,16 @@ def test_a_libretro_cover_comes_from_the_repository_of_its_console(web, tmp_path
     assert asked[0] == RAW + "Mario%20%26%20Luigi%20%28France%29.png"       # its own name first
 
 
+def test_a_game_never_gets_the_box_of_its_sequel(web, tmp_path):
+    """Its name without a region begins both, and the sequel's is the shorter one."""
+    pages, _ = web
+    pages[TREE] = httpx.Response(200, json={"tree": [
+        {"path": "Sonic The Hedgehog 3 (USA).png"}, {"path": "Sonic The Hedgehog (USA, Europe).png"}]})
+    pages[RAW + "Sonic%20The%20Hedgehog%203%20%28USA%29.png"] = httpx.Response(200, content=b"the sequel")
+    pages[RAW + "Sonic%20The%20Hedgehog%20%28USA%2C%20Europe%29.png"] = httpx.Response(200, content=PNG)
+    assert Path(_cover(tmp_path, "Sonic the Hedgehog.nds")).read_bytes() == PNG
+
+
 def test_a_link_in_the_repository_is_followed(web, tmp_path):
     """GitHub serves a link as the name of the other file: that text was no picture."""
     pages, _ = web
