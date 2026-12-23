@@ -10,7 +10,9 @@ import hashlib
 import io
 import json
 import os
+import time
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -73,8 +75,6 @@ def box(tmp_path, monkeypatch):
 
 
 def _packs():
-    from pathlib import Path
-
     from backend.services.catalog import load_catalog
     catalog = Path(__file__).resolve().parents[2] / "catalog"
     return load_catalog(catalog, Path("/nonexistent"), Path("/nonexistent"))
@@ -181,6 +181,46 @@ def test_a_firmware_melonds_wrote_into_is_still_in_place(box):
     assert box.look()["fw"]["outcome"] == "same"
 
 
+def test_the_file_the_player_chose_wins_over_another_dropped_one(box):
+    target = box.app("app.ryujinx.Ryujinx") / "config/Ryujinx/system/prod.keys"
+    other = PROD_KEYS.replace(b"a" * 64, b"c" * 64)
+    rows = box.drop({"a": PROD_KEYS, "b": other})
+    assert (rows["a"]["outcome"], rows["b"]["outcome"]) == ("filed", "kept")
+    watch.use_dropped("b")
+    box.look()
+    assert target.read_bytes() == other
+    rows = box.look()
+    assert (rows["a"]["outcome"], rows["b"]["outcome"]) == ("kept", "same")
+
+
+def test_two_files_of_one_name_replaced_together_are_both_set_aside(box):
+    row = box.drop({"IPL.bin": b"ArtX Inc".ljust(2 << 20, b"\0")})["IPL.bin"]
+    usa = Path(row["dest"]).parents[1] / "USA/IPL.bin"
+    jap = usa.parents[1] / "JAP/IPL.bin"
+    usa.write_bytes(b"my usa"), jap.write_bytes(b"my jap")
+    watch._state_file().unlink()
+    assert box.look()["IPL.bin"]["outcome"] == "kept"
+    watch.use_dropped("IPL.bin")
+    box.look()
+    assert {p.read_bytes() for p in (box.folder / ".replaced").rglob("IPL.bin")} == {b"my usa", b"my jap"}
+
+
+def test_a_dsi_nand_in_place_offers_no_choice(box):
+    nand = Path(box.drop({"fw": ds_firmware(128 << 10)})["fw"]["dest"]).with_name("dsi_nand.bin")
+    nand.write_bytes(b"saves")
+    with (box.folder / "nand.bin").open("wb") as f:
+        f.truncate(240 << 20)
+    row = box.look()["nand.bin"]
+    assert row["outcome"] == "unneeded" and "DSiWare" in row["reason"]
+    assert nand.read_bytes() == b"saves"
+
+
+def test_a_list_of_hashes_is_not_taken_for_wii_u_keys(box):
+    line = b"0123456789abcdef" * 2 + b"\n"
+    rows = box.drop({"dump.md5": line, "game.dkey": line, "keys.txt": line})
+    assert {f: r["outcome"] for f, r in rows.items()} == {"game.dkey": "unknown", "keys.txt": "filed"}
+
+
 # ── untrusted input ────────────────────────────────────────────────────────
 
 def test_an_unsafe_member_reaches_nothing(box, tmp_path):
@@ -194,6 +234,42 @@ def test_an_archive_that_expands_too_much_is_dropped_and_the_others_go_on(box, m
     rows = box.drop({"a-bomb.zip": zip_of({"x": b"\0" * 5000}), "k": PROD_KEYS})
     assert "expands" in rows["a-bomb.zip"]["reason"] and rows["k"]["outcome"] == "filed"
     assert not (box.folder / ".work").exists()
+
+
+def test_a_text_of_empty_lines_does_not_hold_the_look_up():
+    began = time.monotonic()
+    assert identify._by_text("keys.txt", "\n" * (1 << 20) + "x") is None
+    assert time.monotonic() - began < 5
+
+
+def test_a_zip_with_an_endless_list_of_members_is_not_read(box, monkeypatch):
+    monkeypatch.setattr(intake, "MAX_DIRECTORY", 1000)
+    row = box.drop({"many.zip": zip_of({f"{n}": b"" for n in range(50)})})["many.zip"]
+    assert row["outcome"] == "unknown" and "more than" in row["reason"]
+
+
+def test_a_full_disk_is_said_and_tried_again(box, monkeypatch):
+    monkeypatch.setattr(intake, "FREE_MARGIN", 1 << 60)
+    row = box.drop({"k.zip": zip_of({"k": PROD_KEYS})})["k.zip"]
+    assert row["outcome"] == "failed" and "free space" in row["reason"]
+
+
+def test_a_zip_with_a_password_says_so(box):
+    locked = bytearray(zip_of({"k": PROD_KEYS}))
+    locked[locked.index(b"PK\x01\x02") + 8] |= 1       # the flag, in the list of members
+    assert "password" in box.drop({"k.zip": bytes(locked)})["k.zip"]["reason"]
+
+
+def test_half_an_arcade_set_is_not_filed(box):
+    whole = zip_of({"epr-21576h.ic27": b"rom" * 99})
+    assert box.drop({"naomi.zip": whole[:-30]})["naomi.zip"]["outcome"] == "unknown"
+    assert box.drop({"naomi.zip": whole})["naomi.zip"]["outcome"] == "filed"
+
+
+def test_a_folder_with_too_many_files_says_so(box, monkeypatch):
+    monkeypatch.setattr(intake, "MAX_FILES", 3)
+    rows = box.drop({f"{n}": PROD_KEYS for n in range(5)})
+    assert "first 3 only" in rows["The bios folder"]["reason"]
 
 
 def test_links_are_not_followed(box, tmp_path):
@@ -248,6 +324,14 @@ def test_a_firmware_of_one_folder_per_piece_is_one_firmware(box):
     assert {f: r["outcome"] for f, r in rows.items()} == {"fw": "filed"}
 
 
+def test_the_rest_of_a_firmware_filed_too_early_completes_it(box):
+    pieces = firmware_pieces(60)
+    first = dict(list(pieces.items())[:35])
+    assert box.drop({f"fw/{n}": b for n, b in first.items()})["fw"]["outcome"] == "filed"
+    assert box.drop({f"fw/{n}": b for n, b in pieces.items()})["fw"]["outcome"] == "replaced"
+    assert box.look()["fw"]["outcome"] == "same"
+
+
 def test_two_dropped_firmwares_are_never_mixed(box):
     registered = box.app("app.ryujinx.Ryujinx") / "config/Ryujinx/bis/system/Contents/registered"
     old, new = firmware_pieces(salt=b"old"), firmware_pieces(salt=b"new")
@@ -287,6 +371,20 @@ def test_a_copy_still_going_on_is_waited_for_and_nothing_new_is_not_looked_at(bo
     again = watch.Watcher()                             # a restart: nothing changed
     again.poll(), again.poll()
     assert again.news == []
+
+
+def test_a_file_that_keeps_failing_is_tried_less_and_less_often(box, monkeypatch):
+    now = [10_000.0]
+    monkeypatch.setattr(watch.time, "monotonic", lambda: now[0])
+    looks = []
+    monkeypatch.setattr(watch.place, "place_all",
+                        lambda *a: looks.append(now[0]) or [{"file": "f", "outcome": "failed"}])
+    watcher = watch.Watcher()
+    for _ in range(1000):
+        watcher.poll()
+        now[0] += 60
+    assert 4 < len(looks) < 12
+    assert sum(n["attention"] for n in watcher.news) == 1
 
 
 def test_nothing_happens_while_a_game_is_on(box, monkeypatch):
@@ -344,6 +442,16 @@ def test_an_install_cut_short_is_done_again(box, monkeypatch):
         box.look()
     monkeypatch.undo()
     assert watch._interrupted(watch._load()) == ""
+
+
+def test_a_power_cut_after_a_firmware_was_kept_does_not_replace_it(box, monkeypatch):
+    hook = SimpleNamespace(install_firmware=lambda files, home, replace: ("kept", ""))
+    monkeypatch.setattr(place.configgen, "load_generator", lambda pack: hook)
+    marks = []
+    monkeypatch.setattr(place, "_place_file", lambda *a: marks.append(watch._load()["installing"]) or
+                        {"outcome": "same", "reason": "", "dest": ""})
+    box.drop({"PS3UPDAT.PUP": b"SCEUF" + b"\0" * 100, "k": PROD_KEYS})
+    assert marks == [""]
 
 
 def _raise_after(place_all):

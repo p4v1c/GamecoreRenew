@@ -984,7 +984,7 @@ The player copies BIOS, firmware and key files into `<DATA>/bios`; `watch.run()`
 
 One outcome per file: `filed`, `replaced`, `same`, `kept` (a different file is
 in place: the player decides in Settings, BIOS), `waiting` (console not
-installed), `unneeded`, `failed` (tried again after 10 min), `unknown`.
+installed), `unneeded`, `failed` (tried again after 10 min, then less and less often), `unknown`.
 
 - A dropped file is never moved, changed or deleted. A file it takes the place
   of goes to `bios/.replaced/<date>/<system>/`.

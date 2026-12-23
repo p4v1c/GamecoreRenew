@@ -6,6 +6,7 @@ followed, and an archive that carries `..` or absolute paths loses those members
 """
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import stat
@@ -19,12 +20,13 @@ from .identify import identify, is_junk, unsupported_archive
 MAX_UNKNOWN_ROWS = 100         # a wrong folder must not bury the rest on the TV
 MAX_DEPTH = 3                  # a zip in a zip in a zip; deeper is not a BIOS pack
 MAX_FILES = 5000               # a Switch firmware is ~250 files
+MAX_DIRECTORY = 4 << 20       # bytes of a zip's own list of members, all read in memory
 MAX_FILE = 2 << 30             # a DSi NAND is 240 MB, a PS3 update 200 MB
 MAX_EXPANDED = 4 << 30         # bytes one dropped archive may expand to, nested ones included
 FREE_MARGIN = 1 << 30          # left on the disk, whatever an archive holds
 README = "README.txt"
 
-UNKNOWN = "unknown"
+UNKNOWN, FAILED = "unknown", "failed"
 
 
 def listing(folder: Path) -> list[tuple[str, int, int]]:
@@ -61,7 +63,7 @@ class _Archive:
         if self.files > MAX_FILES:
             raise ValueError(f"It holds more than {MAX_FILES} files.")
         if shutil.disk_usage(self.work).free < info.file_size + FREE_MARGIN:
-            raise ValueError("Not enough free space to open it.")
+            raise OSError(errno.ENOSPC, "not enough free space to open it")
         dest = self.work / str(self.files)
         with zf.open(info) as src, dest.open("wb") as out:
             while chunk := src.read(1 << 20):
@@ -73,11 +75,17 @@ class _Archive:
 
     def expand(self, rel: str, path: Path) -> list[tuple[str, Path]]:
         members = []
+        with path.open("rb") as fh:
+            end = zipfile._EndRecData(fh)       # private, and the only look at it before all of it is read
+        if end and end[zipfile._ECD_SIZE] > MAX_DIRECTORY:
+            raise ValueError(f"It holds more than {MAX_FILES} files.")
         with zipfile.ZipFile(path) as zf:
             for info in zf.infolist():
                 member = PurePosixPath(info.filename.replace("\\", "/"))
                 if info.is_dir() or member.is_absolute() or ".." in member.parts:
                     continue
+                if info.flag_bits & 1:
+                    raise ValueError("It has a password. Make a zip without one, or drop the files themselves.")
                 members.append((f"{rel}/{member}", self._extract(zf, info)))
         return members
 
@@ -123,8 +131,13 @@ def recognise(folder: Path, files: list[tuple[str, int, int]], work: Path,
             if size > MAX_FILE:
                 raise ValueError(f"Too big for a system file (more than {MAX_FILE >> 30} GB).")
             items, missed = _recognise_one(rel, folder / rel, archive, declared_zips)
-        except (ValueError, OSError, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as e:
-            # RuntimeError: a password, or a compression Python lacks.
+        except OSError as e:        # a full disk, a file another program holds: tried again later
+            shutil.rmtree(work / f"zip{n}", ignore_errors=True)
+            rest.append({"file": rel, "outcome": FAILED,
+                         "reason": f"It could not be opened: {e.strerror or e}. GameCore will try again."})
+            continue
+        except (ValueError, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as e:
+            # RuntimeError: a compression Python lacks.
             shutil.rmtree(work / f"zip{n}", ignore_errors=True)
             reason = str(e) if type(e) is ValueError else "It could not be read. Copy it again."
             rest.append({"file": rel, "outcome": UNKNOWN, "reason": reason})
@@ -141,4 +154,7 @@ def recognise(folder: Path, files: list[tuple[str, int, int]], work: Path,
         more = len(rest) - MAX_UNKNOWN_ROWS
         rest = rest[:MAX_UNKNOWN_ROWS] + [{"file": f"{more} more files", "outcome": UNKNOWN,
                                            "reason": "Not BIOS, firmware or key files GameCore knows."}]
+    if len(files) >= MAX_FILES:
+        rest.append({"file": "The bios folder", "outcome": UNKNOWN, "reason":
+                     f"It holds more than {MAX_FILES} files. GameCore looked at the first {MAX_FILES} only."})
     return found, rest

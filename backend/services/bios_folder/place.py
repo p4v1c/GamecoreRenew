@@ -21,11 +21,12 @@ from pathlib import Path, PurePosixPath
 from ...utils import atomic_copy
 from .. import bios, configgen
 from .identify import KNOWN, md5_of, nca_id
+from .intake import FAILED
 
 log = logging.getLogger(__name__)
 
 FILED, REPLACED, SAME, KEPT = "filed", "replaced", "same", "kept"
-WAITING, UNNEEDED, FAILED = "waiting", "unneeded", "failed"
+WAITING, UNNEEDED = "waiting", "unneeded"
 
 MIN_FIRMWARE_NCAS = 30        # a Switch firmware has 200+; a handful is game content
 # The DSi NAND holds the DSiWare saves: an existing one is never replaced.
@@ -71,30 +72,33 @@ def _refused(dest: Path, root: Path) -> str:
     return ""
 
 
-def _write(src: Path, dest: Path, system_id: str, chosen: bool, run: Pass) -> tuple[str, str]:
+def _write(src: Path, dest: Path, root: Path, system_id: str, chosen: bool, run: Pass) -> tuple[str, str]:
     new = md5_of(src)
-    if run.written.setdefault(dest, new) != new:
+    if run.written.get(dest, new) != new:
         return KEPT, "Another file in the folder already took this place."
     if dest.exists():
         old = md5_of(dest)
         # melonDS writes into its firmware: what was filed once is in place.
         if old == new or run.filed.get(str(dest)) == new:
+            run.written[dest] = new
             return SAME, ""
+        if dest.name in NEVER_REPLACE:
+            return UNNEEDED, "The one already in place holds your DSiWare saves and was left alone."
         known = {md5: KNOWN.get(md5, {}).get("system") == system_id for md5 in (old, new)}
-        if dest.name in NEVER_REPLACE or not (chosen or known[new] and not known[old]):
+        if not (chosen or known[new] and not known[old]):
             return KEPT, "A different file is already there and was left alone."
-        aside = run.set_aside / datetime.now().strftime("%Y%m%d-%H%M%S") / system_id / dest.name
+        aside = run.set_aside / datetime.now().strftime("%Y%m%d-%H%M%S") / system_id / dest.relative_to(root)
         atomic_copy(dest, aside)
         atomic_copy(src, dest)
-        run.filed[str(dest)] = new
+        run.filed[str(dest)] = run.written[dest] = new
         return REPLACED, f"The file it replaced is kept in {aside.parent}."
     atomic_copy(src, dest)
-    run.filed[str(dest)] = new
+    run.filed[str(dest)] = run.written[dest] = new
     return FILED, ""
 
 
 # Worst first: a file with two destinations gets one row.
-_WORST = (FAILED, KEPT, REPLACED, FILED, SAME)
+_WORST = (FAILED, KEPT, REPLACED, FILED, SAME, UNNEEDED)
 
 
 def _place_file(item: dict, pack, run: Pass) -> dict:
@@ -107,7 +111,7 @@ def _place_file(item: dict, pack, run: Pass) -> dict:
             results.append((FAILED, reason, dest))
             continue
         try:
-            results.append((*_write(item["path"], dest, pack.id, item["file"] in run.replace, run), dest))
+            results.append((*_write(item["path"], dest, root, pack.id, item["file"] in run.replace, run), dest))
         except OSError as e:
             log.warning("bios folder: %s could not be written", dest, exc_info=True)
             results.append((FAILED, f"{dest} could not be written: {e.strerror or e}.", dest))
@@ -160,15 +164,26 @@ def _place_switch_firmware(name: str, items: list[dict], run: Pass) -> dict:
 
 def place_all(found: list[dict], run: Pass, installing=lambda system_id: None) -> list[dict]:
     """A row per recognised file. `installing(system_id)` is told before a
-    firmware install, which can take minutes."""
+    firmware install, which can take minutes, and `installing("")` after it."""
     rows, ncas = [], {}
     for item in found:
+        if item["hit"].get("kind") == "nca":
+            ncas.setdefault(_firmware_name(item), []).append(item)
+    # What the player chose goes first: the others find its place taken. Firmwares
+    # before files: a game that starts puts the look off, and files already in
+    # place would not be announced.
+    if ncas:
+        installing("switch")
+        rows += [_place_switch_firmware(name, ncas[name], run)
+                 for name in sorted(ncas, key=lambda name: name not in run.replace)]
+        installing("")
+    for item in sorted(found, key=lambda i: (i["hit"].get("kind") != "pup", i["file"] not in run.replace)):
         hit = item["hit"]
         kind = hit.get("kind")
         pack = run.pack_for(hit["system"])
         if kind == "nca":
-            ncas.setdefault(_firmware_name(item), []).append(item)
-        elif kind == "unneeded":
+            continue
+        if kind == "unneeded":
             rows.append(_row(item, None, {"outcome": UNNEEDED, "reason": hit["reason"]}))
         elif pack is None:
             rows.append(_row(item, run.packs.get(hit["system"]), {"outcome": WAITING, "reason": ""}))
@@ -176,10 +191,8 @@ def place_all(found: list[dict], run: Pass, installing=lambda system_id: None) -
             installing(pack.id)
             rows.append(_row(item, pack, _install_firmware(
                 {"PS3UPDAT.PUP": item["path"]}, pack, item["file"] in run.replace, run)))
+            installing("")
         else:
             rows.append(_row(item, pack, _place_file(item, pack, run)))
-    if ncas:
-        installing("switch")
-        rows += [_place_switch_firmware(name, items, run) for name, items in ncas.items()]
     return rows
 

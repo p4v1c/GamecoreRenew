@@ -26,7 +26,8 @@ log = logging.getLogger(__name__)
 
 # Two looks that agree mean the copy is over: 5 to 10 s after the last byte.
 POLL_S = 5.0
-RETRY_FAILED_S = 600.0
+RETRY_FAILED_S = 600.0          # then twice as long each time: a damaged file stays damaged
+MAX_DOUBLINGS = 5
 
 README_TEXT = """GameCore: BIOS, firmware and key files
 =======================================
@@ -135,10 +136,11 @@ def look(files: list, live: set[str]) -> list[dict]:
     def installing(system_id: str) -> None:
         global _installing
         _installing = system_id         # first: from here on launch_blocker() refuses its games
-        if _game_on():
+        if system_id and _game_on():
             raise GameOn
-        run.redo = interrupted == system_id
-        atomic_write_json(_state_file(), {**state, "signature": "", "installing": system_id, "run": _RUN})
+        run.redo = bool(system_id) and interrupted == system_id
+        atomic_write_json(_state_file(), {**state, "filed": run.filed, "signature": "",
+                                          "installing": system_id, "run": _RUN})
 
     try:
         found, rows = intake.recognise(folder, files, work, place.declared_zips(packs))
@@ -174,6 +176,7 @@ class Watcher:
     def __init__(self) -> None:
         self._previous: str | None = None
         self._looked_at = 0.0
+        self._retries = 0
         self._first = True
         self.news: list[dict] = []      # held until a screen is there to show it
 
@@ -181,10 +184,10 @@ class Watcher:
         if _chosen or signature != state.get("signature"):
             return True
         rows = state.get("rows", [])
-        if self._first and any(r.get("outcome") in (place.FILED, place.SAME) and r.get("dest")
+        if self._first and any(r.get("outcome") in (place.FILED, place.REPLACED, place.SAME) and r.get("dest")
                                and not Path(r["dest"]).exists() for r in rows):
             return True                 # an emulator removed with its data came back
-        return (time.monotonic() - self._looked_at > RETRY_FAILED_S
+        return (time.monotonic() - self._looked_at > RETRY_FAILED_S * 2 ** self._retries
                 and any(r.get("outcome") == place.FAILED for r in rows))
 
     def poll(self) -> None:
@@ -206,6 +209,8 @@ class Watcher:
                 rows = look(files, live)
             except GameOn:
                 return
+        same = signature == state.get("signature")
+        self._retries = min(self._retries + 1, MAX_DOUBLINGS) if same else 0
         self._first, self._looked_at = False, time.monotonic()
         self.news.append(_news(rows, state.get("rows", [])))
 

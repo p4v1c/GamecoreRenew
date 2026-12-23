@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import zipfile
 from pathlib import Path, PurePosixPath
 
 KNOWN: dict[str, dict] = json.loads(
@@ -38,11 +39,12 @@ JUNK_EXT = {".txt", ".nfo", ".diz", ".md", ".url", ".htm", ".html", ".pdf", ".jp
 JUNK_NAMES = {"thumbs.db", ".ds_store", "desktop.ini"}
 UNSUPPORTED_ARCHIVES = {b"7z\xbc\xaf\x27\x1c": "7z", b"Rar!\x1a\x07": "rar"}
 
-_PROD_KEYS = re.compile(r"^\s*(header_key|master_key_[0-9a-f]{2}|aes_kek_generation_source)\s*=\s*[0-9a-f]{32,64}\s*$",
+# [ \t] and not \s: \s crosses lines, and a file of empty lines then takes hours.
+_PROD_KEYS = re.compile(r"^[ \t]*(header_key|master_key_[0-9a-f]{2}|aes_kek_generation_source)[ \t]*=[ \t]*[0-9a-f]{32,64}[ \t]*$",
                         re.IGNORECASE | re.MULTILINE)
 _TITLE_KEY = re.compile(r"^[0-9a-f]{32}\s*=\s*[0-9a-f]{32}$", re.IGNORECASE)
 _WIIU_KEY = re.compile(r"^[0-9a-f]{32}\s*(#.*)?$", re.IGNORECASE)
-_3DS_KEYS = re.compile(r"^\s*(slot0x[0-9a-f]{2}key[xyn]|generatorconstant)\s*=", re.IGNORECASE | re.MULTILINE)
+_3DS_KEYS = re.compile(r"^[ \t]*(slot0x[0-9a-f]{2}key[xyn]|generatorconstant)[ \t]*=", re.IGNORECASE | re.MULTILINE)
 _3DS_FILES = {"boot9.bin", "boot9_prot.bin", "boot11.bin"}
 # `<id>.nca`, `<id>.cnmt.nca`, or a folder of that name holding `00`: dumps come both ways.
 _NCA = re.compile(r"(?:.*/)?([0-9a-f]{32})(?:\.cnmt)?\.nca(?:/00)?", re.IGNORECASE)
@@ -84,7 +86,7 @@ def _unneeded(system: str, label: str, reason: str) -> dict:
     return _hit(system, [], label, kind="unneeded", reason=reason)
 
 
-def _by_text(text: str) -> dict | None:
+def _by_text(name: str, text: str) -> dict | None:
     if _PROD_KEYS.search(text):
         return _hit("switch", ["prod.keys"], "Switch console keys")
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
@@ -93,7 +95,8 @@ def _by_text(text: str) -> dict | None:
     if _3DS_KEYS.search(text):
         return _unneeded("azahar", "3DS keys", _3DS_REASON)
     keys = [ln for ln in lines if not ln.startswith("#")]
-    if keys and all(_WIIU_KEY.match(ln) for ln in keys):
+    # Any md5 or PS3 disc key looks like one: the name has to say it.
+    if keys and "keys" in name and all(_WIIU_KEY.match(ln) for ln in keys):
         return _hit("cemu", ["keys.txt"], "Wii U title keys")
     return None
 
@@ -176,11 +179,12 @@ def identify(rel: str, path: Path, size: int, declared_zips: dict[str, tuple[str
         return _unneeded("rpcs3", "PlayStation 3 module", _PS3_PIECE)
     if nca_id(rel):
         return _hit("switch", [], "Switch firmware", kind="nca")
-    if head.startswith(b"PK") and (zip_ := declared_zips.get(PurePosixPath(rel).name.lower())):
+    zip_ = declared_zips.get(PurePosixPath(rel).name.lower())
+    if zip_ and zipfile.is_zipfile(path):       # it looks for the end: half a copy has none
         return _hit(zip_[0], [zip_[1]], f"Arcade BIOS set {PurePosixPath(zip_[1]).name}")
     if size <= TEXT_MAX and b"\0" not in head:
         try:
-            if hit := _by_text(path.read_text(encoding="utf-8-sig")):
+            if hit := _by_text(PurePosixPath(rel).name.lower(), path.read_text(encoding="utf-8-sig")):
                 return hit
         except UnicodeDecodeError:
             pass
