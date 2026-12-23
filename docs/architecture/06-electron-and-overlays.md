@@ -271,8 +271,9 @@ one comes, with the buttons that try again.
   take everything, and friends would hear themselves. `share-sound.js` adds one
   PipeWire input while a screen is shared, links every program to it once a
   second, Discord's own processes left out, and `guest-preload.js` adds it to
-  what Discord captures. The voice still goes through the microphone. Without
-  PipeWire, the screen goes without sound.
+  what Discord captures. The voice still goes through the microphone; a console
+  that has none does not get this input instead. Without PipeWire, the screen goes
+  without sound.
 - **○ is Escape, △ is Enter, □ is a right click** (a person's volume in a call
   is only in that menu). Finishing a message on the virtual keyboard sends it.
   The keyboard opens when the box itself was clicked: Discord moves the focus

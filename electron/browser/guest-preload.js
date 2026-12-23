@@ -69,8 +69,18 @@ function withSound(media, SOUND) {
   const capture = media.getDisplayMedia.bind(media)
   const list = media.enumerateDevices.bind(media)
   const find = async () => (await list()).find(d => d.kind === 'audioinput' && d.label === SOUND)
-  // Not offered as a microphone.
-  media.enumerateDevices = async () => (await list()).filter(d => d.label !== SOUND)
+  const ask = media.getUserMedia.bind(media)
+  // Not offered as a microphone. With no other one, "Default" is that input too,
+  // and the voice would send the game a second time.
+  const isInput = d => d.kind === 'audioinput'
+  media.enumerateDevices = async () => {
+    const rest = (await list()).filter(d => d.label !== SOUND)
+    return rest.some(d => isInput(d) && d.deviceId !== 'default') ? rest : rest.filter(d => !isInput(d))
+  }
+  media.getUserMedia = async (wanted) => {
+    if (wanted?.audio && !(await media.enumerateDevices()).some(isInput)) throw new DOMException('Requested device not found', 'NotFoundError')
+    return ask(wanted)
+  }
   media.getDisplayMedia = async (wanted = {}) => {
     const stream = await capture(wanted)
     if (!wanted.audio || stream.getAudioTracks().length) return stream
@@ -79,7 +89,7 @@ function withSound(media, SOUND) {
       let input = await find()
       for (let i = 0; !input && i < 10; i++) { await new Promise(done => setTimeout(done, 100)); input = await find() }
       if (!input) return stream
-      const sound = await media.getUserMedia({ audio: { deviceId: { exact: input.deviceId }, channelCount: 2,
+      const sound = await ask({ audio: { deviceId: { exact: input.deviceId }, channelCount: 2,
         echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
       sound.getAudioTracks().forEach(track => stream.addTrack(track))
     } catch (error) { console.warn('[gamecore] shared without sound:', error) }

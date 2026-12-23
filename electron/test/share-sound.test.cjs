@@ -5,6 +5,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const vm = require('node:vm')
 
 const { SOURCE, plan } = require('../browser/share-sound.js')
 
@@ -47,4 +48,23 @@ test('it is ready once both ends exist, and heard while something listens', () =
 test('the page looks for the input by the name it is given', () => {
   const preload = fs.readFileSync(path.join(__dirname, '../browser/guest-preload.js'), 'utf8')
   assert.ok(preload.includes(`'${SOURCE}'`))
+})
+
+test('on a console without a microphone, the shared sound does not become one', async () => {
+  let inPage
+  const context = vm.createContext({ location: { hostname: 'discord.com' }, document: {}, setTimeout, addEventListener() {},
+    require: () => ({ ipcRenderer: { on() {} }, webFrame: { executeJavaScript: (code) => { inPage = code } } }) })
+  context.window = context.top = context
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../browser/guest-preload.js'), 'utf8'), context)
+
+  const input = (deviceId, label) => ({ kind: 'audioinput', deviceId, label })
+  let devices = [input('default', 'Default'), input('a1', SOURCE)]
+  const mediaDevices = { getDisplayMedia: async () => {}, enumerateDevices: async () => devices, getUserMedia: async () => 'opened' }
+  vm.runInNewContext(inPage, { navigator: { mediaDevices }, setTimeout, DOMException, console })
+  assert.equal((await mediaDevices.enumerateDevices()).length, 0, '"Default" is that same input')
+  await assert.rejects(mediaDevices.getUserMedia({ audio: true }), { name: 'NotFoundError' })
+
+  devices = [...devices, input('b2', 'Headset')]
+  assert.deepEqual((await mediaDevices.enumerateDevices()).map((d) => d.label), ['Default', 'Headset'])
+  assert.equal(await mediaDevices.getUserMedia({ audio: true }), 'opened')
 })
