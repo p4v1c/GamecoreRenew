@@ -44,6 +44,10 @@ if [[ -z "${GAMECORE_DATA:-}" ]]; then
   GAMECORE_DATA="$(_data_root_from_backend_unit)"
 fi
 GAMECORE_DATA="${GAMECORE_DATA:-$GAMECORE_PATH}"
+# 0 when GameCore is an application and not the PC's console. From the same
+# unit; a box installed before the setting has none, and is a console.
+CONSOLE_MODE="${GAMECORE_CONSOLE_MODE:-$(systemctl show gamecore-backend.service -p Environment --value 2>/dev/null \
+  | tr ' ' '\n' | sed -n 's/^GAMECORE_CONSOLE_MODE=//p' || true)}"
 
 # Privileged entry points must be prepared before this release can replace code.
 UPDATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -451,8 +455,11 @@ for helper in gamecore-session gamecore-session-select gamecore-xsetup gamecore-
   cmp -s "$GAMECORE_PATH/install/bin/$helper" "/usr/local/bin/$helper" \
     || fail "session migration left an outdated $helper"
 done
-[[ -f /usr/share/xsessions/gamecore.desktop ]] || fail "session entry was not installed"
-echo "[update] Console helpers updated; the selected boot session is unchanged."
+# As an application (CONSOLE_MODE=0) GameCore has no session of its own.
+if [[ "$CONSOLE_MODE" != 0 ]]; then
+  [[ -f /usr/share/xsessions/gamecore.desktop ]] || fail "session entry was not installed"
+fi
+echo "[update] Console helpers updated; how this PC starts is unchanged."
 
 # The addon CLI lives in /usr/local/bin — a path root controls, so that an
 # addon's install.sh cannot rewrite the tool that runs it — and only
@@ -510,13 +517,15 @@ PYEOF
 # found on the reference box ran `sudo systemctl is-active`, which needs no
 # root and is not covered by the NOPASSWD rule, so every click failed two sudo
 # authentications and walked pam_faillock closer to locking the user's account.
+_launcher=gamecore-launcher
+[[ "$CONSOLE_MODE" == 0 ]] && _launcher=gamecore-app
 for _d in "$HOME/Desktop/GameCore.desktop" "$HOME/Bureau/GameCore.desktop"; do
   [[ -f "$_d" ]] || continue
-  if ! grep -q "^Exec=${GAMECORE_PATH}/install/bin/gamecore-launcher" "$_d"; then
+  if ! grep -q "^Exec=${GAMECORE_PATH}/install/bin/${_launcher}" "$_d"; then
     echo "[update] NOTE: $_d does not run the shipped launcher."
     echo "[update]       It points at: $(grep -m1 '^Exec=' "$_d" | cut -d= -f2-)"
     echo "[update]       An update cannot rewrite a file outside ${GAMECORE_PATH}. Fix with:"
-    echo "[update]         sed -i 's|^Exec=.*|Exec=${GAMECORE_PATH}/install/bin/gamecore-launcher|' \\"
+    echo "[update]         sed -i 's|^Exec=.*|Exec=${GAMECORE_PATH}/install/bin/${_launcher}|' \\"
     echo "[update]           '$_d'"
   fi
 done
@@ -564,6 +573,11 @@ expected_cmds="$(grep -rhoE 'NOPASSWD: *[^"]*' \
                  | tr ',' '\n' \
                  | grep -oE '/[a-zA-Z0-9/._-]+' \
                  | sort -u)"
+# Granted to a console only: an application neither switches the session nor
+# drops the governor, and was never meant to have them.
+if [[ "$CONSOLE_MODE" == 0 ]]; then
+  expected_cmds="$(grep -vE '/(gamecore-session-select|cpupower)$' <<<"$expected_cmds")"
+fi
 
 missing_rules=""
 while IFS= read -r cmd; do
