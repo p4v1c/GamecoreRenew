@@ -81,7 +81,8 @@ branch and one PR per phase**.
   without a session: `POST /api/auth/login` (cookie `gc_session`, HttpOnly,
   Secure, SameSite=Lax, 30 days), `GET /api/auth/verify` (200 + `X-GC-User` /
   302 to `/login?next=…` / 401 — consumed by Caddy's `forward_auth`),
-  `POST /api/auth/logout`.
+  `POST /api/auth/logout`. A body above 16 KB is refused with 413 and not read
+  further: a phone without the password could fill the box's memory with one.
 - `POST /api/auth/change-password` (bumps `generation`, killing every session) is
   **behind** `forward_auth`: the old broad `/api/auth/*` exemption published it
   to the whole LAN. On a box with no password it answers 503 — it changes a

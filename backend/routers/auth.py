@@ -7,11 +7,12 @@ them: it is reachable only with a session already in hand. The TV (loopback)
 never calls any of this — the core enforces nothing on its own routes.
 """
 import asyncio
+import json
 import logging
 import socket
 from urllib.parse import quote
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from ..services import auth
@@ -44,6 +45,23 @@ async def _refusal(ip: str, password: str) -> JSONResponse | None:
     return None
 
 
+# Passwords, never more. Unbounded, a phone without one could fill the box's memory.
+_MAX_BODY = 16 * 1024
+
+
+async def _body(request: Request) -> dict:
+    """The JSON sent, {} when it is not any. 413 past `_MAX_BODY`, the rest unread."""
+    raw = b""
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > _MAX_BODY:
+            raise HTTPException(413, "Request too large")
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError):
+        return {}
+
+
 def _client_ip(request: Request) -> str:
     # The backend only listens on loopback, so a non-loopback peer is
     # impossible; when the peer is Caddy, X-Forwarded-For carries the real
@@ -70,10 +88,7 @@ def _set_session(resp: Response) -> None:
 async def login(request: Request):
     if not auth.is_configured():
         return JSONResponse({"ok": False, "error": "auth_not_configured"}, status_code=503)
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+    body = await _body(request)
     refused = await _refusal(_client_ip(request), str(body.get("password", "")))
     if refused:
         return refused
@@ -164,10 +179,7 @@ def logout():
 
 @router.post("/change-password")
 async def change_password(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
+    body = await _body(request)
     current, new = str(body.get("current", "")), str(body.get("new", ""))
     if not new:
         return JSONResponse({"ok": False, "error": "empty_password"}, status_code=400)
