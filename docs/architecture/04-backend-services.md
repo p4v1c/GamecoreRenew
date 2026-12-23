@@ -368,7 +368,7 @@ Offline and exact. Nothing here guesses from a filename.
 | `_psp_read(rom, inner)` / `_psp_sfo(rom)` | pulls a file **out of the ISO** via `iso9660` |
 | `_gc_wii_id(rom)` | 6-char game ID from a GameCube/Wii image header |
 | `_playstation_serial(rom)` | PS1/PS2 serial (`SLUS-20946`) from `SYSTEM.CNF` inside the image |
-| `extract_icon(system_id, rom, dest)` | writes the embedded icon, or `None` |
+| `extract_icon(system_id, rom, dest)` | writes the embedded icon, or `None`; a file above 16 MB is not read |
 | `get_title(system_id, rom)` | real title from embedded metadata — why PS3 folders show a name, not `BLES01234` |
 | `disc_id(system_id, rom)` | `(kind, id)` for an exact online lookup, e.g. `("wii", "GALE01")` |
 
@@ -377,7 +377,7 @@ Offline and exact. Nothing here guesses from a filename.
 `class Iso9660` with `open(path)` (classmethod, autodetects the sector layout,
 returns `None` for a non-ISO such as a compressed `.cso`), `_sector`,
 `_read_extent`, `_entries` and `read_file("PSP_GAME/ICON0.PNG")`
-(case-insensitive). Supports `with` via `__enter__`/`__exit__` — use it, the
+(case-insensitive), 16 MB at most. Supports `with` via `__enter__`/`__exit__` — use it, the
 factory only closes the handle on its own failure paths.
 
 ## `scraper.py` — the network tier
@@ -608,7 +608,7 @@ gamemedia does for free the day the credentials appear or the quota resets.
 ## `sfo.py`
 
 `parse_bytes(d)` and `parse(path)` — PARAM.SFO key/value table, `{}` on any
-error. Same binary format on PS3, PS4 and PSP. The addons repo has its own
+error, above 256 keys or for a value above 64 KB. Same binary format on PS3, PS4 and PSP. The addons repo has its own
 copy in `shared/py/`; this one additionally exposes `parse_bytes()` for data
 already in memory.
 
