@@ -207,14 +207,14 @@ def mapping_forget(body: ForgetBody):
 async def mapping_events(websocket: WebSocket):
     """Push every press on the pad being mapped, as an SDL token.
 
-    The origin check is the same one `main.py` applies to `/ws`, repeated
+    The check is the same one `main.py` applies to `/ws`, repeated
     rather than shared because a WebSocket does not pass through the HTTP
     middleware — a page we do not serve must not be able to watch the owner's
     controller, which is a keylogger with extra steps.
     """
-    from ..main import _origin_ok
+    from ..main import _host_ok, _origin_ok
 
-    if not _origin_ok(websocket.headers):
+    if not (_host_ok(websocket.headers) and _origin_ok(websocket.headers)):
         await websocket.close(code=1008)          # policy violation
         return
 

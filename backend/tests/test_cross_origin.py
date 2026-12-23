@@ -131,10 +131,11 @@ def test_a_name_pointed_at_this_box_is_not_the_interface(client, method, path):
     assert client.request(method, path, headers=REBOUND).status_code == 403
 
 
-def test_the_web_socket_refuses_a_name_pointed_at_this_box(client):
+@pytest.mark.parametrize("path", ["/ws", "/api/ws/controllers/mapping"])
+def test_the_web_sockets_refuse_a_name_pointed_at_this_box(client, path):
     from starlette.websockets import WebSocketDisconnect
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/ws", headers=REBOUND):
+        with client.websocket_connect(path, headers=REBOUND):
             pass
 
 
