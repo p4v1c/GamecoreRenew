@@ -27,6 +27,27 @@
       "*.zip"
     ]
   },
+  "bios": {
+    "dir": "@FLATPAK_CONFIG@/melonDS",
+    "nativeDir": "@HOME@/.config/melonDS",
+    "files": [
+      {
+        "file": "bios7.bin",
+        "required": false,
+        "note": "Nintendo DS ARM7 BIOS. For the DS menu, where local multiplayer and DS Download Play start. All three files are needed; games play alone without them."
+      },
+      {
+        "file": "bios9.bin",
+        "required": false,
+        "note": "Nintendo DS ARM9 BIOS. For the DS menu, where local multiplayer and DS Download Play start. All three files are needed; games play alone without them."
+      },
+      {
+        "file": "firmware.bin",
+        "required": false,
+        "note": "Firmware of a DS or DS Lite (256 KB; iQue DS 512 KB). The 128 KB one of a DSi or a 3DS has no DS menu. For the DS menu, where local multiplayer and DS Download Play start. All three files are needed; games play alone without them."
+      }
+    ]
+  },
   "config": {
     "dest": "@FLATPAK_CONFIG@/melonDS",
     "nativeDest": "@HOME@/.config/melonDS"

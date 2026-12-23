@@ -92,7 +92,7 @@ by `scripts/check-catalog.py`, which CI runs before anything else. Required:
 | `config` | `install-emu-configs.sh` | where `seed/` is deployed. A seed may carry `@HOME@`, `@GAMECORE_PATH@` and `@GAMECORE_DATA@`, replaced at deploy time (`backend/services/configgen/seed.py`) |
 | `controllers` | `backend/services/configgen/` | which binding strategy `generator.py` implements |
 | `scraper` `overlay` | covers, bezel identification | metadata. An emulator pack must have `scraper.launchbox`, the console's name in the LaunchBox database. `scraper.steamStore: true` (PC packs only) adds the minimum spec from the Steam store, see [gamemedia](04-backend-services.md#gamemedia--screenscraper--launchbox) |
-| `bios` | `backend/services/bios.py` | which system files the OWNER must supply, so the UI can answer "absent / wrong md5 / conforming" instead of a black screen |
+| `bios` | `backend/services/bios.py` | which system files the OWNER must supply, so the UI can answer "absent / wrong md5 / conforming" instead of a black screen. `md5` may be a list, `anyFile` takes any image of `minSize` bytes, `nativeDir` is the folder of a native binary, `firmware` a folder that must not be empty |
 | `perGame` | `backend/services/pergame.py` | whether per-game settings are supported, and the strategy |
 | `profileSaves` | `backend/services/profile_saves.py` | how each profile's saves are kept apart; absent = shared by every profile ([below](#profilesaves--saves-per-profile)) |
 | `localMedia` | `backend/services/local_media.py` | how covers/titles are read out of the dumps themselves (PARAM.SFO, disc headers) |
@@ -308,6 +308,21 @@ ran in v1.0.0, and Mario Kart 8 rewrote a v3.0.4 save in the old format. So
 `dlc.json` first, when absent, at install and before each launch. Title ids
 come from the ticket names in each NSP (`<rights id>.tik`), no decryption;
 a game with two updates, or an NSP without a ticket, is left to Ryujinx.
+
+### Hooks for the files a player drops
+
+[`services/bios_folder/`](04-backend-services.md#bios_folder--files-dropped-in-one-folder-filed-by-content)
+writes files; what an emulator needs beyond that is in its `generator.py`:
+
+| Pack | Hook | What |
+|---|---|---|
+| `rpcs3` | `install_firmware` → `catalog/rpcs3/firmware.py` | `rpcs3 --headless --installfw`, with no display so no window can wait for a click. Exit code 0 proves nothing: `dev_flash` does |
+| `switch` | `install_firmware` → `catalog/switch/firmware.py` | every `<id>.nca` checked against its SHA-256, then `registered` swapped whole |
+| `melonds` | `prepare_launch` | names bios7, bios9 and firmware in `melonDS.toml`, and turns the external BIOS on once all three are there. A path the owner set stays |
+| `pcsx2` | `prepare_launch` | names a BIOS that is there when the one in `PCSX2.ini` is not |
+
+`install_firmware(files, *, home, replace)` returns `(outcome, reason)`; `files`
+maps a name (a content id for the Switch) to a path that is only read.
 
 ### Switch: Eden's saves copied into Ryujinx
 
@@ -621,7 +636,7 @@ not in a table in `backend/services/`.
 
 ```mermaid
 flowchart TB
-    wiz["installer-gui (PyInstaller binary)<br/>emulators · apps · addons · API keys"]
+    wiz["installer-gui (PyInstaller binary)<br/>emulators · apps · addons · BIOS files · API keys"]
     conf["/tmp/gamecore-install-*.conf<br/>0600, deleted when the wizard closes"]
     arch["install/arch.sh --unattended<br/>packages · user · services · SDDM · Caddy"]
     prov["scripts/gamecore-provider.py<br/>--kind emulator|app --select …"]

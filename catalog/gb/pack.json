@@ -29,6 +29,22 @@
       "*.zip"
     ]
   },
+  "bios": {
+    "dir": "@FLATPAK_CONFIG@/mgba",
+    "nativeDir": "@HOME@/.config/mgba",
+    "files": [
+      {
+        "file": "gb_bios.bin",
+        "required": false,
+        "note": "Game Boy boot ROM: the logo at power-on. mGBA plays without it, with its own replacement."
+      },
+      {
+        "file": "sgb_bios.bin",
+        "required": false,
+        "note": "Super Game Boy boot ROM. mGBA plays without it, with its own replacement."
+      }
+    ]
+  },
   "overlay": {
     "wmClass": {
       "linux": [

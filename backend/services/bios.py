@@ -17,8 +17,8 @@ are different phone calls. "Copy this file" and "the file you copied is not the
 one" send the owner to two different places.
 
 **Read-only, always.** The BIOS files on a box are the owner's own dumps. This
-module stats them and hashes them and does nothing else — no copy, no move, no
-rename, no repair. Nothing here, or anywhere else in the project, ever says
+module stats them and hashes them and does nothing else: filing what the player
+drops is `services/bios_folder/`. Nothing here, or anywhere else in the project, ever says
 where to obtain one.
 
 **A required file is not the same as a useful one.** `required` comes from the
@@ -33,6 +33,7 @@ import hashlib
 import logging
 from pathlib import Path
 
+from . import paths
 from .catalog import load_catalog
 
 log = logging.getLogger(__name__)
@@ -75,13 +76,14 @@ def _md5(path: Path) -> str:
 def _entry(spec: dict, directory: Path, *, hash_files: bool) -> dict:
     name = spec["file"]
     path = directory / name
-    expected = spec.get("md5", "")
+    # A list when a console has several good dumps.
+    accepted = [spec["md5"]] if isinstance(spec.get("md5"), str) else spec.get("md5", [])
     row = {
         "file": name,
         "path": str(path),
         "required": spec["required"],
         "note": spec["note"],
-        "expected_md5": expected,
+        "expected_md5": " or ".join(accepted),
         "actual_md5": "",
         "verified": False,
         "status": ABSENT,
@@ -89,12 +91,12 @@ def _entry(spec: dict, directory: Path, *, hash_files: bool) -> dict:
     if not path.is_file():
         return row
     row["status"] = OK
-    if expected and hash_files:
+    if accepted and hash_files:
         actual = _md5(path)
         if not actual:
             return row                       # unreadable: present, unverified
         row["verified"] = True
-        if actual != expected:
+        if actual not in accepted:
             row["status"] = MISMATCH
             row["actual_md5"] = actual
     return row
@@ -107,10 +109,12 @@ def _any_file_entry(spec: dict, directory: Path) -> dict:
     names none and the only honest answer is whether the directory holds
     anything. Top level only, matching what `[BIOS] SearchDirectory` reads: a
     dump filed away in a subfolder is not a dump DuckStation will find, and
-    reporting it as installed would be worse than reporting nothing.
+    reporting it as installed would be worse than reporting nothing. `minSize`
+    keeps the emulator's own small files (PCSX2's .nvm) from passing for one.
     """
     try:
-        found = any(p.is_file() for p in directory.iterdir())
+        found = any(p.is_file() and p.stat().st_size >= spec.get("minSize", 0)
+                    for p in directory.iterdir())
     except OSError:
         found = False
     return {
@@ -126,6 +130,28 @@ def _any_file_entry(spec: dict, directory: Path) -> dict:
     }
 
 
+def _firmware_entry(spec: dict, folder: Path) -> dict:
+    """A firmware the emulator holds as a folder of files: there, or empty."""
+    try:
+        found = any(folder.iterdir())
+    except OSError:
+        found = False
+    return {"file": spec["label"], "path": str(folder), "required": spec["required"],
+            "note": spec["note"], "expected_md5": "", "actual_md5": "", "verified": False,
+            "status": OK if found else ABSENT}
+
+
+def directory(pack, home: Path) -> Path:
+    """Where this pack's system files go on this box."""
+    spec = pack.data["bios"]
+    native = spec.get("nativeDir")
+    if native:
+        from .configgen import launches_flatpak
+        if not launches_flatpak(pack):
+            return pack.expand(native, home)
+    return pack.expand(spec["dir"], home)
+
+
 def check_pack(pack, home: Path | None = None, *, hash_files: bool = True) -> dict | None:
     """One system's BIOS report, or None if the pack declares no `bios`.
 
@@ -137,12 +163,14 @@ def check_pack(pack, home: Path | None = None, *, hash_files: bool = True) -> di
     if not bios:
         return None
     home = home or Path.home()
-    directory = pack.expand(bios["dir"], home)
+    folder = directory(pack, home)
 
-    files = [_entry(spec, directory, hash_files=hash_files)
+    files = [_entry(spec, folder, hash_files=hash_files)
              for spec in bios.get("files", [])]
     if any_spec := bios.get("anyFile"):
-        files.append(_any_file_entry(any_spec, directory))
+        files.append(_any_file_entry(any_spec, folder))
+    if firmware := bios.get("firmware"):
+        files.append(_firmware_entry(firmware, pack.expand(firmware["dir"], home)))
 
     required = [f for f in files if f["required"]]
     status = max((f["status"] for f in required), key=_SEVERITY.get, default=OK)
@@ -151,7 +179,7 @@ def check_pack(pack, home: Path | None = None, *, hash_files: bool = True) -> di
         "label": pack.data["label"],
         "platform": pack.data["platform"],
         "color": pack.data["color"],
-        "dir": str(directory),
+        "dir": str(folder),
         "status": status,
         "files": files,
     }
@@ -242,12 +270,10 @@ def launch_blocker(system_id: str, home: Path | None = None, *,
         for f in missing:
             where = (f"no image in {f['path']}" if f.get("any_file")
                      else f"{f['file']} is missing — expected at {f['path']}")
-            # The pack's own note, not a generic "copy it there". Not every
-            # missing file is copied: RPCS3's firmware is installed by RPCS3
-            # from a PUP, and telling the owner to drop `liblv2.sprx` into
-            # dev_flash is advice that cannot work.
+            # The pack's own note says what the file is.
             parts.append(f"{where}. {f['note']}")
-        return f"{label} cannot start: " + " ".join(parts)
+        return (f"{label} cannot start: " + " ".join(parts)
+                + f" Copy your file into {paths.bios_dir()}: GameCore puts it in its place.")
     except Exception:
         log.exception("bios: refusal message for %r failed", system_id)
         return ""

@@ -323,3 +323,12 @@ def prepare_launch(*, rom_path, home, exec_path: str, exec_args: str,
     if not copied:
         return {}
     return {"notice": f"Copied {copied} Switch save{'s' * (copied > 1)} from Eden."}
+
+
+def install_firmware(files: dict, *, home, replace: bool) -> tuple[str, str]:
+    """Called by services/bios_folder/ with every piece of a dropped firmware."""
+    from backend.services import configgen
+    from backend.services.catalog import load_catalog
+
+    return _sibling("firmware").install(
+        files, configgen.resolve_config_dir(load_catalog()["switch"], home), replace)

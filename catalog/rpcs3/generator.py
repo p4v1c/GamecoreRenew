@@ -157,3 +157,20 @@ def prepare_launch(*, rom_path, home, exec_path: str, exec_args: str,
                               exec_args=exec_args, pack_dir=Path(__file__).resolve().parent,
                               deadline=deadline)
     return {"notice": report.get("notice")}
+
+
+def install_firmware(files: dict, *, home, replace: bool) -> tuple[str, str]:
+    """Called by services/bios_folder/ with the PS3UPDAT.PUP its owner dropped."""
+    import importlib.util
+    from pathlib import Path
+
+    from backend.services import configgen
+    from backend.services.catalog import load_catalog
+
+    spec = importlib.util.spec_from_file_location(
+        "gamecore_rpcs3_firmware", Path(__file__).resolve().parent / "firmware.py")
+    firmware = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(firmware)
+    pack = load_catalog()["rpcs3"]
+    return firmware.install(files["PS3UPDAT.PUP"], app_id=pack.app_id, replace=replace,
+                            config_dir=configgen.resolve_config_dir(pack, home))

@@ -175,8 +175,10 @@ def test_a_seed_that_names_a_bios_file_has_it_declared():
         seed = directory / "seed"
         if not seed.is_dir():
             continue
-        declared = {e["file"] for e in
-                    ((_load(directory).get("bios") or {}).get("files") or [])}
+        bios = _load(directory).get("bios") or {}
+        if "anyFile" in bios:
+            continue        # its generator names the image that is there (pcsx2)
+        declared = {e["file"] for e in bios.get("files") or []}
         for f in sorted(seed.rglob("*")):
             if not f.is_file():
                 continue

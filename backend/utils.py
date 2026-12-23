@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import threading
 from pathlib import Path
 
@@ -116,6 +117,18 @@ def atomic_write_bytes(p: Path, data: bytes) -> None:
     try:
         tmp.write_bytes(data)
         _publish(tmp, p)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def atomic_copy(src: Path, dest: Path) -> None:
+    """`src` at `dest`, whole or not at all: same temp-and-replace."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _beside(dest)
+    try:
+        shutil.copyfile(src, tmp)
+        _publish(tmp, dest)
     except OSError:
         tmp.unlink(missing_ok=True)
         raise

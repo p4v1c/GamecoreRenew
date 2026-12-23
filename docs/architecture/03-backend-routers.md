@@ -408,6 +408,11 @@ Every row carries `installed`; Settings → BIOS lists only the installed ones,
 as one row each with the file detail of the selected one beside it
 (`frontend/src/settings/bios.js`).
 
+| Route | |
+|---|---|
+| `GET /bios/folder` | `{path, rows, installing}`: the folder files are dropped in and, per file, what became of it ([outcomes](04-backend-services.md#bios_folder--files-dropped-in-one-folder-filed-by-content)) |
+| `POST /bios/folder/use` `{file}` | put a `kept` file in place of the one there, at the next look (seconds). 404 when that file is not `kept` |
+
 ### `pergame.py` — per-game settings from the sofa
 
 `GET /pergame/{system_id}`, `POST /pergame/{system_id}/profile`,
