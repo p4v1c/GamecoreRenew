@@ -149,3 +149,29 @@ def test_the_ds_menu_is_asked_for_only_with_a_firmware_that_has_one(tmp_path, mo
     assert booted == []
     launcher.orchestrate(2, "/roms/game.nds", lambda: True, menu=True)
     assert booted == [1, 2]
+
+
+def test_a_slow_answer_never_leaves_the_windows_as_they_opened(monkeypatch):
+    """melonDS answers late while a second game loads: one timeout ended the
+    set-up before the windows were laid out."""
+    answers = iter([launcher.atspi.AtspiError("timed out"), {1: "one"}, {1: "one", 2: "two"}])
+
+    def frames(_address):
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def no_menu_bar(*_a):
+        raise launcher.atspi.AtspiError("timed out")
+
+    tiled, booted = [], []
+    monkeypatch.setattr(launcher.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(launcher.atspi, "bus_address", lambda: "bus")
+    monkeypatch.setattr(launcher, "_frames", frames)
+    monkeypatch.setattr(launcher, "add_instance", lambda *a: None)
+    monkeypatch.setattr(launcher, "hide_menu_bar", no_menu_bar)
+    monkeypatch.setattr(launcher, "boot_firmware", lambda frame, *_a: booted.append(frame))
+    monkeypatch.setattr(launcher, "tile", tiled.append)
+    launcher.orchestrate(2, "/roms/game.nds", lambda: True, menu=True)
+    assert booted == ["one", "two"] and tiled == [2]

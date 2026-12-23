@@ -191,11 +191,16 @@ def orchestrate(players: int, rom: str, alive, menu: bool) -> None:
     _wait(lambda: _frames(address).get(1), APP_TIMEOUT, "melonDS to start", alive)
     for player in range(2, players + 1):
         add_instance(address, player, rom, alive)
-    frames = _frames(address)
-    for player in range(1, players + 1) if menu else ():
-        boot_firmware(frames[player], player, alive)
+    if menu:
+        frames = _wait(lambda: len(f := _frames(address)) >= players and f,
+                       INSTANCE_TIMEOUT, "every player's window", alive)
+        for player in range(1, players + 1):
+            boot_firmware(frames[player], player, alive)
     for player in range(1, players + 1):
-        hide_menu_bar(address, player, alive)
+        try:
+            hide_menu_bar(address, player, alive)
+        except atspi.AtspiError as e:       # it answers late: the layout matters more
+            log.warning("player %d: menu bar left: %s", player, e)
     tile(players)
 
 
@@ -225,6 +230,8 @@ def main(argv: list[str]) -> int:
         log.info("all %d players started", players)
     except Exception:
         log.exception("multiplayer setup stopped; the players started so far keep playing")
+        if proc.poll() is None:
+            tile(players)
     mice = threading.Thread(target=_route_mice, args=(players, proc), daemon=True)
     mice.start()
     code = proc.wait()

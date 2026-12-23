@@ -463,6 +463,14 @@ def test_a_flatpak_emulator_is_asked_through_its_window(manager, signals, monkey
     asyncio.run(scenario())
 
 
+def test_a_flatpak_behind_a_launcher_is_recognised():
+    """melonDS with several players was cut like a program that is no Flatpak:
+    its window was never asked, and the last save of each player was lost."""
+    session = pm.Session(exec_path="/usr/bin/python3", launch_args=[
+        "launcher.py", "--players", "2", "--", "flatpak", "run", "--env=A=1", "net.kuribo64.melonDS", "/r/a.nds"])
+    assert pm.ProcessManager._flatpak_app_id(session) == "net.kuribo64.melonDS"
+
+
 def test_the_settings_are_as_they_were_when_the_game_was_closed(tmp_path, monkeypatch):
     """Snes9x writes back the keys it read at its start, without those of a pad
     plugged in since."""

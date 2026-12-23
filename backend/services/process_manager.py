@@ -894,6 +894,8 @@ class ProcessManager:
         args = target.launch_args
         if "--app-id" in args[:-1]:
             return args[args.index("--app-id") + 1]
+        if "flatpak" in args:       # melonDS's multiplayer launcher: `launcher.py … -- flatpak run …`
+            return flatpak_app_id(" ".join(args[args.index("flatpak") + 1:]))
         return ""
 
     async def _flatpak_kill(self, target: Session) -> None:
