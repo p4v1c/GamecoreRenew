@@ -137,15 +137,16 @@ wv.addEventListener('did-fail-load', e => {
 })
 
 // ---------- alert() and confirm() ----------
-// The page stands still until `answer` is called with true (OK) or false.
-let answer = null
-window.gcbAsk = (text, choice) => new Promise((done) => {
-  answer = done
-  askEl.querySelector('p').textContent = text
-  askEl.classList.toggle('choice', choice)
+// The page stands still until `done` is called with true (OK) or false. A frame of
+// another site can ask at the same time: each is answered in turn.
+const asks = []
+window.gcbAsk = (text, choice) => new Promise((done) => { if (asks.push({ text, choice, done }) === 1) showAsk() })
+function showAsk() {
+  askEl.querySelector('p').textContent = asks[0].text
+  askEl.classList.toggle('choice', asks[0].choice)
   askEl.showPopover()
-})
-function reply(ok) { askEl.hidePopover(); answer(ok); answer = null }
+}
+function reply(ok) { askEl.hidePopover(); asks.shift().done(ok); if (asks.length) showAsk() }
 
 // ---------- manette ----------
 const prev = []
@@ -161,7 +162,7 @@ const dz = v => Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD)
 
 function onPress(b) {
   lastActive = performance.now()
-  if (answer) { if (b === B.X || b === B.O) reply(b === B.X); return }
+  if (asks.length) { if (b === B.X || b === B.O) reply(b === B.X); return }
   if (kb.isOpen) {
     if (b === B.X) kb.press()
     else if (b === B.O) kb.press('cancel')

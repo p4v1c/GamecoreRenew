@@ -49,6 +49,19 @@ test('a page that asks something is answered with the pad, and the press goes no
   assert.ok(!sent.includes('mouseDown'), 'the page would take it for a click')
 })
 
+test('a page and a frame of another site that ask at once are both answered', async () => {
+  const { ask, asked, down, up } = rig()
+  const first = ask('From the page', false), second = ask('From the frame', true)
+  assert.equal(asked(), 'From the page')
+  down(CROSS)
+  assert.equal(await first, true, 'never answered, a page stands still for good')
+  up(CROSS)
+  assert.equal(asked(), 'From the frame')
+  down(CIRCLE)
+  assert.equal(await second, false)
+  assert.ok(!asked())
+})
+
 test('a press in a captcha does not bring the keyboard, wherever the page puts the focus next', async () => {
   for (const mode of ['', '?discord=1']) {
     const { kb, page, field, down, up, landOn, later } = rig(mode)
