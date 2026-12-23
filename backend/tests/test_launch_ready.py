@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,6 +64,7 @@ def test_a_new_file_per_run_is_found_by_its_pattern(tmp_path):
     """Ryujinx starts Ryujinx_<version>_<date>.log on every launch."""
     old = tmp_path / "Ryujinx_1_a.log"
     old.write_text("SurfaceFlinger CreateLayerFromId: Creating layer 1\n")
+    os.utime(old, (1, 1))       # the disk's clock may give both files the same time
     cur = _cursor(tmp_path / "Ryujinx_*.log", "SurfaceFlinger CreateLayerFromId")
     assert not cur.found()
     new = tmp_path / "Ryujinx_1_b.log"
@@ -70,6 +72,16 @@ def test_a_new_file_per_run_is_found_by_its_pattern(tmp_path):
     assert not cur.found()
     with new.open("a") as f:
         f.write("SurfaceFlinger CreateLayerFromId: Creating layer 1\n")
+    assert cur.found()
+
+
+def test_a_bracket_in_a_folder_is_no_wildcard(tmp_path):
+    """`ports/Uncharted [PC]`: the log was never found, and the cover stayed on a
+    running game until its ceiling."""
+    folder = tmp_path / "Uncharted [PC]"
+    folder.mkdir()
+    cur = _cursor(folder / "run_*.log")
+    (folder / "run_1.log").write_text("READY\n")
     assert cur.found()
 
 

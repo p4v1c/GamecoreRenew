@@ -105,14 +105,19 @@ class Watch:
     cursor: _LogCursor | None = field(default=None)
 
 
+def _logs(pattern: str) -> list[str]:
+    """`*` is a wildcard; a `[` is a folder's name, like `Uncharted [PC]`."""
+    return glob.glob(pattern.replace("[", "[[]"))
+
+
 def _newest(pattern: str) -> str | None:
-    found = [p for p in glob.glob(pattern) if os.path.isfile(p)]
+    found = [p for p in _logs(pattern) if os.path.isfile(p)]
     return max(found, key=os.path.getmtime) if found else None
 
 
 def _snapshot(pattern: str) -> dict[str, tuple[int, int]]:
     out = {}
-    for p in glob.glob(pattern):
+    for p in _logs(pattern):
         try:
             st = os.stat(p)
             out[p] = (st.st_ino, st.st_size)
