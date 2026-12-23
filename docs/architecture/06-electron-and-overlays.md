@@ -221,7 +221,8 @@ preload: the page it belongs to refuses the drag there, once the cursor enters.
 `permissions.js` answers every permission request, in every mode. Electron
 grants them all when nobody does, the microphone and the camera included. A page
 gets fullscreen, pointer lock, protected video, writing to the clipboard and
-storage, and nothing else.
+storage, and nothing else. It also keeps the pages of the internet off this box's
+own services ([SECURITY](../SECURITY.md)).
 
 `links.js` opens a link that asks for a new window in the same view, since a pad
 cannot change windows. It has to follow a press, within 5 s, and one press opens

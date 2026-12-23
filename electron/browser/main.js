@@ -28,6 +28,7 @@ app.whenReady().then(() => {
   web.setUserAgent(app.userAgentFallback)
   let pressed = () => false     // in Discord, just now
   permissions.guard(web, discord?.isDiscord, (url) => !!discord?.isDiscord(url) && pressed())
+  permissions.keepOffLoopback(web)
   const win = new BrowserWindow({
     fullscreen: !process.env.GCB_WINDOWED,
     width: 1920, height: 1080,

@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { isDiscord } = require('../browser/discord.js')
-const { guard } = require('../browser/permissions.js')
+const { guard, keepOffLoopback } = require('../browser/permissions.js')
 
 const DISCORD = 'https://discord.com/channels/@me'
 const OTHER = 'https://example.org/'
@@ -54,4 +54,25 @@ test('the screen is captured by Discord itself, when the player has just asked',
     assert.ok(!asks('media', DISCORD, nothing), 'nobody pressed anything')
     assert.ok(!rig(isDiscord).asks('media', DISCORD, nothing), 'Discord open in the Browser')
   }
+})
+
+test('a page of the internet does not reach the services of this box, their own pages do', async () => {
+  const names = { 'evil.test': '203.0.113.7', 'points-here.test': '127.0.0.1', localhost: '::1', 'shop.test': '203.0.113.8' }
+  let ask
+  keepOffLoopback({
+    resolveHost: async (name) => ({ endpoints: [{ address: names[name] || name }] }),
+    webRequest: { onBeforeRequest: (_filter, fn) => { ask = fn } },
+  })
+  const cancelled = (page, method, url, resourceType = 'xhr') =>
+    new Promise((done) => ask({ url, method, resourceType, frame: { top: { url: page } } }, ({ cancel }) => done(!!cancel)))
+  const EVIL = 'http://evil.test/', ROMS = 'http://127.0.0.1:8770/api/roms/gba/upload'
+  for (const url of [ROMS, 'http://localhost:8770/', 'http://[::1]:8770/', 'http://0.0.0.0:8770/', 'http://2130706433:8770/',
+    'http://points-here.test:8770/', 'ws://127.0.0.1:8765/ws']) {
+    for (const method of ['GET', 'POST']) assert.ok(await cancelled(EVIL, method, url), `${method} ${url}`)
+  }
+  assert.ok(await cancelled(EVIL, 'POST', ROMS, 'mainFrame'), 'a form that sends itself')
+  assert.ok(await cancelled('http://points-here.test:8770/', 'POST', 'http://points-here.test:8770/x'), 'a name is not this box')
+  assert.ok(!await cancelled(EVIL, 'GET', 'http://127.0.0.1:8770/', 'mainFrame'), 'an address the player typed')
+  assert.ok(!await cancelled('http://127.0.0.1:8770/', 'POST', ROMS), 'the page of the ROM manager itself')
+  assert.ok(!await cancelled(EVIL, 'POST', 'http://shop.test/buy'), 'the rest of the web')
 })

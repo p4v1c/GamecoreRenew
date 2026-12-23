@@ -30,4 +30,27 @@ function guard(session, mayListen = () => false, mayShare = () => false) {
     allows(permission, origin, [details.mediaType], mayListen))
 }
 
-module.exports = { guard }
+const OWN_PAGE = /^http:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])[:/]/
+const LOOPBACK = /^(127\.|0\.0\.0\.0$|::1?$|::ffff:(127\.|0\.0\.0\.0$))/
+
+/**
+ * This box's own services (the addons, the backend) ask nothing of a caller from
+ * the box itself, so a page of the internet could overwrite a game or a save.
+ * Only their own pages reach them. An address the player goes to stays open.
+ */
+function keepOffLoopback(session) {
+  const refused = async ({ url, method, resourceType, frame }) => {
+    if (resourceType === 'mainFrame' && method === 'GET') return false
+    if (OWN_PAGE.test(frame?.top?.url)) return false
+    // Resolved: any name can point here.
+    const { endpoints } = await session.resolveHost(new URL(url).hostname.replace(/[[\]]/g, ''))
+    return endpoints.some(({ address }) => LOOPBACK.test(address))
+  }
+  // Plain ones only: none of these services speaks TLS on its own port.
+  session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'ws://*/*'] }, (request, answer) => {
+    // A name nobody knows, a frame gone meanwhile: the request fails by itself.
+    refused(request).then((cancel) => answer({ cancel }), () => answer({}))
+  })
+}
+
+module.exports = { guard, keepOffLoopback }
