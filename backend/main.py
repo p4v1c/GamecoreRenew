@@ -241,6 +241,13 @@ def _hostport(netloc: str, default_port: int) -> tuple[str, int]:
         return host, default_port
 
 
+def _host_ok(headers) -> bool:
+    """False for a page whose DNS name was pointed at this box: same-origin with
+    itself, it would write and read here. Caddy's clients come with Caddy's port."""
+    host, port = _hostport(headers.get("host", ""), 80)
+    return port != BACKEND_PORT or host in _LOOPBACK
+
+
 def _origin_ok(headers) -> bool:
     """False for a write driven by a page we are not serving."""
     if headers.get("sec-fetch-site") == "cross-site":
@@ -274,7 +281,8 @@ def _origin_ok(headers) -> bool:
 
 @app.middleware("http")
 async def cross_origin_guard(request: Request, call_next):
-    if request.method not in ("GET", "HEAD", "OPTIONS") and not _origin_ok(request.headers):
+    if not _host_ok(request.headers) or (request.method not in ("GET", "HEAD", "OPTIONS")
+                                         and not _origin_ok(request.headers)):
         return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
     return await call_next(request)
 
@@ -407,7 +415,7 @@ async def websocket_endpoint(websocket: WebSocket):
     # any browser on this box could open ws://127.0.0.1:8765/ws and read every
     # event the UI sees — what launched, what is installed, controller activity.
     # The HTTP middleware never sees this route; check the same rule here.
-    if not _origin_ok(websocket.headers):
+    if not (_host_ok(websocket.headers) and _origin_ok(websocket.headers)):
         await websocket.close(code=1008)   # policy violation
         return
     await ws.connect(websocket)

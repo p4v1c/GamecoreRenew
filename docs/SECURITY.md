@@ -142,6 +142,12 @@ things it deliberately is **not**:
 Requests with no `Origin` still pass: curl, the addon CLI and the install
 scripts have none, and a browser always attaches one to a cross-origin write.
 
+Same-origin is not enough on its own: a page can point its own DNS name at
+127.0.0.1 once it is loaded, and then its `Origin` and its `Host` agree. Every
+request and web socket that names the backend's own port under anything but
+`localhost`, `127.0.0.1` or `::1` is refused, reads included. LAN clients are not
+concerned: Caddy passes the name they used with its own port.
+
 ### `/ws` (`backend/main.py`)
 
 A WebSocket handshake is a GET and is **not subject to CORS at all**, so any page

@@ -122,6 +122,28 @@ def test_websocket_refuses_a_cross_origin_page(client):
             pass
 
 
+REBOUND = {"Host": f"evil.example:{BACKEND_PORT}", "Origin": f"http://evil.example:{BACKEND_PORT}"}
+
+
+@pytest.mark.parametrize("method,path", [("POST", "/api/games/kill"), ("GET", "/api/profiles")])
+def test_a_name_pointed_at_this_box_is_not_the_interface(client, method, path):
+    """DNS rebinding: the page is same-origin with itself, so it could also read the answer."""
+    assert client.request(method, path, headers=REBOUND).status_code == 403
+
+
+def test_the_web_socket_refuses_a_name_pointed_at_this_box(client):
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws", headers=REBOUND):
+            pass
+
+
+@pytest.mark.parametrize("host", [f"localhost:{BACKEND_PORT}", f"127.0.0.1:{BACKEND_PORT}",
+                                  f"[::1]:{BACKEND_PORT}", "192.168.1.20:8443", "gamecore.local:8443"])
+def test_the_box_and_a_lan_client_through_caddy_are_answered(host):
+    assert main._host_ok(Headers({"host": host}))
+
+
 def test_websocket_accepts_the_ui(client):
     # Host as well as Origin: TestClient defaults Host to "testserver", where
     # Electron sends the address it actually loaded.
