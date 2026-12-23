@@ -134,6 +134,17 @@ def test_a_round_trip_that_does_not_match_is_refused(tmp_path, monkeypatch):
     assert not src.with_suffix(".webp").exists()
 
 
+def test_a_drive_that_fills_up_costs_neither_picture(tmp_path, monkeypatch):
+    """The .webp is served first: half of one would hide the good original."""
+    src = _png(tmp_path / "game.png")
+
+    def full(*_args):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr("os.fsync", full)
+    assert cover_encode.to_webp(src) == src
+    assert [p.name for p in tmp_path.iterdir()] == ["game.png"]
+
+
 def test_an_unreadable_file_is_returned_untouched(tmp_path):
     """Every failure path keeps the caller's cover — the worst case is a PNG."""
     src = tmp_path / "truncated.png"

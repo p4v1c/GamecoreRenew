@@ -39,8 +39,11 @@ Pillow is imported optionally. It is the only new dependency this feature
 needs, and a box that somehow lacks it must degrade to "covers stay PNG"
 rather than fail to serve a library.
 """
+import io
 import logging
 from pathlib import Path
+
+from ..utils import atomic_write_bytes
 
 log = logging.getLogger(__name__)
 
@@ -77,11 +80,8 @@ def _same_pixels(a, b) -> bool:
     return a.convert("RGBA").tobytes() == b.convert("RGBA").tobytes()
 
 
-def _is_worth_it(src: Path, dest: Path) -> bool:
-    try:
-        return dest.stat().st_size < src.stat().st_size
-    except OSError:
-        return False
+def _is_worth_it(before: int, after: int) -> bool:
+    return after < before
 
 
 def to_webp(path: Path) -> Path:
@@ -106,23 +106,19 @@ def to_webp(path: Path) -> Path:
             # it would shift the colours in the browser, which is precisely the
             # "nothing degraded" promise this conversion is making.
             icc = im.info.get("icc_profile")
-            im.save(dest, "WEBP", icc_profile=icc, **_SAVE)
-
-        if not _is_worth_it(path, dest):
-            dest.unlink(missing_ok=True)
-            log.debug("cover_encode: %s is smaller as it is — kept", path.name)
-            return path
-
-        with Image.open(path) as before, Image.open(dest) as after:
-            before.load()
-            after.load()
-            if not _same_pixels(before, after):
-                dest.unlink(missing_ok=True)
-                log.warning("cover_encode: %s did not survive the round trip — "
-                            "kept as it is", path.name)
+            out = io.BytesIO()
+            im.save(out, "WEBP", icc_profile=icc, **_SAVE)
+            if not _is_worth_it(path.stat().st_size, out.tell()):
+                log.debug("cover_encode: %s is smaller as it is — kept", path.name)
                 return path
+            with Image.open(out) as after:
+                if not _same_pixels(im, after):
+                    log.warning("cover_encode: %s did not survive the round trip — "
+                                "kept as it is", path.name)
+                    return path
+        # Whole and on the disk before the original goes: the .webp is served first.
+        atomic_write_bytes(dest, out.getvalue())
     except Exception:
-        dest.unlink(missing_ok=True)
         log.debug("cover_encode: could not re-encode %s", path.name, exc_info=True)
         return path
 

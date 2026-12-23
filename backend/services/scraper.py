@@ -9,7 +9,7 @@ from urllib.parse import quote
 import httpx
 
 from ..config import THEGAMESDB_API_KEY
-from ..utils import TAG_RE
+from ..utils import TAG_RE, atomic_write_bytes
 from .paths import covers_dir
 
 COVERS_DIR = covers_dir()
@@ -223,7 +223,7 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
                         transient = True
                         continue
                     if r.status_code == 200:
-                        cached.write_bytes(r.content)
+                        await asyncio.to_thread(atomic_write_bytes, cached, r.content)
                         return str(cached)
                 except httpx.RequestError:
                     continue
@@ -278,7 +278,7 @@ async def fetch_cover(rom_path: str, system_id: str, dest: Path | None = None) -
                     if _is_transient(r.status_code):
                         transient = True
                     elif r.status_code == 200:
-                        cached.write_bytes(r.content)
+                        await asyncio.to_thread(atomic_write_bytes, cached, r.content)
                         return str(cached)
                 except httpx.RequestError:
                     continue
@@ -345,7 +345,7 @@ async def _fetch_tgdb_cover(name: str, system_id: str, dest: Path) -> str | None
             img_url = _TGDB_IMG_CDN + front["filename"]
             r = await client.get(img_url)
             if r.status_code == 200:
-                dest.write_bytes(r.content)
+                await asyncio.to_thread(atomic_write_bytes, dest, r.content)
                 return str(dest)
             if _is_transient(r.status_code):
                 raise Unreachable(f"TheGamesDB CDN answered {r.status_code}")
