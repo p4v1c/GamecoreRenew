@@ -45,7 +45,7 @@ are the auto-incremented tags.
 
 - Discord: you can share your screen in a call. Your friends see everything the
   console shows, the game included, and still do when Discord is behind the game.
-  Without the sound for now.
+  They hear the console too, and you through your microphone, but not themselves.
 
 - Before a system update to Plasma 6.8, take this update of GameCore: that Plasma
   has no KWin for X11, and games would be a black screen. GameCore now installs

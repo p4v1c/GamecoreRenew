@@ -4,6 +4,7 @@ const path = require('path')
 const links = require('./links.js')
 const permissions = require('./permissions.js')
 const pointer = require('./pointer.js')
+const { shareSound } = require('./share-sound.js')
 
 // Not in Electron's own error box: no pad closes it.
 process.on('uncaughtException', (error) => console.error('[browser] uncaught:', error))
@@ -37,7 +38,8 @@ app.whenReady().then(() => {
   if (process.env.GCB_DEBUG) win.webContents.on('console-message', (_e, _l, msg) => console.log('[host]', msg))
   const say = (text) => win.webContents.executeJavaScript(`toast(${JSON.stringify(text)}, 3000)`).catch(() => {})
   const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
-  discord?.shareScreen(web, { win, screen, desktopCapturer })
+  discord?.shareScreen(web, { win, screen, desktopCapturer,
+    startSound: shareSound(() => app.getAppMetrics().map((p) => p.pid)) })
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
     pointer.throughRouter(win.webContents, guest)

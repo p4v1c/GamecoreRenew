@@ -1,5 +1,5 @@
 // Tourne dans chaque page web : signale au navigateur quand un champ texte prend le focus.
-const { ipcRenderer } = require('electron')
+const { ipcRenderer, webFrame } = require('electron')
 // It runs in the page's frames too, for the drags below. The rest is the page's
 // only: host.js would take a frame's field for one of the page's.
 const tell = (...said) => { if (window.top === window) ipcRenderer.sendToHost(...said) }
@@ -57,4 +57,32 @@ refuseDrags(window)
 // would stay over the game once Discord is hidden.
 if (/(^|\.)discord\.com$/.test(location.hostname)) {
   addEventListener('click', e => { if (e.target.type === 'file') e.preventDefault() }, true)
+
+  // Discord asks for the sound of the screen it shares, and Chromium has none to
+  // give: it is an input of its own (share-sound.js), added here in the page's
+  // world. Must match SOURCE there. Without it, the screen goes without sound.
+  if (window.top === window) webFrame.executeJavaScript(`(${withSound})(navigator.mediaDevices, 'GameCore share')`)
+}
+
+function withSound(media, SOUND) {
+  if (!media || !media.getDisplayMedia) return
+  const capture = media.getDisplayMedia.bind(media)
+  const list = media.enumerateDevices.bind(media)
+  const find = async () => (await list()).find(d => d.kind === 'audioinput' && d.label === SOUND)
+  // Not offered as a microphone.
+  media.enumerateDevices = async () => (await list()).filter(d => d.label !== SOUND)
+  media.getDisplayMedia = async (wanted = {}) => {
+    const stream = await capture(wanted)
+    if (!wanted.audio || stream.getAudioTracks().length) return stream
+    try {
+      // Chromium hears of a new input a moment after it is there.
+      let input = await find()
+      for (let i = 0; !input && i < 10; i++) { await new Promise(done => setTimeout(done, 100)); input = await find() }
+      if (!input) return stream
+      const sound = await media.getUserMedia({ audio: { deviceId: { exact: input.deviceId }, channelCount: 2,
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      sound.getAudioTracks().forEach(track => stream.addTrack(track))
+    } catch (error) { console.warn('[gamecore] shared without sound:', error) }
+    return stream
+  }
 }

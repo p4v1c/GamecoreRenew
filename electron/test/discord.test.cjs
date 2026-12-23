@@ -107,11 +107,15 @@ test('sharing shows the whole screen the console plays on, without asking which'
   const session = { setDisplayMediaRequestHandler(fn) { this.asks = fn } }
   const win = { getBounds: () => 'the television' }
   const screen = { getDisplayMatching: (where) => ({ id: where === 'the television' ? 60 : 1 }) }
+  let sounds = 0
   let screens = Promise.resolve([{ id: 'screen:1:0', display_id: '1' }, { id: 'screen:2:0', display_id: '60' }])
-  shareScreen(session, { win, screen, desktopCapturer: { getSources: () => screens } })
-  const shared = () => new Promise((done) => session.asks({}, done))
+  shareScreen(session, { win, screen, desktopCapturer: { getSources: () => screens }, startSound: async () => { sounds++ } })
+  const shared = (request = {}) => new Promise((done) => session.asks(request, done))
 
   assert.equal((await shared()).video.id, 'screen:2:0')
+  assert.equal(sounds, 0, 'the sound is only prepared for a page that wants it')
+  await shared({ audioRequested: true })
+  assert.equal(sounds, 1)
   screens = Promise.resolve([{ id: 'screen:0:0', display_id: '' }])
   assert.equal((await shared()).video.id, 'screen:0:0', 'one that does not say which it is')
   for (const none of [Promise.resolve([]), Promise.reject(new Error('Failed to get sources.'))]) {

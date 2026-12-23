@@ -1,0 +1,50 @@
+'use strict'
+// Which programs are heard in a shared screen. The real thing needs PipeWire;
+// this checks what is decided from its list. Run with `npm test` from electron/.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const { SOURCE, plan } = require('../browser/share-sound.js')
+
+const object = (type, id, props, info = {}) => ({ id, type: `PipeWire:Interface:${type}`, info: { ...info, props } })
+const node = (id, props) => object('Node', id, props)
+const port = (id, on, direction, channel) => object('Port', id, { 'node.id': on, 'audio.channel': channel }, { direction })
+const link = (from, to, fromNode) => object('Link', 900 + from, {}, { 'output-port-id': from, 'input-port-id': to, 'output-node-id': fromNode })
+const playing = (id, client) => node(id, { 'media.class': 'Stream/Output/Audio', 'client.id': client })
+
+const TAP = [
+  node(1, { 'node.name': 'gamecore-share-takes', 'media.class': 'Stream/Input/Audio' }), port(11, 1, 'input', 'FL'), port(12, 1, 'input', 'FR'),
+  node(2, { 'node.name': 'gamecore-share', 'media.class': 'Audio/Source' }), port(21, 2, 'output', 'FL'),
+]
+const DISCORD = new Set([500, 501])
+
+test('every program that plays is heard, except Discord itself', () => {
+  const objects = [...TAP,
+    object('Client', 70, { 'application.process.id': 40 }), playing(3, 70), port(31, 3, 'output', 'FL'), port(32, 3, 'output', 'FR'),
+    object('Client', 71, { 'application.process.id': '501' }), playing(4, 71), port(41, 4, 'output', 'FL'), port(42, 4, 'output', 'FR'),
+    node(5, { 'media.class': 'Audio/Source' }), port(51, 5, 'output', 'FL')]
+  assert.deepEqual(plan(objects, DISCORD).links, [[31, 11], [32, 12]], 'neither the call nor a microphone')
+  const linked = [...objects, link(31, 11, 3)]
+  assert.deepEqual(plan(linked, DISCORD).links, [[32, 12]], 'what is linked already is left alone')
+})
+
+test('one channel goes to both sides, and surround keeps its sides', () => {
+  const mono = [...TAP, playing(3, 70), port(31, 3, 'output', 'MONO')]
+  assert.deepEqual(plan(mono, DISCORD).links, [[31, 11], [31, 12]])
+  const surround = [...TAP, playing(3, 70), port(33, 3, 'output', 'FC'), port(34, 3, 'output', 'RL'), port(35, 3, 'output', 'SR')]
+  assert.deepEqual(plan(surround, DISCORD).links, [[33, 11], [33, 12], [34, 11], [35, 12]])
+})
+
+test('it is ready once both ends exist, and heard while something listens', () => {
+  assert.equal(plan([], DISCORD).ready, false)
+  assert.equal(plan(TAP, DISCORD).ready, true)
+  assert.equal(plan(TAP, DISCORD).heard, false)
+  assert.equal(plan([...TAP, link(21, 99, 2)], DISCORD).heard, true)
+})
+
+test('the page looks for the input by the name it is given', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '../browser/guest-preload.js'), 'utf8')
+  assert.ok(preload.includes(`'${SOURCE}'`))
+})
