@@ -25,7 +25,7 @@ export function createLibrary(sdk, {tabs, cards, chips, Icon, Footer, Details}) 
       return html`<div className="jl-empty"><b>This console isn’t answering.</b><p>Its game list couldn’t be read.</p>
         <button type="button" className="jl-play" data-nav="retry" onClick=${onRetry}>Try again</button></div>`
     }
-    if (loading) return html`<div className="jl-empty" role="status"><b>On ouvre ${label}.</b></div>`
+    if (loading) return html`<div className="jl-empty" role="status"><b>Opening ${label}.</b></div>`
     if (!shown.length) {
       return html`<div className="jl-empty">
         <b>${favOnly ? 'No favourites on this console.' : search ? 'No game found.' : 'No games here yet.'}</b>
