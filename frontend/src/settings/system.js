@@ -146,7 +146,7 @@ export const createSystemPage = (sdk, Rows) => {
       sdk.api.update.check()
         .then((r) => {
           setUpdate(r)
-          setMsg(r.update_available ? `v${r.latest} is available.` : 'This box is up to date.')
+          setMsg(r.update_available ? `${versionLabel(r.latest)} is available.` : 'This box is up to date.')
         })
         .catch(() => setMsg('Could not reach GitHub.'))
         .finally(() => setBusy(''))
