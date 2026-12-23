@@ -323,6 +323,6 @@ sequenceDiagram
     el->>el: destroyOverlayWindow()
 ```
 
-The whole feature is disabled when `WAYLAND_DISPLAY` is set
-(`_WAYLAND_SESSION`), silently. A dev machine on Wayland will never reproduce
-an overlay bug.
+On a Wayland desktop this works through XWayland. As an application
+(`GAMECORE_CONSOLE_MODE=0`) the monitor asks for fullscreen instead of
+`force_rect()`: the screen is the desktop's, with its own size and panels.

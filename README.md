@@ -605,9 +605,9 @@ The core only exposes the registry (`GET /api/addons`) and a WebSocket relay
 Overlays are decorative frames displayed on top of the emulator window.  
 They fill the black bars that appear on 4:3 and other non-16:9 systems.
 
-> Overlays only work on **X11 sessions** (the installer uses KDE Plasma on X11).  
-> On Wayland dev environments, overlays are silently skipped. This includes the
-> in-game measurement below — there is no capture path on Wayland.
+> Overlays follow X11 windows. On a Wayland desktop that is every emulator
+> running through XWayland, which is how GameCore starts them; a native Wayland
+> window gets no bezel.
 
 ### One bezel per game
 

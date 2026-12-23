@@ -210,10 +210,9 @@ Ryujinx was uninstalled: turn the Switch back on in Settings.
 
 ## Display
 
-**Overlays are X11-only.**
-`_WAYLAND_SESSION` disables the feature when `WAYLAND_DISPLAY` is set —
-silently, by design. A dev machine on Wayland will never reproduce an overlay
-bug.
+**Overlays follow X11 windows, XWayland's included.**
+`WAYLAND_DISPLAY` says what the desktop is, not what the emulator is: it is set
+in the application's own environment on Plasma, where every window is XWayland's.
 
 **Leave fullscreen with a ClientMessage, not a property write.**
 EWMH reserves `_NET_WM_STATE` for the window manager once a window is mapped.

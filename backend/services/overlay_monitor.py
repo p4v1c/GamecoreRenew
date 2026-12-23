@@ -10,7 +10,6 @@ Protocol (stdio JSON-lines):
   stdout → {"event": "error",         "message": "..."}
 """
 import json
-import os
 import sys
 import time
 import threading
@@ -30,11 +29,8 @@ try:
 except Exception as _e:                                       # pragma: no cover
     print(f"[overlay-monitor] no capture support: {_e}", file=sys.stderr)
     _measurement = None
+from backend import config                                       # noqa: E402  (stdlib only)
 from backend.services.wm_class import class_matches             # noqa: E402  (stdlib only)
-
-# On Wayland sessions, X11 window detection won't work unless the app runs under XWayland.
-# The overlay feature is fully functional on X11/kiosk environments (openbox, etc.).
-_WAYLAND_SESSION = OS == "Linux" and bool(os.environ.get("WAYLAND_DISPLAY"))
 
 # ── Platform imports ──────────────────────────────────────────────────────────
 if OS == "Linux":
@@ -124,27 +120,27 @@ class X11Manager:
                 print(f"[overlay-monitor] dump_windows: {e}", file=sys.stderr)
         return out
 
-    def force_rect(self, wid: int, x: int, y: int, w: int, h: int) -> None:
+    def set_fullscreen(self, wid: int, on: bool) -> None:
         win = self._display.create_resource_object("window", wid)
-        # Leave fullscreen the way EWMH asks a client to: a ClientMessage on
-        # the root. The old path wrote _NET_WM_STATE onto the window itself,
-        # which does drop fullscreen on KWin — but only by clearing every
-        # state at once, _NET_WM_STATE_ABOVE included, and it leaves the WM's
-        # own bookkeeping out of step (further state requests on that window
-        # are then ignored). Nothing obliges a WM to honour a direct write at
-        # all, the property belonging to the WM once the window is mapped.
+        # The way EWMH asks a client to: a ClientMessage on the root. Writing
+        # _NET_WM_STATE onto the window clears every state at once, ABOVE
+        # included, and the WM then ignores later requests on that window.
         net_wm_state      = self._display.intern_atom("_NET_WM_STATE")
         net_wm_fullscreen = self._display.intern_atom("_NET_WM_STATE_FULLSCREEN")
         self._root.send_event(
             protocol.event.ClientMessage(
                 window=win, client_type=net_wm_state,
-                #     0 = _NET_WM_STATE_REMOVE, then the state to drop,
-                #     0 = no second state, 1 = request comes from an application
-                data=(32, [0, net_wm_fullscreen, 0, 1, 0]),
+                # _NET_WM_STATE_ADD or _REMOVE, the state, no second state,
+                # 1 = request comes from an application
+                data=(32, [int(on), net_wm_fullscreen, 0, 1, 0]),
             ),
             event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask,
         )
         self._display.sync()
+
+    def force_rect(self, wid: int, x: int, y: int, w: int, h: int) -> None:
+        win = self._display.create_resource_object("window", wid)
+        self.set_fullscreen(wid, False)
         # Remove window decorations via Motif hints
         motif_atom = self._display.intern_atom("_MOTIF_WM_HINTS")
         win.change_property(motif_atom, motif_atom, 32, [2, 0, 0, 0, 0])
@@ -207,9 +203,7 @@ class OverlayMonitor:
         self._stop   = threading.Event()
         self._thread: threading.Thread | None = None
 
-        if _WAYLAND_SESSION:
-            self._mgr = None  # overlay unsupported on Wayland-native sessions
-        elif OS == "Linux" and _XLIB_OK:
+        if OS == "Linux" and _XLIB_OK:
             self._mgr = X11Manager()
         else:
             self._mgr = None
@@ -233,12 +227,7 @@ class OverlayMonitor:
 
     def _run(self, system_id: str, cfg: dict) -> None:
         if not self._mgr:
-            if _WAYLAND_SESSION:
-                # Silently skip on Wayland — overlay works on X11/kiosk sessions only
-                emit({"event": "window:closed", "system_id": system_id,
-                      "reason": "wayland-unsupported"})
-            else:
-                emit_error(f"Window manager unavailable on {OS}")
+            emit_error(f"Window manager unavailable on {OS}")
             return
 
         rect    = cfg["window_rect"]
@@ -281,10 +270,16 @@ class OverlayMonitor:
             emit({"event": "window:closed", "system_id": system_id,
                   "reason": "several-windows"})
             return
+        after = rect
         try:
             before = self._mgr.get_rect(wid)
             emit({"event": "debug", "msg": f"before force_rect: {before}"})
-            self._mgr.force_rect(wid, rect["x"], rect["y"], rect["w"], rect["h"])
+            if config.CONSOLE_MODE:
+                self._mgr.force_rect(wid, rect["x"], rect["y"], rect["w"], rect["h"])
+            else:
+                # Out of fullscreen, the desktop's panel shows through the hole;
+                # and window_rect is the console's 1080p, not this screen's size.
+                self._mgr.set_fullscreen(wid, True)
             time.sleep(0.2)
             after = self._mgr.get_rect(wid)
             emit({"event": "debug", "msg": f"after force_rect: {after}"})
@@ -302,7 +297,10 @@ class OverlayMonitor:
         # Only when the backend asked: once an answer is cached for this
         # system and ratio there is nothing left to learn, and reading 8 MB
         # off the X server twice per launch for it would be pure cost.
-        if cfg.get("measure"):
+        # As an application, only on a screen of window_rect's size: the answer
+        # is kept in its units.
+        if cfg.get("measure") and (config.CONSOLE_MODE or
+                                   (after["w"], after["h"]) == (rect["w"], rect["h"])):
             self._measure(system_id, wid, rect, cfg.get("announced") or hole)
 
         # ── Maintenance loop — reforce if window moves/resizes ────────────────
@@ -321,7 +319,7 @@ class OverlayMonitor:
                 return
 
             try:
-                current = self._mgr.get_rect(wid)
+                current = self._mgr.get_rect(wid) if config.CONSOLE_MODE else rect
                 if (current["x"] != rect["x"] or current["y"] != rect["y"] or
                         current["w"] != rect["w"] or current["h"] != rect["h"]):
                     self._mgr.force_rect(

@@ -32,8 +32,7 @@ by the ratio that was announced. A box therefore captures once per system per
 ratio and then stops looking; and if the artwork is later replaced by one with
 a different hole, the key changes and the stale answer is not reused.
 
-X11 only, like the rest of the overlay stack. There is no capture path on a
-Wayland session and this module is never reached there.
+X11 only, like the rest of the overlay stack, XWayland included.
 """
 from __future__ import annotations
 

@@ -804,7 +804,10 @@ and put back in fullscreen; several are raised as they are, since fullscreen
 on one of them covered the screen with a single DS screen. `raise_class()`
 raises a window that belongs to no session, which is Discord's.
 
-`_WAYLAND_SESSION` disables the whole module when `WAYLAND_DISPLAY` is set.
+As an application (`GAMECORE_CONSOLE_MODE=0`) `set_fullscreen(wid, True)` takes
+the place of `force_rect()`: out of fullscreen the desktop's panel shows through
+the hole, and `window_rect` is the console's 1080p. The game is then measured
+only on a screen of that size.
 
 ## `fullscreen_enforcer.py`
 

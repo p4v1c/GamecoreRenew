@@ -5,14 +5,17 @@ one object per line, flushed. Nothing else enforces that — a stray `print()`, 
 missing flush, or an object spread over two lines and the bezel silently stops
 following the emulator's window, on a box, with no error anywhere.
 
-X11 is not exercised here. What is exercised is the protocol, and the two
-degraded paths a box actually hits: a Wayland session, and python-xlib absent.
+X11 is not exercised here. What is exercised is the protocol, and the degraded
+path: python-xlib absent.
 """
 from __future__ import annotations
 
+import importlib
 import json
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -51,22 +54,24 @@ def test_emit_error_is_a_normal_event_not_a_stderr_write(capsys):
 
 # ── the degraded paths ─────────────────────────────────────────────────────
 
-def test_a_wayland_session_leaves_the_monitor_without_a_manager(monkeypatch):
-    """Overlays are X11-only. On a Wayland session the monitor must construct
-    and do nothing, not raise — the kiosk still has to start."""
-    monkeypatch.setattr(om, "_WAYLAND_SESSION", True)
-    assert om.OverlayMonitor()._mgr is None
+def test_a_plasma_wayland_desktop_still_gets_its_bezel(monkeypatch):
+    """As an application, GameCore inherits WAYLAND_DISPLAY from Plasma, while
+    the shell and the emulators are X11 clients of XWayland like anywhere."""
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    module = importlib.reload(om)
+    monkeypatch.setattr(module, "_XLIB_OK", True)
+    monkeypatch.setattr(module, "X11Manager", lambda: "x11")
+    assert module.OverlayMonitor()._mgr == "x11"
 
 
 def test_without_python_xlib_it_also_constructs(monkeypatch):
-    monkeypatch.setattr(om, "_WAYLAND_SESSION", False)
     monkeypatch.setattr(om, "_XLIB_OK", False)
     assert om.OverlayMonitor()._mgr is None
 
 
 def test_stopping_a_monitor_that_never_started_is_not_an_error(monkeypatch):
     """`main.js` sends `quit` on shutdown regardless of whether a game ran."""
-    monkeypatch.setattr(om, "_WAYLAND_SESSION", True)
+    monkeypatch.setattr(om, "_XLIB_OK", False)
     mon = om.OverlayMonitor()
     mon.stop()
     mon.stop()
@@ -116,7 +121,7 @@ def lit(w, h, box):
 
 
 def _monitor(monkeypatch, mgr):
-    monkeypatch.setattr(om, "_WAYLAND_SESSION", True)   # no real display wanted
+    monkeypatch.setattr(om, "_XLIB_OK", False)   # no real display wanted
     mon = om.OverlayMonitor()
     mon._mgr = mgr
     # The samples are 1 s and 2.5 s apart in production; a test must not be.
@@ -188,7 +193,7 @@ def test_a_game_that_ends_during_the_wait_stops_the_capture(monkeypatch, capsys)
     """`_stop.wait` returning True is the game already over. Reading 8 MB off
     a window that is being torn down is how the monitor outlives the emulator."""
     mgr = FakeManager(lit(20, 20, DRAWN), lit(20, 20, DRAWN))
-    monkeypatch.setattr(om, "_WAYLAND_SESSION", True)
+    monkeypatch.setattr(om, "_XLIB_OK", False)
     mon = om.OverlayMonitor()
     mon._mgr = mgr
     monkeypatch.setattr(mon._stop, "wait", lambda _s: True)
@@ -254,3 +259,44 @@ def test_a_resumed_multi_window_game_is_never_forced_into_the_bezel(monkeypatch,
     assert mgr.forced == 0
     assert events[-1]["reason"] == "several-windows"
     assert not any(e["event"] == "window:ready" for e in events)
+
+
+# ── as an application ──────────────────────────────────────────────────────
+
+class DesktopManager(WatchedManager):
+    """A game fullscreen on a 1440p desktop, closed after two looks."""
+
+    def __init__(self):
+        super().__init__(siblings_after=99)
+        self.asked = []
+        self.looks = 0
+
+    def set_fullscreen(self, wid, on):
+        self.asked.append(on)
+
+    def force_rect(self, wid, x, y, w, h):
+        self.asked.append((x, y, w, h))
+
+    def get_rect(self, wid):
+        return {"x": 0, "y": 0, "w": 40, "h": 40}
+
+    def window_exists(self, wid):
+        self.looks += 1
+        return self.looks < 3
+
+
+@pytest.mark.parametrize("console", [False, True])
+def test_only_a_console_takes_the_game_out_of_fullscreen(monkeypatch, capsys, console):
+    """Out of fullscreen on a desktop, the panel shows through the bezel's hole
+    and the game keeps the console's 1080p, whatever the screen."""
+    monkeypatch.setattr(om.config, "CONSOLE_MODE", console)
+    monkeypatch.setattr(om.time, "sleep", lambda _s: None)
+    mgr = DesktopManager()
+    mon = _monitor(monkeypatch, mgr)
+    monkeypatch.setattr(mon, "_measure", lambda *a: mgr.asked.append("measure"))
+    mon._run("mgba", {"window_rect": RECT, "wm_class": {"linux": ["mGBA"]}, "measure": True})
+    events = [json.loads(line)["event"] for line in capsys.readouterr().out.splitlines()]
+    assert "window:ready" in events and "error" not in events
+    forced = tuple(RECT.values())
+    # A hole measured on another size of window is not in window_rect's units.
+    assert mgr.asked == ([forced, "measure", forced, forced] if console else [True])

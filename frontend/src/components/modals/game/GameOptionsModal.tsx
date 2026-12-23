@@ -229,8 +229,7 @@ export default function GameOptionsModal({ systemId, rom, title, onClose }: {
       )}
 
       <div style={{ fontSize: 14.5, color: DIM, marginTop: 18, lineHeight: 1.5 }}>
-        Applies at the next launch. Overlays need an X11 session; on Wayland
-        they are skipped.
+        Applies at the next launch.
       </div>
     </Overlay>
   )
