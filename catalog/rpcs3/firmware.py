@@ -27,7 +27,7 @@ def _pup_version(pup: Path) -> str:
     with pup.open("rb") as fh:
         try:
             magic, _package, _image, count, header, data = _HEADER.unpack(fh.read(_HEADER.size))
-            if not magic.startswith(b"SCEUF") or header + data != pup.stat().st_size or count > 100:
+            if not magic.startswith(b"SCEUF") or header + data > pup.stat().st_size or count > 100:
                 raise ValueError
             for _ in range(count):
                 entry, offset, size, _pad = _ENTRY.unpack(fh.read(_ENTRY.size))

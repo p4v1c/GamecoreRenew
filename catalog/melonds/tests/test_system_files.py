@@ -52,3 +52,24 @@ def test_what_the_owner_set_stays(tmp_path):
     off = toml.read_text().replace("ExternalBIOSEnable = true", "ExternalBIOSEnable = false")
     toml.write_text(off)
     assert not generator.use_system_files(toml, folder) and toml.read_text() == off
+
+
+def test_a_dsi_file_added_later_does_not_switch_the_external_bios_back_on(tmp_path):
+    folder, toml = _box(tmp_path)
+    for name in ("bios7.bin", "bios9.bin", "firmware.bin"):
+        (folder / name).write_bytes(b"x")
+    generator.use_system_files(toml, folder)
+    toml.write_text(toml.read_text().replace("ExternalBIOSEnable = true", "ExternalBIOSEnable = false"))
+    (folder / "dsi_bios7.bin").write_bytes(b"7")
+    assert generator.use_system_files(toml, folder)
+    conf = tomllib.loads(toml.read_text())
+    assert conf["DSi"]["BIOS7Path"] and conf["Emu"]["ExternalBIOSEnable"] is False
+
+
+def test_a_path_the_owner_wrote_in_single_quotes_stays(tmp_path):
+    folder, toml = _box(tmp_path)
+    mine = tmp_path / "mine.bin"
+    mine.write_bytes(b"m")
+    (folder / "firmware.bin").write_bytes(b"x")
+    toml.write_text(SEED.replace('FirmwarePath = ""', f"FirmwarePath = '{mine}'", 1))
+    assert not generator.use_system_files(toml, folder)

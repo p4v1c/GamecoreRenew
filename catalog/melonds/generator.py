@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 from backend.services.configgen.helpers.base import atomic_write, backup
@@ -251,19 +252,20 @@ def use_system_files(toml: Path, folder: Path) -> bool:
     nothing, and after, switching it off is the owner's choice too."""
     try:
         text = new = toml.read_text(encoding="utf-8")
-    except OSError:
+        tomllib.loads(text)
+    except (OSError, ValueError):
         return False
 
     def named(header: str, key: str) -> Path | None:
-        m = re.search(rf'^{key} = "(.+)"$', section(new, header) or "", re.M)
-        try:
-            return toml.parent / json.loads(f'"{m.group(1)}"') if m else None
-        except ValueError:
-            return None
+        value = tomllib.loads(new).get(header, {}).get(key)
+        return toml.parent / value if value else None
+
+    ds_changed = False
 
     for name, (header, key) in SYSTEM_FILES.items():
         current, ours = named(header, key), folder / name
         if ours.is_file() and not (current and current.is_file()):
+            ds_changed |= header == "DS"
             value = json.dumps(str(ours), ensure_ascii=False)
             if section(new, header) is None:
                 new = set_section(new, header, f"{key} = {value}\n")
@@ -271,7 +273,7 @@ def use_system_files(toml: Path, folder: Path) -> bool:
                 new, _changed = set_key(new, header, key, value)
     if new == text:
         return False
-    if all((p := named(*SYSTEM_FILES[n])) and p.is_file() for n in ("bios9.bin", "bios7.bin", "firmware.bin")):
+    if ds_changed and all((p := named(*SYSTEM_FILES[n])) and p.is_file() for n in ("bios9.bin", "bios7.bin", "firmware.bin")):
         new, _changed = set_key(new, "Emu", "ExternalBIOSEnable", "true")
     backup(toml)
     atomic_write(toml, new)

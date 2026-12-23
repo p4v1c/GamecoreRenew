@@ -32,7 +32,8 @@ def install(files: dict[str, Path], ryujinx: Path, replace: bool) -> tuple[str, 
     there = _installed(registered)
     if there == set(files) and not replace:
         return "same", ""
-    if there and not replace:
+    # Fewer pieces of this same one: it was filed before its copy was over.
+    if there and not replace and not there < set(files):
         return "kept", "Another firmware is installed and was left alone."
     damaged = sum(not _is_whole(i, p) for i, p in files.items())
     if damaged:

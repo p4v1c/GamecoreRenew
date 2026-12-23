@@ -71,7 +71,8 @@ def test_code_0_does_not_mean_installed(box):
 
 
 def test_a_half_copied_update_never_reaches_rpcs3(box):
-    source = pup(box.dir / "p", extra=5)
+    source = pup(box.dir / "p")
+    source.write_bytes(source.read_bytes()[:-1])
     assert "not whole" in box.install(source)[1]
     source.write_bytes(b"SCEUF")
     assert box.install(source)[0] == "failed"
@@ -84,3 +85,7 @@ def test_an_install_that_crashed_is_done_again_not_taken_for_complete(box):
     assert box.install(source)[0] == "failed"
     box.code = 0
     assert box.install(source)[0] == "filed" and len(box.calls) == 2
+
+
+def test_bytes_after_the_end_are_no_damage(box):
+    assert box.install(pup(box.dir / "p", extra=5)) == ("filed", "")
