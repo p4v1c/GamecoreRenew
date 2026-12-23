@@ -54,6 +54,9 @@ are the auto-incremented tags.
 - A fresh install loses no console any more (PS1, PS2, PS3, DS, SNES and Game Boy
   were missing), has sound on a bare Arch, and starts Ryujinx under its new
   Flathub name, `app.ryujinx.Ryujinx`. A box that has the old one keeps it.
+  If you run `flatpak update` yourself and it renames Ryujinx, Switch games are then
+  refused for missing keys: run `flatpak run app.ryujinx.Ryujinx` once (it moves your
+  keys and saves), close it, then `gamecore-emu install switch`. Keep that order.
 
 - RetroArch games: a save made just before closing a game is kept. The last ten
   seconds were lost, and on Mega CD and Famicom Disk every save made in the game.
