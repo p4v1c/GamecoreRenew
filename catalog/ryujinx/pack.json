@@ -14,6 +14,7 @@
   "install": {
     "provider": "flatpak",
     "appIds": [
+      "app.ryujinx.Ryujinx",
       "io.github.ryubing.Ryujinx"
     ]
   },

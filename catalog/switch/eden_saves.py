@@ -29,7 +29,7 @@ from pathlib import Path
 from backend.utils import atomic_write_bytes, atomic_write_json
 
 EDEN_APP_ID = "dev.eden_emu.eden"
-RYUJINX_APP_ID = "io.github.ryubing.Ryujinx"
+RYUJINX_APP_IDS = ("app.ryujinx.Ryujinx", "io.github.ryubing.Ryujinx")  # its name since, and until, December 2026
 USER_SAVES = Path("bis/user/save")
 INDEX_DIR = Path("bis/system/save/8000000000000000")
 MARKER = "gamecore-eden-import.json"
@@ -237,7 +237,7 @@ class Index:
 
 # ── the copy ─────────────────────────────────────────────────────────────────
 
-def running(app_ids: tuple[str, ...] = (EDEN_APP_ID, RYUJINX_APP_ID)) -> list[str]:
+def running(app_ids: tuple[str, ...] = (EDEN_APP_ID, *RYUJINX_APP_IDS)) -> list[str]:
     """The emulators among `app_ids` that run now: their files are in use."""
     try:
         out = subprocess.run(["flatpak", "ps", "--columns=application"], capture_output=True,

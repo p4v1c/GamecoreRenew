@@ -53,7 +53,9 @@ def check_flatpak(app_id):
     try:
         response = httpx.get(url, timeout=10, follow_redirects=True)
         if response.status_code == 200:
-            return True, "OK"
+            # A renamed app keeps its page, but installs under its new name.
+            renamed = httpx.get(f"https://flathub.org/api/v2/eol/rebase/{app_id}", timeout=10).json()
+            return (False, f"Renamed to {renamed}") if renamed else (True, "OK")
         elif response.status_code == 404:
             return False, "Not Found"
         else:

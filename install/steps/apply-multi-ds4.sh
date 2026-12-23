@@ -16,7 +16,8 @@ set -euo pipefail
 
 PY="$(command -v python3)"
 
-RYUJINX="$HOME/.var/app/io.github.ryubing.Ryujinx/config/Ryujinx/Config.json"
+RYUJINX="$HOME/.var/app/app.ryujinx.Ryujinx/config/Ryujinx/Config.json"
+[[ -f "$RYUJINX" ]] || RYUJINX="$HOME/.var/app/io.github.ryubing.Ryujinx/config/Ryujinx/Config.json"  # its former name
 DOLPHIN_DIR="$HOME/.var/app/org.DolphinEmu.dolphin-emu/config/dolphin-emu"
 PCSX2="$HOME/.var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini"
 DUCK="$HOME/.local/share/duckstation/settings.ini"
