@@ -161,6 +161,16 @@ def test_signing_out_closes_it_too(desktop):
     assert desktop["active"]() == set()
 
 
+def test_a_second_signal_does_not_cut_the_closing_short(desktop):
+    p = _opened(desktop)
+    (desktop["tmp"] / "updating").write_text("1\n" * 10)     # keeps the closing busy
+    p.terminate()
+    _until(lambda: (desktop["run"] / "app-closing").exists(), "it is closing")
+    p.terminate()
+    p.communicate(timeout=20)
+    assert desktop["active"]() == set()
+
+
 def test_what_the_owner_had_running_is_left_running(desktop):
     (desktop["units"] / "bluetooth.service").touch()
     (desktop["units"] / "caddy.service").touch()

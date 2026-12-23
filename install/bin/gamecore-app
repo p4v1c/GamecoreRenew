@@ -80,6 +80,7 @@ sweep_user_units() {
 
 close_all() {
   local units=("$TARGET" "$UI") link
+  trap : INT TERM HUP   # a second signal would leave half of it running
   touch "$CLOSING_MARK" 2>/dev/null || true
   systemctl --user stop "$UI" 2>/dev/null || true
   # An update runs inside the backend: stopping it now would leave the install
