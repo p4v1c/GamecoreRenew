@@ -784,8 +784,9 @@ if $REMOVE_PACKAGES; then
     for p in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do
       # Its own answer, not our name for it: p7zip is 7zip now, and one name
       # pacman does not know makes it refuse to remove any.
+      ours=$p
       p=$(pacman -Qq "$p" 2>/dev/null) || continue
-      if [[ "$p" =~ $NEVER ]]; then
+      if [[ "$ours" =~ $NEVER || "$p" =~ $NEVER ]]; then
         info "$p — kept (removing it could break the desktop or boot)."
         continue
       fi

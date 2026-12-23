@@ -5,6 +5,7 @@ were still on the machine after an uninstall on a clean Arch: the uninstaller
 named its files one by one, and nobody had added the new ones.
 """
 import re
+import subprocess
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -46,3 +47,15 @@ def test_the_packages_a_boot_needs_are_never_removed():
     added = set(re.findall(r"pacman_optional (\S+-ucode)", (INSTALL / "arch.sh").read_text(encoding="utf-8")))
     assert added == {"intel-ucode", "amd-ucode"}
     assert [p for p in added if not re.fullmatch(never, p)] == []
+
+
+def test_a_package_that_was_replaced_stays_protected():
+    """`pacman -Qq sddm` answers `sddm-git` where the owner swapped it: that name
+    is not on the list, and the login screen was offered for removal."""
+    loop = re.search(r"    NEVER=.*?\n    done\n", (INSTALL / "uninstall.sh").read_text(encoding="utf-8"), re.S)[0]
+    out = subprocess.run(["bash", "-c", """
+        info() { :; }; CANDIDATES=(sddm p7zip gone); REMOVABLE=()
+        pacman() { case "$*" in "-Qq sddm") echo sddm-git;; "-Qq p7zip") echo 7zip;;
+                   -Qi*) echo "Required By     : None";; *) return 1;; esac; }
+        """ + loop + 'echo "${REMOVABLE[*]}"'], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "7zip"
