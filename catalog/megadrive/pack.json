@@ -51,6 +51,7 @@
     "asset": "megadrive.png"
   },
   "scraper": {
+    "launchbox": ["Sega Genesis"],
     "libretro": [
       "Sega - Mega Drive - Genesis"
     ],

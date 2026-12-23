@@ -41,6 +41,7 @@
     "asset": "gb.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo Game Boy"],
     "tgdbId": 4,
     "screenscraper": [
       9

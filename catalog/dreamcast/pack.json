@@ -50,6 +50,7 @@
     "asset": "dreamcast.png"
   },
   "scraper": {
+    "launchbox": ["Sega Dreamcast"],
     "libretro": [
       "Sega - Dreamcast"
     ],

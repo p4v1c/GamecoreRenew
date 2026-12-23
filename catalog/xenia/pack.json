@@ -38,6 +38,7 @@
     "strategy": "none"
   },
   "scraper": {
+    "launchbox": ["Microsoft Xbox 360"],
     "tgdbId": 15,
     "screenscraper": [
       33

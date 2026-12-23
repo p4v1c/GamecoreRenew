@@ -71,6 +71,7 @@
     "format": "ps3"
   },
   "scraper": {
+    "launchbox": ["Sony Playstation 3"],
     "tgdbId": 12,
     "screenscraper": [
       59

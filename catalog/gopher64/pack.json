@@ -45,6 +45,7 @@
     "asset": "gopher64.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo 64"],
     "tgdbId": 3,
     "screenscraper": [
       14

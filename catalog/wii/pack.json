@@ -38,6 +38,7 @@
     "discTag": "wii"
   },
   "scraper": {
+    "launchbox": ["Nintendo Wii"],
     "tgdbId": 9,
     "screenscraper": [
       16

@@ -35,6 +35,7 @@
     "format": "psp"
   },
   "scraper": {
+    "launchbox": ["Sony PSP", "Sony PSP Minis"],
     "tgdbId": 13,
     "screenscraper": [
       61

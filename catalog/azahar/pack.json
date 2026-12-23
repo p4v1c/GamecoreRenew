@@ -47,6 +47,7 @@
     "asset": "azahar.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo 3DS"],
     "tgdbId": 4912,
     "screenscraper": [
       17

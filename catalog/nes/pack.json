@@ -48,6 +48,7 @@
     "asset": "nes.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo Entertainment System"],
     "libretro": [
       "Nintendo - Nintendo Entertainment System"
     ],

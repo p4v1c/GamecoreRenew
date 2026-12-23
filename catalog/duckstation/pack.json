@@ -83,6 +83,7 @@
     "discTag": "psx"
   },
   "scraper": {
+    "launchbox": ["Sony Playstation"],
     "tgdbId": 10,
     "screenscraper": [
       57

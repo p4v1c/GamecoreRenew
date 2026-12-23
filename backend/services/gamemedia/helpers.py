@@ -35,8 +35,10 @@ log = logging.getLogger(__name__)
 
 # What sits in a ROM directory without being a game.
 _JUNK_NAMES = {".gitkeep", ".gitignore", "desktop.ini", "thumbs.db", ".ds_store",
-               "readme", "readme.txt", "covers", "media", "metadata", "manuals"}
-_JUNK_EXTS = {"txt", "nfo", "dat", "xml", "json", "md", "log", "sav", "srm",
+               "readme", "readme.txt", "readme.md", "covers", "media", "metadata",
+               "manuals"}
+# Not "md": it is a Mega Drive cartridge before it is a note.
+_JUNK_EXTS = {"txt", "nfo", "dat", "xml", "json", "log", "sav", "srm",
               "state", "png", "jpg", "jpeg", "cfg", "ini", "db", "bak", "part"}
 
 

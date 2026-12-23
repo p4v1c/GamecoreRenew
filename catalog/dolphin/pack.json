@@ -69,6 +69,7 @@
     "discTag": "wii"
   },
   "scraper": {
+    "launchbox": ["Nintendo GameCube", "Nintendo Wii"],
     "tgdbId": 2,
     "screenscraper": [
       13,

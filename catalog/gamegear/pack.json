@@ -46,6 +46,7 @@
     "asset": "gamegear.png"
   },
   "scraper": {
+    "launchbox": ["Sega Game Gear"],
     "libretro": [
       "Sega - Game Gear"
     ],

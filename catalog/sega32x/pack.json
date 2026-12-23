@@ -46,6 +46,7 @@
     "asset": "sega32x.png"
   },
   "scraper": {
+    "launchbox": ["Sega 32X"],
     "libretro": [
       "Sega - 32X"
     ],

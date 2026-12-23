@@ -72,6 +72,30 @@ def _lb_text(el: ET.Element, tag: str) -> str:
     return (el.findtext(tag) or "").strip()
 
 
+def _index_arcade(db: sqlite3.Connection, z: zipfile.ZipFile) -> None:
+    """Make `mslug` another name of "Metal Slug: Super Vehicle-001".
+
+    An arcade dump keeps the short file name its emulator wants, which no search
+    by title can match. LaunchBox ships the list that says which game each is.
+    """
+    if "Mame.xml" not in z.namelist():
+        return
+    db.execute("CREATE TEMP TABLE mame (file TEXT, norm TEXT)")
+    with z.open("Mame.xml") as f:
+        for _, el in ET.iterparse(f, events=("end",)):
+            if el.tag == "MameFile":
+                db.execute("INSERT INTO mame VALUES (?,?)", (
+                    normalize(_lb_text(el, "FileName")), normalize(_lb_text(el, "Name"))))
+                el.clear()
+    db.executescript("""
+        CREATE TEMP TABLE arcade AS SELECT id AS gid, norm FROM games WHERE platform
+            IN ('Arcade', 'Sega Naomi', 'Sega Naomi 2', 'Sammy Atomiswave');
+        INSERT INTO arcade SELECT gid, norm FROM alts
+            WHERE gid IN (SELECT gid FROM arcade);
+        INSERT INTO alts SELECT DISTINCT gid, file FROM mame JOIN arcade USING (norm);
+    """)
+
+
 def build_index(verbose: bool = False) -> None:
     """Download Metadata.zip and turn it into a local SQLite database."""
     common.CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -179,6 +203,8 @@ def build_index(verbose: bool = False) -> None:
         CREATE INDEX idx_alts_norm ON alts(norm);
         CREATE INDEX idx_images_gid ON images(gid);
     """)
+    with zipfile.ZipFile(zip_path) as z:
+        _index_arcade(db, z)
     db.executemany("INSERT INTO meta VALUES (?,?)", [
         ("built_at", str(int(time.time()))),
         ("source", METADATA_URL),

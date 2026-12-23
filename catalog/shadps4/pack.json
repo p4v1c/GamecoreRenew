@@ -73,6 +73,7 @@
     "format": "ps4"
   },
   "scraper": {
+    "launchbox": ["Sony Playstation 4"],
     "tgdbId": 4919,
     "mediaAlias": [
       "ps4"

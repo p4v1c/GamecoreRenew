@@ -47,6 +47,7 @@
     "asset": "atomiswave.png"
   },
   "scraper": {
+    "launchbox": ["Sammy Atomiswave", "Arcade"],
     "libretro": [
       "Atomiswave"
     ],

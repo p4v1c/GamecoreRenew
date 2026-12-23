@@ -91,27 +91,27 @@ _EXTRA_ALIASES: dict[str, str | list[str]] = {
 }
 
 
-def _catalog_aliases() -> dict[str, str | list[str]]:
-    """`scraper.mediaAlias` from every pack.
+def _from_packs(field: str) -> dict[str, list[str]]:
+    """`scraper.<field>` of every pack that has one.
 
     Hand-maintaining this alongside scraper.py's two platform maps meant three
     tables to keep in step for one fact. Never fatal: an unreadable catalogue
     degrades to the extras above rather than breaking media lookup entirely.
     """
-    out: dict[str, str | list[str]] = {}
     try:
         from ..catalog import load_catalog
-        for pack in load_catalog().values():
-            names = (pack.data.get("scraper") or {}).get("mediaAlias")
-            if names:
-                out[pack.id] = names[0] if len(names) == 1 else list(names)
+        return {pack.id: list(names) for pack in load_catalog().values()
+                if (names := (pack.data.get("scraper") or {}).get(field))}
     except Exception:
         log.warning("gamemedia: catalogue unreadable — emulator aliases limited "
                     "to the built-in extras", exc_info=True)
-    return out
+        return {}
 
 
-EMULATOR_ALIASES: dict[str, str | list[str]] = {**_EXTRA_ALIASES, **_catalog_aliases()}
+EMULATOR_ALIASES: dict[str, str | list[str]] = {**_EXTRA_ALIASES, **_from_packs("mediaAlias")}
+# Pack id → the platforms LaunchBox files its games under. ScreenScraper's list
+# says it too, but only to a box that has an account there.
+LAUNCHBOX_PLATFORMS = _from_packs("launchbox")
 
 
 # GameCore: the alias table maps one emulator to one *or several* consoles.

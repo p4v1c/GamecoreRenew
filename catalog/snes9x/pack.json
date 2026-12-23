@@ -60,6 +60,7 @@
     "asset": "snes9x.png"
   },
   "scraper": {
+    "launchbox": ["Super Nintendo Entertainment System"],
     "tgdbId": 6,
     "screenscraper": [
       4

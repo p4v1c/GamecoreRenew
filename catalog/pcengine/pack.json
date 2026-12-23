@@ -46,6 +46,7 @@
     "asset": "pcengine.png"
   },
   "scraper": {
+    "launchbox": ["NEC TurboGrafx-16"],
     "libretro": [
       "NEC - PC Engine - TurboGrafx 16"
     ],

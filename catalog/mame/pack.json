@@ -93,6 +93,7 @@
     "asset": "mame.png"
   },
   "scraper": {
+    "launchbox": ["Arcade"],
     "libretro": [
       "MAME"
     ],

@@ -24,6 +24,7 @@
     "showExtension": false
   },
   "scraper": {
+    "launchbox": ["Windows"],
     "screenscraper": [138],
     "mediaAlias": ["pc windows"],
     "steamStore": true

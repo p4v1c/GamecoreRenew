@@ -51,6 +51,7 @@
     "asset": "melonds.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo DS"],
     "tgdbId": 8,
     "screenscraper": [
       15

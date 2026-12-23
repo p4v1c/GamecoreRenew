@@ -50,6 +50,7 @@
     "asset": "pcenginecd.png"
   },
   "scraper": {
+    "launchbox": ["NEC TurboGrafx-CD"],
     "libretro": [
       "NEC - PC Engine CD - TurboGrafx-CD"
     ],

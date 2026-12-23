@@ -46,6 +46,7 @@
     "asset": "fds.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo Famicom Disk System", "Nintendo Entertainment System"],
     "libretro": [
       "Nintendo - Family Computer Disk System"
     ],

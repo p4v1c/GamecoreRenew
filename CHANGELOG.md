@@ -30,6 +30,12 @@ are the auto-incremented tags.
   again. The address of the libretro images had stopped answering; GameCore now
   asks for the same images on GitHub.
 
+- Titles, synopses and covers without any account: PS3, Xbox 360, Mega Drive, 32X,
+  PC Engine, SG-1000, Famicom Disk and arcade games are now found too. A box that
+  is already installed needs one command for the arcade ones:
+  `python3 backend/services/gamemedia/gamescrape.py --refresh`, with
+  `GAMECORE_PATH` set.
+
 - Discord and Browser: pressing X on a server icon, a link or a picture while the
   stick still moves now clicks it. It used to freeze every click in the page
   until Discord or the Browser was started again.

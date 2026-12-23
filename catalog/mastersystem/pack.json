@@ -47,6 +47,7 @@
     "asset": "mastersystem.png"
   },
   "scraper": {
+    "launchbox": ["Sega Master System"],
     "libretro": [
       "Sega - Master System - Mark III"
     ],

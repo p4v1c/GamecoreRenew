@@ -41,6 +41,7 @@
     "strategy": "none"
   },
   "scraper": {
+    "launchbox": ["Nintendo Switch 2", "Nintendo Switch"],
     "screenscraper": [
       296
     ],

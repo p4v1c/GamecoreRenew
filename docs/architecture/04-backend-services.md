@@ -559,6 +559,15 @@ answers that question once for both the CLI and the backend, and
 `test_the_cli_and_the_backend_agree_on_where_the_index_lives` keeps the two
 answers equal.
 
+A game is searched only on the platforms its pack names in `scraper.launchbox`
+(`"Sega Genesis"`, as LaunchBox writes them). Measured with 85 file names over 33
+systems and no account: without that field 62 had a title, a synopsis and a
+cover, with it all 85. The extension is no guide: `.iso` found the PlayStation 2
+version of an Xbox 360 game. An arcade set has only its short name, so the index
+also stores LaunchBox's own list (`Mame.xml`): `mslug` is another name of *Metal
+Slug: Super Vehicle-001*. An index built before that finds the rest and not the
+arcade; `--refresh` adds it.
+
 A full install builds it once, in `install/steps/build-media-index.sh`, and
 never fails the install over it. `--minimal` and `GAMECORE_SKIP_MEDIA_INDEX=1`
 skip it, and both print the single command that adds it later.

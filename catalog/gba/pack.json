@@ -54,6 +54,7 @@
     "asset": "gba.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo Game Boy Advance"],
     "tgdbId": 5,
     "screenscraper": [
       12

@@ -41,6 +41,7 @@
     "asset": "gbc.png"
   },
   "scraper": {
+    "launchbox": ["Nintendo Game Boy Color", "Nintendo Game Boy"],
     "tgdbId": 41,
     "screenscraper": [
       10

@@ -46,6 +46,7 @@
     "asset": "supergrafx.png"
   },
   "scraper": {
+    "launchbox": ["PC Engine SuperGrafx", "NEC TurboGrafx-16"],
     "libretro": [
       "NEC - PC Engine SuperGrafx"
     ],

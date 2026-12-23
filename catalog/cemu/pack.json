@@ -48,6 +48,7 @@
     ]
   },
   "scraper": {
+    "launchbox": ["Nintendo Wii U"],
     "tgdbId": 38,
     "screenscraper": [
       18

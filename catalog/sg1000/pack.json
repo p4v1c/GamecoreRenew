@@ -47,6 +47,7 @@
     "asset": "sg1000.png"
   },
   "scraper": {
+    "launchbox": ["Sega SG-1000"],
     "libretro": [
       "Sega - SG-1000"
     ],

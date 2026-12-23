@@ -113,8 +113,9 @@ try:
     from .identity import local_identity, read_sfo             # noqa: F401
     from .registry import (                                    # noqa: F401
         EMULATOR_ALIASES,
+        LAUNCHBOX_PLATFORMS,
         _alias_names,
-        _catalog_aliases,
+        _from_packs,
         detect_system,
         fetch_systems,
         registry,
@@ -141,8 +142,8 @@ except ImportError:                                            # plain-script CL
     from helpers import entry_dir, game_key, looks_like_game, write_json  # noqa: F401
     from identity import local_identity, read_sfo              # noqa: F401
     from registry import (                                     # noqa: F401
-        EMULATOR_ALIASES, _alias_names, _catalog_aliases, detect_system,
-        fetch_systems, registry, system_candidates,
+        EMULATOR_ALIASES, LAUNCHBOX_PLATFORMS, _alias_names, _from_packs,
+        detect_system, fetch_systems, registry, system_candidates,
     )
     from ss_client import (                                    # noqa: F401
         HASH_MAX_BYTES, NAME_ACCEPT, SS_MAX_THREADS, ScreenScraperClosed,
@@ -662,7 +663,12 @@ def resolve(system: str, filename: str, *, refresh: bool = False,
         return cached
 
     parsed = gs.parse_rom(filename)
-    if system and system not in parsed["systems"]:
+    own = LAUNCHBOX_PLATFORMS.get(system)
+    if own:
+        # Without what the extension suggests: `.iso` finds the PlayStation 2
+        # version of an Xbox 360 game.
+        parsed["systems"] = list(own)
+    elif system and system not in parsed["systems"]:
         parsed["systems"] = [system] + parsed["systems"]
 
     # The system, resolved once for both sources. `system` can be an emulator id
@@ -675,7 +681,7 @@ def resolve(system: str, filename: str, *, refresh: bool = False,
         parsed["ss_systemeid"] = sid
         parsed["system_name"] = sinfo.get("name", "")
         # The matching LaunchBox name, so tier 3 searches in the right place.
-        if lb := sinfo.get("launchbox"):
+        if (lb := sinfo.get("launchbox")) and not own:
             parsed["systems"] = [lb] + [s for s in parsed["systems"] if s != lb]
 
     rom = Path(filename)

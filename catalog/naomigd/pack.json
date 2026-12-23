@@ -47,6 +47,7 @@
     "asset": "naomigd.png"
   },
   "scraper": {
+    "launchbox": ["Sega Naomi", "Sega Naomi 2", "Arcade"],
     "libretro": [
       "Sega - Naomi"
     ],

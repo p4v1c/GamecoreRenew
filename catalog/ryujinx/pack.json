@@ -55,6 +55,7 @@
     ]
   },
   "scraper": {
+    "launchbox": ["Nintendo Switch"],
     "tgdbId": 4971,
     "screenscraper": [
       225

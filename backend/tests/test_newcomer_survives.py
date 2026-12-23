@@ -257,7 +257,7 @@ def test_the_newcomer_media_alias_reaches_gamemedia(catalogue, monkeypatch, kind
     from backend.services.gamemedia import gamemedia
     monkeypatch.setattr(catalog_pkg, "load_catalog", lambda *a, **k: packs)
 
-    assert gamemedia._catalog_aliases().get(NEWCOMER) == "newcomer"
+    assert gamemedia._from_packs("mediaAlias").get(NEWCOMER) == ["newcomer"]
 
 
 # ── backend/services/scraper.py ────────────────────────────────────────────

@@ -49,6 +49,7 @@
     "asset": "megacd.png"
   },
   "scraper": {
+    "launchbox": ["Sega CD"],
     "libretro": [
       "Sega - Mega-CD - Sega CD"
     ],

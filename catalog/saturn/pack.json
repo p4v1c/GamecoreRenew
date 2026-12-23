@@ -51,6 +51,7 @@
     "asset": "saturn.png"
   },
   "scraper": {
+    "launchbox": ["Sega Saturn"],
     "libretro": [
       "Sega - Saturn"
     ],
