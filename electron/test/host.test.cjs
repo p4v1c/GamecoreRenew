@@ -6,6 +6,7 @@ const { test } = require('node:test')
 const rig = require('./host-rig.cjs')
 
 const CROSS = 0
+const CIRCLE = 1
 const R3 = 11
 
 test('a button held since before the window came back clicks nothing', () => {
@@ -33,6 +34,19 @@ test('R3 opens the keyboard on what the field holds now', () => {
     down(R3)
     assert.equal(kb.shown?.value, '', 'or the same message is sent twice')
   }
+})
+
+test('a page that asks something is answered with the pad, and the press goes no further', async () => {
+  const { ask, asked, sent, down, up } = rig()
+  for (const [button, answer] of [[CROSS, true], [CIRCLE, false]]) {
+    const answered = ask('Accept the terms?', true)
+    assert.equal(asked(), 'Accept the terms?')
+    down(button)
+    assert.equal(await answered, answer)
+    up(button)
+    assert.ok(!asked(), 'off the screen again')
+  }
+  assert.ok(!sent.includes('mouseDown'), 'the page would take it for a click')
 })
 
 test('a press in a captcha does not bring the keyboard, wherever the page puts the focus next', async () => {

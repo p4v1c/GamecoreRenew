@@ -1,6 +1,7 @@
 // GameCore Browser — fenêtre plein écran ; toute la logique manette vit dans host.js.
-const { app, BrowserWindow, desktopCapturer, screen, session } = require('electron')
+const { app, BrowserWindow, desktopCapturer, dialog, screen, session } = require('electron')
 const path = require('path')
+const dialogs = require('./dialogs.js')
 const links = require('./links.js')
 const permissions = require('./permissions.js')
 const pointer = require('./pointer.js')
@@ -37,12 +38,14 @@ app.whenReady().then(() => {
   })
   if (process.env.GCB_DEBUG) win.webContents.on('console-message', (_e, _l, msg) => console.log('[host]', msg))
   const say = (text) => win.webContents.executeJavaScript(`toast(${JSON.stringify(text)}, 3000)`).catch(() => {})
+  dialogs.forWindow({ dialog, web, window: win.webContents, say })
   const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
   discord?.shareScreen(web, { win, screen, desktopCapturer,
     startSound: shareSound(() => app.getAppMetrics().map((p) => p.pid)) })
 
   win.webContents.on('did-attach-webview', (_e, guest) => {
     pointer.throughRouter(win.webContents, guest)
+    dialogs.forPage(guest, say)
     if (!discord) return links.openHere(guest)
     pressed = links.presses(guest)
     discord.confine(guest, {
@@ -60,8 +63,6 @@ app.whenReady().then(() => {
     prefs.spellcheck = false
     params.partition = 'persist:web'
   })
-  // A save dialog is a desktop window: no pad can answer it or close it.
-  if (discord) web.on('will-download', (e) => { e.preventDefault(); say('Téléchargement impossible depuis Discord sur la console') })
 
   win.loadFile('host.html', { query: { start: START, portal: PORTAL_CHECK ? '1' : '', discord: discord ? '1' : '' } })
   if (PORTAL_CHECK) watchPortal(win)

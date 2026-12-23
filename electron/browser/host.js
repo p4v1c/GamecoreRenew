@@ -6,6 +6,7 @@ const cursorEl = document.getElementById('cursor')
 const help = document.getElementById('help')
 const progress = document.getElementById('progress')
 const toastEl = document.getElementById('toast')
+const askEl = document.getElementById('ask')
 
 const params = new URLSearchParams(location.search)
 const START = params.get('start') || 'https://www.google.com/'
@@ -130,6 +131,17 @@ wv.addEventListener('did-fail-load', e => {
   else if (e.isMainFrame) { toast('Discord injoignable, nouvel essai…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
 })
 
+// ---------- alert() and confirm() ----------
+// The page stands still until `answer` is called with true (OK) or false.
+let answer = null
+window.gcbAsk = (text, choice) => new Promise((done) => {
+  answer = done
+  askEl.querySelector('p').textContent = text
+  askEl.classList.toggle('choice', choice)
+  askEl.showPopover()
+})
+function reply(ok) { askEl.hidePopover(); answer(ok); answer = null }
+
 // ---------- manette ----------
 const prev = []
 const repeatAt = {}
@@ -144,6 +156,7 @@ const dz = v => Math.abs(v) < DEAD ? 0 : (v - Math.sign(v) * DEAD) / (1 - DEAD)
 
 function onPress(b) {
   lastActive = performance.now()
+  if (answer) { if (b === B.X || b === B.O) reply(b === B.X); return }
   if (kb.isOpen) {
     if (b === B.X) kb.press()
     else if (b === B.O) kb.press('cancel')

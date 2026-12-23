@@ -53,15 +53,11 @@ function refuseDrags(w) {
 }
 refuseDrags(window)
 
-// A file picker is a desktop window that no pad can answer or close, and it
-// would stay over the game once Discord is hidden.
-if (/(^|\.)discord\.com$/.test(location.hostname)) {
-  addEventListener('click', e => { if (e.target.type === 'file') e.preventDefault() }, true)
-
-  // Discord asks for the sound of the screen it shares, and Chromium has none to
-  // give: it is an input of its own (share-sound.js), added here in the page's
-  // world. Must match SOURCE there. Without it, the screen goes without sound.
-  if (window.top === window) webFrame.executeJavaScript(`(${withSound})(navigator.mediaDevices, 'GameCore share')`)
+// Discord asks for the sound of the screen it shares, and Chromium has none to
+// give: it is an input of its own (share-sound.js), added here in the page's
+// world. Must match SOURCE there. Without it, the screen goes without sound.
+if (window.top === window && /(^|\.)discord\.com$/.test(location.hostname)) {
+  webFrame.executeJavaScript(`(${withSound})(navigator.mediaDevices, 'GameCore share')`)
 }
 
 function withSound(media, SOUND) {

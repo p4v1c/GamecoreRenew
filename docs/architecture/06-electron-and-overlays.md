@@ -230,6 +230,16 @@ form sent to a new window loses its data, and a sign-in that reports back to the
 page that opened it does not complete. The `<webview>` needs `allowpopups`, or
 Electron drops the request before `main.js` hears of it.
 
+`dialogs.js` keeps a page from opening a dialog of the desktop, which a pad can
+neither answer nor close. `alert()` and `confirm()` are asked in the browser's own
+window (✕ accepts, ○ refuses): a hotel's sign-in page uses them. A download, a file
+to send and `print()` have no answer there, so they are refused, the first two with
+a message. DevTools holds the file pickers and runs `REFUSED` in every frame before
+its first script, one without an address included, where no preload runs: nothing
+prints, no page closes the view, and a video put in a small window over the console
+is taken back. A page that asks to stay (`beforeunload`) is left all the same:
+Electron asks nothing and stays, so Back and the address bar did nothing.
+
 ### Discord mode
 
 `--discord` keeps the same window on Discord, driven by
@@ -242,7 +252,7 @@ Electron drops the request before `main.js` hears of it.
   stops drawing and stops reading the pad, and the sound goes on. Shown again, it
   ignores a button that is already down: it was pressed for the game.
 - **It stays on Discord.** Another page in the view would end the call, so links
-  out of it, new windows and downloads are refused with a message. Frames inside
+  out of it and new windows are refused with a message. Frames inside
   Discord (captchas, video embeds) may load other sites.
 - **The microphone is allowed, for Discord's own pages only.** Never the camera.
 - **The screen can be shared, the game included.** There is no picker, which no
