@@ -29,6 +29,17 @@
       "*.zip"
     ]
   },
+  "bios": {
+    "dir": "@FLATPAK_CONFIG@/mgba",
+    "nativeDir": "@HOME@/.config/mgba",
+    "files": [
+      {
+        "file": "gbc_bios.bin",
+        "required": false,
+        "note": "Game Boy Color boot ROM: the logo at power-on. mGBA plays without it, with its own replacement."
+      }
+    ]
+  },
   "overlay": {
     "wmClass": {
       "linux": [

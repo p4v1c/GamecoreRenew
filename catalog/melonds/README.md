@@ -80,6 +80,15 @@ the solo launch, unchanged. Architecture and the reasons:
   blank the first time (a new game), never a copy of player 1's.
 - Diagnostics: `melonds-multiplayer.log` in `$GAMECORE_LOG_DIR` (`<data>/logs/packs/melonds/` when GameCore launches it), else in `~/.cache/gamecore/`.
 
+## The DS menu needs your own DS files
+
+melonDS runs without any file. The DS menu, and so game sharing between
+players, needs `bios7.bin`, `bios9.bin` and `firmware.bin` from a DS or DS Lite.
+Copy them, under any name, into GameCore's `bios` folder: they are filed beside
+`melonDS.toml` and `prepare_launch` names them there before each launch. A DS
+firmware is 256 KB (512 KB for an iQue DS). One of 128 KB comes from a DSi or a
+3DS and has no DS menu: Settings, BIOS says so.
+
 ## Saves per profile
 
 `"profileSaves": "per-instance"` in `pack.json`: the save follows the profile

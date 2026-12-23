@@ -52,7 +52,13 @@
         "required": false,
         "note": "Per-title keys. Only some dumps need them, so a box without this file is a working box."
       }
-    ]
+    ],
+    "firmware": {
+      "label": "Switch firmware",
+      "dir": "@FLATPAK_CONFIG@/Ryujinx/bis/system/Contents/registered",
+      "required": true,
+      "note": "The console's system software. Ryujinx starts no game without it."
+    }
   },
   "scraper": {
     "launchbox": ["Nintendo Switch"],

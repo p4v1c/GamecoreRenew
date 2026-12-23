@@ -32,6 +32,9 @@ EMULATORS='all'
 APPS='all'
 # gamecore-addons modules to install (space-separated)
 ADDONS='rom-manager'
+# A folder that holds your BIOS, firmware and key files. Copied into
+# <data path>/bios at the end; GameCore puts each file in its place. Empty = none.
+BIOS_SOURCE=''
 # Optional API keys — leave empty to skip
 TWITCH_CLIENT_ID=''
 TWITCH_CLIENT_SECRET=''

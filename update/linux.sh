@@ -142,7 +142,7 @@ PREV_DIR="${GAMECORE_PATH}.prev"
 if rm -rf "$PREV_DIR" 2>/dev/null && \
    rsync -a --delete \
      --exclude='.venv/' --exclude='node_modules/' --exclude='emu/' \
-     --exclude='config/' --exclude='logs/' --exclude='VERSION' \
+     --exclude='config/' --exclude='logs/' --exclude='/bios/' --exclude='VERSION' \
      --link-dest="${GAMECORE_PATH}/" "${GAMECORE_PATH}/" "${PREV_DIR}/" 2>/dev/null; then
   echo "[update] Snapshot of the current install: ${PREV_DIR}"
   restore_hint() {
@@ -159,6 +159,7 @@ if rm -rf "$PREV_DIR" 2>/dev/null && \
     if rsync -a --delete --exclude='.venv/' --exclude='node_modules/' --exclude='emu/' \
          --exclude='config/' --exclude='logs/' --exclude='VERSION' --exclude='/assets/overlays/' \
          --exclude='/assets/logos/' --exclude='/assets/art/' --exclude='/addons/' --exclude='/volumes/' \
+         --exclude='/bios/' \
          "${PREV_DIR}/" "${GAMECORE_PATH}/"; then
       echo "[update] Previous code restored; the update will be offered again."
       echo "[update] Not rolled back: .venv, and /usr/local/bin helpers the session refresh copied."
@@ -181,6 +182,7 @@ echo "[update] Installing new files..."
 #   assets/overlays/  → user-uploaded bezels
 #   assets/logos/     → user-uploaded logos
 #   assets/art/       → the operator's replacements for pack pictures
+#   bios/       → the BIOS, firmware and key files the player dropped
 #   .venv/      → Python virtualenv (rebuilt separately)
 #
 # catalog/ is NOT excluded: shipped logos and seeds are project content, and
@@ -201,6 +203,7 @@ rsync -a \
   --exclude='assets/overlays/' \
   --exclude='assets/logos/' \
   --exclude='assets/art/' \
+  --exclude='/bios/' \
   "${SRC_DIR}/" "${GAMECORE_PATH}/" || fail "rsync failed"
 
 # Themes: install what is missing, update what the release ships newer.

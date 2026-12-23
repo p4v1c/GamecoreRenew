@@ -1,7 +1,7 @@
 /** The BIOS page's rules: installed consoles only, the broken ones first, and
  * a verdict short enough for one row. */
 import { describe, expect, it } from 'vitest'
-import { biosRows, biosSummary, fileVerdict, systemVerdict } from '../settings/bios'
+import { biosRows, biosSummary, droppedDetail, droppedRows, droppedVerdict, fileVerdict, systemVerdict } from '../settings/bios'
 
 const sys = (id: string, status: string, installed = true, files: object[] = []) =>
   ({ id, label: id, status, installed, files })
@@ -27,5 +27,18 @@ describe('the BIOS page', () => {
     expect(fileVerdict({ status: 'absent', required: false })).toEqual({ tone: 'quiet', text: 'Optional' })
     expect(fileVerdict({ status: 'ok', verified: true }).text).toBe('Present, MD5 checked')
     expect(fileVerdict({ status: 'mismatch' }).tone).toBe('bad')
+  })
+
+  it('puts the dropped files that need the player first', () => {
+    const rows = ['same', 'waiting', 'kept', 'filed', 'unknown'].map((outcome) => ({ file: outcome, outcome }))
+    expect(droppedRows(rows).map((r) => r.file)).toEqual(['kept', 'unknown', 'waiting', 'filed', 'same'])
+    expect(droppedVerdict({ outcome: 'replaced' }).text).toBe('In place')
+    expect(droppedRows(undefined as never)).toEqual([])
+  })
+
+  it('says what a dropped file is and what became of it', () => {
+    expect(droppedDetail({ outcome: 'waiting', label: 'Switch console keys', system_label: 'Nintendo Switch' }))
+      .toBe('Switch console keys, for Nintendo Switch. GameCore files it when you add this console.')
+    expect(droppedDetail({ outcome: 'unknown', reason: 'Not known.' })).toBe('Not known.')
   })
 })

@@ -482,7 +482,8 @@ Open Settings from the top-right icon or press **Start** on the controller.
 - **Audio**: volume and interface sounds
 - **Controllers**: automatic controller setup per emulator, rumble
 - **Emulators & apps**: install or remove a system or an app from the catalogue
-- **BIOS**: which files each system needs, and which are missing
+- **BIOS**: which files each system needs, which are missing, and what became of
+  each file you copied into the `bios` folder
 - **Themes**: change the look of the whole UI
 - **System**: update, standby and screensaver timers, wait for the TV after
   waking, logs, storage
@@ -1040,8 +1041,10 @@ Twitch Client ID/Secret, the TheGamesDB API key and the ScreenScraper credential
 (secrets are written to local files/systemd drop-ins only, never to git; leave empty
 for demo mode and name-based covers). It also creates
 the Firefox kiosk profiles for the YouTube/Twitch tiles and installs Stremio. The only
-manual step left after a full install is copying BIOS/firmwares (PS1/PS2/PS3, DS/3DS,
-Switch keys) — those can't be distributed.
+manual step left after a full install is copying your own BIOS, firmware and key files
+into `bios/` in the data folder, unless you gave the installer a folder that holds them.
+GameCore recognises each file by its content, puts it where its emulator reads it and
+installs the PS3 and Switch firmwares. It never downloads any: they can't be distributed.
 
 For reference, what the installer wires up:
 

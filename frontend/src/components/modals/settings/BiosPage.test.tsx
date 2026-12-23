@@ -8,14 +8,21 @@
  * was built to remove.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor } from '@testing-library/react'
 import { BiosPage } from './BiosPage'
 import type { BiosSystem, BiosFile } from '../../../api'
 
 const listed = vi.fn()
 
-vi.mock('../../../api', () => ({ api: { bios: { list: () => listed() } } }))
-vi.mock('../../../hooks/useGamepad', () => ({ onGp: () => () => {} }))
+const folder = vi.fn()
+const useDropped = vi.fn()
+const pad = new Map<string, () => void>()
+
+vi.mock('../../../api', () => ({ api: { bios: {
+  list: () => listed(), folder: () => folder(), useDropped: (f: string) => useDropped(f),
+} } }))
+vi.mock('../../../hooks/useGamepad', () => ({ onGp: (e: string, fn: () => void) => { pad.set(e, fn); return () => {} } }))
+vi.mock('../../../hooks/useWebSocket', () => ({ onWsEvent: () => () => {} }))
 
 function file(over: Partial<BiosFile> = {}): BiosFile {
   return {
@@ -33,7 +40,10 @@ function system(over: Partial<BiosSystem> = {}): BiosSystem {
   }
 }
 
-beforeEach(() => { listed.mockReset() })
+beforeEach(() => {
+  listed.mockReset(); useDropped.mockReset().mockResolvedValue({ ok: true })
+  folder.mockReset().mockResolvedValue({ path: '/data/bios', rows: [] })
+})
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 const draw = async (rows: BiosSystem[]) => {
@@ -112,5 +122,27 @@ describe('the BIOS screen', () => {
     })])
 
     expect(document.body.innerHTML).not.toMatch(/https?:\/\/|www\./i)
+  })
+})
+
+describe('the dropped files', () => {
+  beforeEach(() => { Element.prototype.scrollIntoView = () => {} })     // jsdom has none
+
+  it('asks twice before a dropped file takes the place of another', async () => {
+    folder.mockResolvedValue({ path: '/data/bios', rows: [
+      { file: 'x.bin', outcome: 'unknown', reason: 'Not a system file.' },
+      { file: 'keys', outcome: 'kept', label: 'Switch console keys', system_label: 'Nintendo Switch', reason: 'Different.' },
+    ] })
+    await draw([system()])
+    await waitFor(() => expect(screen.getByText('Not recognised')).toBeTruthy())
+    const press = (e: string) => act(() => pad.get(e)?.())
+    press('gp:confirm')                                 // on a console: nothing to do
+    press('gp:dpad-down')
+    press('gp:confirm')
+    expect(useDropped).not.toHaveBeenCalled()
+    expect(screen.getByRole('status').textContent).toContain('again')
+    press('gp:confirm')
+    press('gp:confirm')
+    expect(useDropped.mock.calls).toEqual([['keys']])
   })
 })

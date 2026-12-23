@@ -3,7 +3,7 @@
 
 A single-binary desktop installer (PyInstaller, see build.sh) in the
 spirit of install4j/Windows installers: Welcome → System → Install type →
-Emulators → Applications → Addons → API keys → Summary → Install progress.
+Emulators → Applications → Addons → BIOS files → API keys → Summary → Install progress.
 
 It only collects choices; the actual work is done by arch.sh --unattended
 (the same engine as the CLI), elevated through pkexec (polkit password
@@ -12,6 +12,7 @@ dialog) unless already running as root.
 Runs from a repo checkout (uses the local arch.sh) or standalone: it then
 downloads the latest gamecore-full.tar.gz release and installs from it.
 """
+import html
 import json
 import os
 import pwd
@@ -30,6 +31,9 @@ from PySide6.QtWidgets import (
     QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
     QRadioButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget, QWizard, QWizardPage,
 )
+
+from bios_page import BiosPage
+from widgets import subtitle, title
 
 GITHUB_REPO = "p4v1c/GamecoreRenew"
 ADDONS_REPO = "https://github.com/p4v1c/gamecore-addons.git"
@@ -179,20 +183,7 @@ class AddonsFetcher(QThread):
 
 
 class Pages:
-    WELCOME, SYSTEM, MODE, EMULATORS, APPS, ADDONS, KEYS, SUMMARY, INSTALL = range(9)
-
-
-def title(text: str) -> QLabel:
-    lbl = QLabel(text)
-    lbl.setObjectName("title")
-    return lbl
-
-
-def subtitle(text: str) -> QLabel:
-    lbl = QLabel(text)
-    lbl.setObjectName("subtitle")
-    lbl.setWordWrap(True)
-    return lbl
+    WELCOME, SYSTEM, MODE, EMULATORS, APPS, ADDONS, BIOS, KEYS, SUMMARY, INSTALL = range(10)
 
 
 def tick(text: str) -> QCheckBox:
@@ -522,6 +513,7 @@ class SummaryPage(QWizardPage):
             ("Console mode", "on" if c["console"] else "off (an application in the menu)"),
             ("Emulators", emus), ("Applications", apps),
             ("Addons", c["addons"] or "none"),
+            ("BIOS files", html.escape(c["bios_source"]) or "none"),
             ("Web password", "set" if c["web_password"] else "NOT SET"),
             ("Twitch (EmberTV)", "credentials set" if c["twitch_id"] else "demo mode"),
             ("TheGamesDB", "key set" if c["tgdb_key"] else "skipped"),
@@ -581,6 +573,7 @@ class InstallPage(QWizardPage):
             f"EMULATORS={shlex.quote(c['emulators'])}",
             f"APPS={shlex.quote(c['apps'])}",
             f"ADDONS={shlex.quote(c['addons'])}",
+            f"BIOS_SOURCE={shlex.quote(c['bios_source'])}",
             f"TWITCH_CLIENT_ID={shlex.quote(c['twitch_id'])}",
             f"TWITCH_CLIENT_SECRET={shlex.quote(c['twitch_secret'])}",
             f"TGDB_API_KEY={shlex.quote(c['tgdb_key'])}",
@@ -730,6 +723,7 @@ class InstallerWizard(QWizard):
         self.setPage(Pages.EMULATORS, EmulatorsPage())
         self.setPage(Pages.APPS, AppsPage())
         self.setPage(Pages.ADDONS, AddonsPage())
+        self.setPage(Pages.BIOS, BiosPage())
         self.setPage(Pages.KEYS, KeysPage())
         self.setPage(Pages.SUMMARY, SummaryPage())
         self.setPage(Pages.INSTALL, InstallPage())
@@ -794,6 +788,7 @@ class InstallerWizard(QWizard):
             "emulators": "all" if len(checked) == len(EMULATORS) else " ".join(checked),
             "apps": "all" if len(checked_apps) == len(APPS) else " ".join(checked_apps),
             "addons": addon_names,
+            "bios_source": self.page(Pages.BIOS).folder.text().strip(),
             "twitch_id": keys.twitch_id.text().strip(),
             "twitch_secret": keys.twitch_secret.text().strip(),
             "tgdb_key": keys.tgdb.text().strip(),

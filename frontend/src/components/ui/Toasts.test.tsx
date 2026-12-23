@@ -353,3 +353,14 @@ describe('the controller named after its profile', () => {
     expect(screen.getByText('jimmy’s controller disconnected')).toBeTruthy()
   })
 })
+
+describe('the bios folder toast', () => {
+  it('names what was filed, says what needs a look, and stays quiet otherwise', () => {
+    render(<Toasts />)
+    emit('bios:filed', { filed: [], attention: 0 })
+    expect(screen.queryByRole('status')).toBeNull()
+    emit('bios:filed', { filed: [{ label: 'Switch console keys', system: 'Nintendo Switch' }], attention: 1 })
+    expect(screen.getByText('BIOS files in place')).toBeTruthy()
+    expect(screen.getByText('Switch console keys for Nintendo Switch. 1 file needs a look: Settings, BIOS.')).toBeTruthy()
+  })
+})

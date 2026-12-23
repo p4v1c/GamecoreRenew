@@ -50,7 +50,7 @@ from backend.services.paths import _LAYOUT  # noqa: E402
 # Read out of paths._LAYOUT rather than retyped — that table is what the
 # backend resolves against, and a migration that disagreed with it would put
 # the data somewhere the box does not look.
-_SECTIONS = ["config", "roms", "overlays", "logos", "addons"]
+_SECTIONS = ["config", "roms", "overlays", "logos", "addons", "bios"]
 
 
 def _human(n: int) -> str:

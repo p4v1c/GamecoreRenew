@@ -103,6 +103,16 @@
         "file": "dc/airlbios.zip",
         "required": false,
         "note": "Per-title NAOMI BIOS used by Airline Pilots Deluxe variants when the required BIOS ROM is not embedded in the game archive."
+      },
+      {
+        "file": "dc/naomi2.zip",
+        "required": false,
+        "note": "NAOMI 2 BIOS archive, for NAOMI 2 games whose own archive does not hold it."
+      },
+      {
+        "file": "dc/segasp.zip",
+        "required": false,
+        "note": "Sega System SP BIOS archive, for System SP games whose own archive does not hold it."
       }
     ]
   }

@@ -27,6 +27,7 @@ from . import (
     standby,
     usb_devices,
 )
+from .bios_folder import watch as bios_folder
 from .catalog import launch as catalog_launch
 from .errors import ServiceError
 from .catalog import load_catalog
@@ -313,6 +314,10 @@ async def _gates(system: dict, system_id: str, exec_args: str, game_key: str) ->
         log.warning("launch refused — %s", e)
         await _broadcast("game:failed", game_key, system_id, str(e))
         raise LaunchRefused(424, str(e))
+
+    if blocker := bios_folder.launch_blocker(system_id):
+        await _broadcast("game:failed", game_key, system_id, blocker)
+        raise LaunchRefused(409, blocker)
 
     # A missing required BIOS = black screen that looks like a broken dump.
     # Only ABSENT blocks, never a hash mismatch.

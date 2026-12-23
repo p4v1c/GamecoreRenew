@@ -48,6 +48,7 @@
     "dir": "@HOME@/.local/share/duckstation/bios",
     "anyFile": {
       "required": true,
+      "minSize": 524288,
       "note": "PlayStation boot ROM. DuckStation reads any image it recognises from this directory, so the name is yours to choose."
     }
   },

@@ -38,6 +38,10 @@
 
 .gcs-bios-state[data-ok="1"] { color: var(--set-ok); }
 
+/* Quiet: nothing to do about it (an optional file, a console not installed). */
+.gcs-bios-dot[data-tone="quiet"] { background: var(--set-ink-3); }
+.gcs-bios-state[data-tone="quiet"] { color: var(--set-ink-3); }
+
 .gcs-bios-detail {
   position: sticky; top: 0; padding: 24px 26px; border-radius: 16px;
   background: var(--set-card); border: 1px solid var(--set-line);
@@ -73,5 +77,7 @@
 .gcs-bios-fstate[data-tone="quiet"] { color: var(--set-ink-3); }
 
 .gcs-bios-note { margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--set-ink-2); }
+
+.gcs-bios-choice { margin-top: 18px; font-size: 17px; font-weight: 600; }
 
 .gcs-bios-md5 { font-family: var(--font-mono); font-size: 14px; overflow-wrap: anywhere; }

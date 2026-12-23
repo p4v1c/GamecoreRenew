@@ -976,6 +976,30 @@ need different sentences. What a pack declares is data (`bios` in `pack.json`);
 how it is checked is here. `required: false` matters: a BIOS gate that blocks a
 launch it should not is GameCore inventing a fault.
 
+### `bios_folder/` — files dropped in one folder, filed by content
+
+The player copies BIOS, firmware and key files into `<DATA>/bios`; `watch.run()`
+(a task of `main.py`'s lifespan) files them and sends `bios:filed`.
+
+| Module | Role |
+|---|---|
+| `watch.py` | when to look: files, consoles on the grid or version changed, seen the same twice 5 s apart (the copy is over), and no game on. State in `<DATA>/config/bios-folder.json` |
+| `intake.py` | what is in the folder: loose files, folders, zips in zips (3 deep). Size limits, no path out of the folder, no link followed |
+| `identify.py` | what a file is: `known_bios.json` by md5, then its content, then name and size. Says why a file is not needed (3DS keys, PS4 libraries) |
+| `place.py` | writes it where the pack's `bios` block says, or calls the pack's `install_firmware` |
+
+One outcome per file: `filed`, `replaced`, `same`, `kept` (a different file is
+in place: the player decides in Settings, BIOS), `waiting` (console not
+installed), `unneeded`, `failed` (tried again after 10 min, then less and less often), `unknown`.
+
+- A dropped file is never moved, changed or deleted. A file it takes the place
+  of goes to `bios/.replaced/<date>/<system>/`.
+- Without the player, a different file is replaced only when the new one has a
+  known md5 and the old one has not.
+- `launch_blocker()` refuses a console while its firmware goes in. An install
+  cut by a power loss is done again.
+- Never a download, never a link to one.
+
 ### `pergame.py` — one game's settings
 
 `<DATA>/config/per-game/<system>/<id>.json` is the original; the emulator's file

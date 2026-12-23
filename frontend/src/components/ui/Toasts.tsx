@@ -208,6 +208,24 @@ function useToastQueue() {
       })
     })
 
+    // What a look at the bios folder changed. Nothing recognised is said too:
+    // silence would read as "GameCore did not see my file".
+    const offBios = onWsEvent('bios:filed', (d) => {
+      const filed = (Array.isArray(d.filed) ? d.filed : []) as { label: string; system: string }[]
+      const attention = typeof d.attention === 'number' ? d.attention : 0
+      if (!filed.length && !attention) return
+      const names = filed.slice(0, 3).map(f => `${f.label} for ${f.system}`)
+      if (filed.length > 3) names.push(`${filed.length - 3} more`)
+      const rest = attention
+        ? `${attention} ${attention > 1 ? 'files need' : 'file needs'} a look: Settings, BIOS.` : ''
+      push({
+        icon: filed.length ? 'info' : 'warning',
+        title: filed.length ? 'BIOS files in place' : 'Some BIOS files were not filed',
+        body: [names.length ? `${names.join(', ')}.` : '', rest].filter(Boolean).join(' '),
+        accent: filed.length ? '#4ade80' : '#fbbf24', tone: filed.length ? 'connected' : 'warning',
+      })
+    })
+
     const timersMap = timers.current
     return () => {
       offBattery()
@@ -215,6 +233,7 @@ function useToastQueue() {
       offDisconnected()
       offFailed()
       offNotice()
+      offBios()
       timersMap.forEach(clearTimeout)
       timersMap.clear()
     }

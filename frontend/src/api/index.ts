@@ -278,6 +278,23 @@ export interface BiosSystem {
   files: BiosFile[]
 }
 
+/** What became of one file dropped in the bios folder. */
+export interface DroppedFile {
+  /** Path inside the folder: a file, an archive, or a folder of firmware pieces. */
+  file: string
+  /** What it was recognised as. Absent when it was not. */
+  label?: string
+  system_label?: string
+  outcome: 'filed' | 'replaced' | 'same' | 'kept' | 'waiting' | 'unneeded' | 'failed' | 'unknown'
+  reason?: string
+  dest?: string
+}
+
+export interface BiosFolder {
+  path: string
+  rows: DroppedFile[]
+}
+
 export interface SysInfo {
   ip: string
   storage_used_gb: number
@@ -418,6 +435,9 @@ export const api = {
   },
   bios: {
     list: () => get<BiosSystem[]>('/bios'),
+    folder: () => get<BiosFolder>('/bios/folder'),
+    /** Put a dropped file in place of the different one GameCore kept. */
+    useDropped: (file: string) => post<{ ok: boolean }>('/bios/folder/use', { file }),
   },
   sysinfo: () => get<SysInfo>('/sysinfo'),
   update: {

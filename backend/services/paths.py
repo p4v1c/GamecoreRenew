@@ -85,6 +85,7 @@ _LAYOUT = {
     "addons":    "addons",            # per-addon writable state, <DATA>/addons/<id>/
     "volumes":   "volumes",           # symlinks to external disks, one per label
     "pergame":   "config/per-game",   # per-game settings, <system>/<game id>.json
+    "bios":      "bios",              # what the player drops, see services/bios_folder/
     "logs":      "logs",              # one folder per section, see services/logs.py
     "profiles":  "config/profiles",   # who plays on this box, see services/profiles.py
     # Under emu/ like the .sav files beside the ROMs: outside git, the OTA
@@ -132,6 +133,7 @@ def art_dir() -> Path:         return data_dir("art")
 def themes_dir() -> Path:      return data_dir("themes")
 def addons_dir() -> Path:      return data_dir("addons")
 def volumes_dir() -> Path:     return data_dir("volumes")
+def bios_dir() -> Path:        return data_dir("bios")
 def logs_dir() -> Path:        return data_dir("logs")
 def profiles_dir() -> Path:    return data_dir("profiles")
 def profile_saves_dir() -> Path: return data_dir("profile_saves")

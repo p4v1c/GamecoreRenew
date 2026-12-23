@@ -241,9 +241,11 @@
                 "minLength": 1
               },
               "md5": {
-                "description": "Expected fingerprint, when a single dump is the right one. Absent means 'present is all we can check' — a firmware whose hash changes with its version (RPCS3, Ryujinx keys) must NOT carry one, or every legitimate update would be reported as corrupt.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
+                "description": "Expected fingerprint, or the list of them when a console has several good dumps (the US Mega-CD). Absent means 'present is all we can check' — a firmware whose hash changes with its version (RPCS3, Ryujinx keys) must NOT carry one, or every legitimate update would be reported as corrupt.",
+                "type": ["string", "array"],
+                "pattern": "^[0-9a-f]{32}$",
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^[0-9a-f]{32}$" }
               },
               "required": {
                 "description": "true = the system does not work without it, and a launch is refused with this filename on screen. false = the install is fine without it (regional firmwares, high-resolution BIOS, keys only some titles need). Red on a working box is the ticket this block was written to stop, so `false` is the answer whenever there is any doubt.",
@@ -263,6 +265,28 @@
           "required": ["required", "note"],
           "additionalProperties": false,
           "properties": {
+            "required": { "type": "boolean" },
+            "note":     { "type": "string", "minLength": 1 },
+            "minSize": {
+              "description": "Bytes a file needs to pass for an image: PCSX2 keeps its own .nvm and .mec files in the same folder.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "nativeDir": {
+          "description": "`dir` on a box that launches the native binary instead of the Flatpak (mgba, melonds), like `config.nativeDest`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "firmware": {
+          "description": "A console firmware the emulator holds as a FOLDER of files (Ryujinx's `registered`): present when the folder is not empty. The pack's generator.py installs it with `install_firmware`.",
+          "type": "object",
+          "required": ["label", "dir", "required", "note"],
+          "additionalProperties": false,
+          "properties": {
+            "label":    { "type": "string", "minLength": 1 },
+            "dir":      { "type": "string", "minLength": 1 },
             "required": { "type": "boolean" },
             "note":     { "type": "string", "minLength": 1 }
           }

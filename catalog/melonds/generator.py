@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 from backend.services.configgen.helpers.base import atomic_write, backup
@@ -232,6 +233,62 @@ def place_saves(*, dirs: list, root: Path, opts: dict) -> None:
     if new != text:
         backup(toml)
         atomic_write(toml, new)
+
+
+# File GameCore puts in melonDS's config folder -> (section, key) that names it.
+SYSTEM_FILES = {
+    "bios9.bin": ("DS", "BIOS9Path"), "bios7.bin": ("DS", "BIOS7Path"),
+    "firmware.bin": ("DS", "FirmwarePath"),
+    "dsi_bios9.bin": ("DSi", "BIOS9Path"), "dsi_bios7.bin": ("DSi", "BIOS7Path"),
+    "dsi_firmware.bin": ("DSi", "FirmwarePath"), "dsi_nand.bin": ("DSi", "NANDPath"),
+}
+
+
+def use_system_files(toml: Path, folder: Path) -> bool:
+    """Name the DS files of `folder` in melonDS.toml. True when it was written.
+
+    A path that leads to a file is the owner's choice and stays. The external
+    BIOS is switched on once, with the third DS file: before, melonDS starts
+    nothing, and after, switching it off is the owner's choice too."""
+    try:
+        text = new = toml.read_text(encoding="utf-8")
+        tomllib.loads(text)
+    except (OSError, ValueError):
+        return False
+
+    def named(header: str, key: str) -> Path | None:
+        value = tomllib.loads(new).get(header, {}).get(key)
+        return toml.parent / value if value else None
+
+    ds_changed = False
+
+    for name, (header, key) in SYSTEM_FILES.items():
+        current, ours = named(header, key), folder / name
+        if ours.is_file() and not (current and current.is_file()):
+            ds_changed |= header == "DS"
+            value = json.dumps(str(ours), ensure_ascii=False)
+            if section(new, header) is None:
+                new = set_section(new, header, f"{key} = {value}\n")
+            else:
+                new, _changed = set_key(new, header, key, value)
+    if new == text:
+        return False
+    if ds_changed and all((p := named(*SYSTEM_FILES[n])) and p.is_file() for n in ("bios9.bin", "bios7.bin", "firmware.bin")):
+        new, _changed = set_key(new, "Emu", "ExternalBIOSEnable", "true")
+    backup(toml)
+    atomic_write(toml, new)
+    return True
+
+
+def prepare_launch(*, rom_path, home, exec_path: str, exec_args: str,
+                   deadline: float) -> dict:
+    """The DS files GameCore filed, before melonDS (or its launcher) reads the config."""
+    from backend.services import bios, configgen
+    from backend.services.catalog import load_catalog
+
+    pack = load_catalog()[EMU_ID]
+    use_system_files(configgen.resolve_config_dir(pack, home) / "melonDS.toml", bios.directory(pack, home))
+    return {}
 
 
 _SETUP = None

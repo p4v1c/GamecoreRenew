@@ -21,6 +21,10 @@ are the auto-incremented tags.
   it on. Off, GameCore is an application you open from the menu and close from its
   Power menu: no auto-login and nothing at boot. Run the installer again to change
   it, in either direction. See the README.
+- BIOS, firmware and keys: copy them all into `bios/` in the data folder
+  (`/userdata/bios`, or `/opt/GameCore/bios` on an older box). GameCore recognises each file, puts it
+  in place and installs the PS3 and Switch firmwares. Settings, BIOS says what is
+  missing. A Switch game now asks for the firmware instead of failing in Ryujinx.
 
 - Security, on a box that is already installed: Caddy's admin API let any program
   of the box read the key of the certificate your phones trust, or open the box

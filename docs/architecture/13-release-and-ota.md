@@ -117,7 +117,7 @@ happens in its own unit, about two seconds after the script exits.
 
 ```
 --exclude='.venv/'  --exclude='emu/'  --exclude='config/'
---exclude='assets/overlays/'  --exclude='assets/logos/'
+--exclude='assets/overlays/'  --exclude='assets/logos/'  --exclude='/bios/'
 ```
 
 - `emu/` — the ROM library. **Dropping this exclude deletes it on the first
@@ -125,6 +125,8 @@ happens in its own unit, about two seconds after the script exits.
 - `config/` — excluded *wholesale*, which is what preserves `config/catalog.d/`
   (the operator's own packs) and all the box state across every update.
 - `assets/overlays/`, `assets/logos/` — uploaded by the player/operator.
+- `/bios/` — the player's own BIOS, firmware and key files. Out of the snapshot
+  too: gigabytes no release touches.
 - `.venv/` — rebuilt separately.
 
 **`catalog/` is deliberately NOT excluded**, and that is the whole point of the
@@ -171,7 +173,7 @@ sudo systemctl restart gamecore-backend gamecore-ui
 ```
 
 **No `--delete`.** The snapshot excludes `.venv/`, `node_modules/`, `emu/`,
-`config/` and `VERSION`, and those must not be removed from the live install.
+`config/`, `bios/` and `VERSION`, and those must not be removed from the live install.
 
 Two properties that are easy to get wrong:
 

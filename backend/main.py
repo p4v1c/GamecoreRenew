@@ -25,7 +25,8 @@ logging.basicConfig(level=logging.DEBUG if DEBUG else logging.WARNING)
 # never ran.
 for _observable in ("backend.services.standby", "backend.services.gamepad_monitor",
                     "backend.services.desktop_power", "backend.services.rest_mode",
-                    "backend.services.resume", "backend.services.bt_wake"):
+                    "backend.services.resume", "backend.services.bt_wake",
+                    "backend.services.bios_folder"):
     logging.getLogger(_observable).setLevel(logging.INFO)
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -51,6 +52,7 @@ from .routers.settings import wifi, audio, bluetooth, display
 from .services import (battery, boot, bt_wake, desktop_power, gamepad_monitor, http_cache,
                        logs, playtime_repair, prefetch, resume, standby,
                        standby_videos, storage_monitor)
+from .services.bios_folder import watch as bios_folder
 from .services.errors import ServiceError
 from .services.process_manager import process_manager
 from .config import BACKEND_PORT
@@ -182,6 +184,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(logs.run()),
         asyncio.create_task(resume.run()),
         asyncio.create_task(bt_wake.run()),
+        asyncio.create_task(bios_folder.run()),
     ]
     yield
     # Handed back on the way out: a backend that stops and does not come back

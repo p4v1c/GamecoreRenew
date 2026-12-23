@@ -198,6 +198,10 @@ validate_conf() {
   # only check it when the conf actually set it.
   [[ -n "${GAMECORE_DATA:-}" ]] && _conf_path GAMECORE_DATA "$GAMECORE_DATA"
 
+  # Quoted wherever it goes, unlike the two above: a folder of the owner's may have spaces.
+  [[ -z "${BIOS_SOURCE:-}" || "$BIOS_SOURCE" == /?* ]] \
+    || conf_bad "BIOS_SOURCE must be an absolute path (got '$BIOS_SOURCE')."
+
   if [[ ! "$WEB_PORT" =~ ^[0-9]+$ ]] || (( WEB_PORT < 1 || WEB_PORT > 65535 )); then
     conf_bad "WEB_PORT '$WEB_PORT' is not a port number (1-65535)."
   fi
@@ -436,7 +440,7 @@ provision_userdata() {  # provision_userdata <dir> <user>
   # a first boot never has to decide whether an absent directory means "empty"
   # or "broken".
   sudo -u "$user" mkdir -p "$dir/config" "$dir/emu" "$dir/assets/overlays" \
-                           "$dir/assets/logos" "$dir/assets/art" "$dir/addons"
+                           "$dir/assets/logos" "$dir/assets/art" "$dir/addons" "$dir/bios"
 }
 
 echo
@@ -523,6 +527,7 @@ if [ "$PROJECT_ROOT" != "$GAMECORE_PATH" ]; then
     --exclude='./assets/overlays' \
     --exclude='./assets/logos' \
     --exclude='./assets/art' \
+    --exclude='./bios' \
     -cf - . \
     | tar -C "$GAMECORE_PATH" -xf - \
     || die "could not copy $PROJECT_ROOT → $GAMECORE_PATH"
@@ -1855,6 +1860,15 @@ if ! console; then
   ok "Nothing of GameCore runs until you open it."
 fi
 
+# ── The owner's BIOS, firmware and key files ─────────────────────
+# Last: the backend files them at its first start, once every emulator is there.
+if [[ -n "${BIOS_SOURCE:-}" ]]; then
+  progress 99 "Copying your BIOS, firmware and key files"
+  bash "$GAMECORE_PATH/install/steps/copy-bios-folder.sh" "$BIOS_SOURCE" "$GAMECORE_DATA/bios" "$USER_NAME" \
+    && ok "Your files are in $GAMECORE_DATA/bios. GameCore puts them in place at its first start." \
+    || warn "Your files were not copied. Copy them into $GAMECORE_DATA/bios: GameCore files them."
+fi
+
 # ── Final summary ────────────────────────────────────────────────
 progress 100 "Installation complete"
 echo
@@ -1873,7 +1887,7 @@ else
   echo "  1. Reboot once (system upgrade, controller access), then open GameCore from the menu."
 fi
 echo "  2. Upload ROMs at https://${LOCAL_IP}:8443/roms  (drag & drop)"
-echo "  3. Only manual step left: copy BIOS/firmwares (PS1/PS2/PS3, DS/3DS, Switch keys)."
+echo "  3. Copy your BIOS, firmware and key files into $GAMECORE_DATA/bios: GameCore files them by itself."
 echo
 if ! console; then
   bash "$GAMECORE_PATH/install/bin/gamecore-session-select" pick-desktop >/dev/null 2>&1 || {

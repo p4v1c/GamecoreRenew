@@ -90,7 +90,10 @@
       },
       {
         "file": "bios_CD_U.bin",
-        "md5": "2efd74e3232ff260e371b99f84024f7f",
+        "md5": [
+          "2efd74e3232ff260e371b99f84024f7f",
+          "854b9150240a198070150e4566ae1290"
+        ],
         "required": false,
         "note": "Sega CD USA BIOS; needed for North-American Sega CD content."
       },

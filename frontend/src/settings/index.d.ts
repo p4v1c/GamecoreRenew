@@ -102,6 +102,14 @@ declare module '*/settings/bios' {
   export function fileVerdict(f: { status: string; required?: boolean; verified?: boolean }): { tone: 'ok' | 'bad' | 'quiet'; text: string }
   /** "4/6 ready", counting installed systems only. */
   export function biosSummary(rows: unknown): string
+  /** Rows of `GET /bios/folder`, the ones needing the player first. */
+  export function droppedRows<T extends { file: string; outcome: string }>(rows: T[]): T[]
+  /** One dropped file's state in two or three words; `tone` as in `fileVerdict`. */
+  export function droppedVerdict(r: { outcome: string }): { tone: 'ok' | 'bad' | 'quiet'; text: string }
+  /** What it is and what became of it, in a sentence or two. */
+  export function droppedDetail(r: { outcome: string; label?: string; system_label?: string; reason?: string }): string
+  /** The hint under a kept file: first press, second press, sent. */
+  export const CHOICE: Record<'' | 'confirm' | 'sent', string>
   export function createBiosPage(sdk: unknown): (props: { active: boolean; onLeave: () => void }) => import('react').ReactNode
 }
 
