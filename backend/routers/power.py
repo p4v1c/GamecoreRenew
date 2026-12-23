@@ -12,6 +12,13 @@ async def rest():
     return await rest_mode.enter()
 
 
+@router.post("/close")
+async def close():
+    """Close every game and app, without sleeping. `install/bin/gamecore-app` calls it
+    before it stops the backend: a Flatpak game runs in its own scope and would stay."""
+    return {"forced": len(await rest_mode.close_everything())}
+
+
 @router.get("/state")
 def state():
     """`resumes` grows by one per wake (once the TV is back); `sleeping` is true

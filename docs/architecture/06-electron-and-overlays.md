@@ -88,7 +88,7 @@ interface behind it is not ready.
 
 ## The preload bridge — `preload.js`
 
-The methods on `window.gamecore` (plus the boot ones: `bootBackground`, `bootReady`, `setUiScale`, and `sessionScreen`):
+The methods on `window.gamecore` (plus `appMode`, true when console mode is off, and the boot ones: `bootBackground`, `bootReady`, `setUiScale`, and `sessionScreen`):
 
 ```js
 reboot()  shutdown()  quit()
@@ -121,6 +121,11 @@ then gets `power:resume` (the renderer covers itself in black, `onResume`) and a
 full repaint (`webContents.invalidate()`): the frame kept from before the sleep
 comes back with regions gone black.
 Rest mode itself is the backend's (`POST /api/power/rest`), not an IPC.
+
+`electron/app-mode.js` holds what differs as an application (`GAMECORE_CONSOLE_MODE=0`,
+[§1](01-runtime-topology.md#console-mode-off-an-application)): the window closed by the
+desktop quits instead of being rebuilt, and a second start brings it to the front,
+unless a session owns the screen.
 
 ## HUD toasts and untrusted text
 
@@ -305,7 +310,8 @@ Run by `gamecore-ui.service` before Electron. It:
    under a systemd service (emulators are unaffected, Flatpak sets it);
 2. probes `:1`, `:0`, `:2` with `xdpyinfo` to find the live X display;
 3. locates the matching `XAUTHORITY` cookie under `/run/user/<uid>/xauth_*`,
-   falling back to `~/.Xauthority`.
+   falling back to `~/.Xauthority`;
+4. sets the console's screen mode (`gamecore-xsetup`), except as an application.
 
 ## Overlay geometry
 

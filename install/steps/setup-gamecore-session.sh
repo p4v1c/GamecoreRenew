@@ -14,6 +14,10 @@
 #  Does NOT switch SDDM to it: arming is `gamecore-session-select gamecore`,
 #  with its own rollback. The legacy kiosk stays enabled until then.
 #
+#  With CONSOLE_MODE=0 in the manifest the PC is not a console: only the user
+#  units and the helpers an update needs are installed, and
+#  leave-console-mode.sh takes away the rest.
+#
 #  Usage:
 #    sudo ./setup-gamecore-session.sh <user> <GAMECORE_PATH> <GAMECORE_DATA> <port>
 # ================================================================
@@ -48,6 +52,12 @@ XSESSIONS_DIR="${DESTDIR}/usr/share/xsessions"
 SESSION_SRC="${INSTALL_ROOT}/bin/gamecore-session"
 DESKTOP_SRC="${INSTALL_ROOT}/system/gamecore.desktop"
 UNITS_SRC="${INSTALL_ROOT}/system/user"
+
+# Read here and not passed in: the update starts this step through a helper
+# that knows nothing of the setting. A box installed before it is a console.
+CONSOLE_MODE="$(sed -n 's/^CONSOLE_MODE=//p' "${DESTDIR}/var/lib/gamecore/manifest.env" 2>/dev/null | tail -1 || true)"
+[[ "$CONSOLE_MODE" == 0 ]] || CONSOLE_MODE=1
+_console() { [[ "$CONSOLE_MODE" == 1 ]]; }
 
 for f in "$SESSION_SRC" "$DESKTOP_SRC" "$UNITS_SRC/gamecore-session.target" "$UNITS_SRC/gamecore-ui.service" "$INSTALL_ROOT/bin/gamecore-session-select" "$INSTALL_ROOT/bin/gamecore-xsetup"; do
   [[ -e "$f" ]] || { echo "ERROR: missing $f"; exit 1; }
@@ -93,20 +103,19 @@ done
 install -d -m 755 "$BIN_DIR" "$XSESSIONS_DIR"
 if _live; then
   install -m 755 -o root -g root "$SESSION_SRC" "$BIN_DIR/gamecore-session"
-  install -m 644 -o root -g root "$DESKTOP_SRC" "$XSESSIONS_DIR/gamecore.desktop"
 else
   install -m 755 "$SESSION_SRC" "$BIN_DIR/gamecore-session"
-  install -m 644 "$DESKTOP_SRC" "$XSESSIONS_DIR/gamecore.desktop"
 fi
+if _console; then install -m 644 "$DESKTOP_SRC" "$XSESSIONS_DIR/gamecore.desktop"; fi
 for name in gamecore-session-select gamecore-xsetup; do
   install -m 755 "$INSTALL_ROOT/bin/$name" "$BIN_DIR/$name"
 done
-echo "  ✓ /usr/local/bin/gamecore-session, /usr/share/xsessions/gamecore.desktop"
+echo "  ✓ /usr/local/bin/gamecore-session$(_console && echo ', /usr/share/xsessions/gamecore.desktop')"
 
 # ── a window manager in reserve ──────────────────────────────────
 # Plasma 6.8 has no KWin for X11. The day a system update takes it away, the
 # session needs these two, and nothing on the box would have brought them.
-if _live && command -v pacman >/dev/null 2>&1; then
+if _console && _live && command -v pacman >/dev/null 2>&1; then
   for pkg in openbox picom; do
     pacman -Qq "$pkg" >/dev/null 2>&1 && continue
     if timeout 300 pacman -S --noconfirm "$pkg" >/dev/null 2>&1; then
@@ -142,6 +151,7 @@ fi
 sed -e "s|@GAMECORE_PATH@|${GC_PATH}|g" \
     -e "s|@GAMECORE_DATA@|${GC_DATA}|g" \
     -e "s|@BACKEND_PORT@|${GC_PORT}|g" \
+    -e "s|@CONSOLE_MODE@|${CONSOLE_MODE}|g" \
     "$UNITS_SRC/gamecore-ui.service" > "$UNIT_DIR/gamecore-ui.service"
 _live && chown "$GC_USER:$GC_USER" "$UNIT_DIR/gamecore-ui.service"
 chmod 644 "$UNIT_DIR/gamecore-ui.service"
@@ -151,6 +161,17 @@ chmod 644 "$UNIT_DIR/gamecore-ui.service"
 # all during an installation.
 ln -sf ../gamecore-ui.service "$UNIT_DIR/gamecore-session.target.wants/gamecore-ui.service"
 echo "  ✓ user units in $UNIT_DIR"
+
+# gamecore-app keeps the packs' and addons' units under the session target; a
+# PC that becomes a console starts them at boot again.
+if _console; then
+  for link in "$UNIT_DIR"/gamecore-session.target.wants/*; do
+    [[ "${link##*/}" == gamecore-ui.service || ! -L "$link" ]] && continue
+    mkdir -p "$UNIT_DIR/default.target.wants"
+    if _live; then chown "$GC_USER:$GC_USER" "$UNIT_DIR/default.target.wants"; fi
+    mv -f "$link" "$UNIT_DIR/default.target.wants/"
+  done
+fi
 
 # Keep the old system service and its enablement unchanged. Merely installing
 # a session must not remove the kiosk from the next desktop login.
@@ -164,6 +185,12 @@ for dest in "${DESTDIR}/etc/systemd/system/gamecore-restart.service" \
   backup "$dest"
 done
 bash "$HERE/setup-update-permissions.sh" "$GC_USER"
+
+if ! _console; then
+  bash "$HERE/leave-console-mode.sh"
+  echo "✅ GameCore installed as an application for '${GC_USER}'."
+  exit 0
+fi
 
 # ── Putting the console back after a trip to the desktop ─────────
 #

@@ -19,6 +19,8 @@ Type=simple
 Environment=GAMECORE_PATH=@GAMECORE_PATH@
 Environment=GAMECORE_DATA=@GAMECORE_DATA@
 Environment=GAMECORE_BACKEND_PORT=@BACKEND_PORT@
+# 0: an application opened from the desktop's menu (install/bin/gamecore-app).
+Environment=GAMECORE_CONSOLE_MODE=@CONSOLE_MODE@
 # Told, not guessed: this is a session unit, and the session imported DISPLAY
 # and XAUTHORITY into the user manager before starting the target. `start-ui.sh`
 # still resolves them the hard way when they are absent, which is what keeps it

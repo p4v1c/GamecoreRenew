@@ -78,6 +78,7 @@ function rig({ display } = {}) {
   const context = vm.createContext({
     require: (id) => id === './hud-tokens.json' ? require('../hud-tokens.json')
       : id === './power.js' ? require('../power.js')
+      : id === './app-mode.js' ? require('../app-mode.js')
       : id === './cover.js' ? { register: () => {} } : stubs[id],
     __dirname: path.dirname(MAIN),
     process: { env: {}, platform: 'linux', on: () => {} },

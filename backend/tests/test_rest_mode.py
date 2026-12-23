@@ -198,6 +198,16 @@ def test_the_suspend_command_is_the_one_sudoers_grants():
     assert rest_mode.SUSPEND_CMD == ("sudo", "-n", "systemctl", "suspend")
 
 
+def test_closing_the_application_ends_the_games_without_sleeping(monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    enter = AsyncMock()
+    monkeypatch.setattr(rest_mode, "enter", enter)
+    monkeypatch.setattr(rest_mode, "close_everything", AsyncMock(return_value=["a game"]))
+    assert TestClient(app).post("/api/power/close").json() == {"forced": 1}
+    enter.assert_not_awaited()
+
+
 def test_the_router_rests_and_reports_wakes(monkeypatch):
     from fastapi.testclient import TestClient
     from backend.main import app
