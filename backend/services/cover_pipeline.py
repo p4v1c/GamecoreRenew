@@ -164,6 +164,19 @@ async def _from_gamemedia(sid: str, target: str, base: Path,
 _rom_in_root = rom_in_root
 
 
+def _keep(path: Path) -> Path:
+    """The cover to serve, from the one just written.
+
+    Up to 1.3.66 a name was cut at its last dot: this same picture may still sit
+    under the name of another game of the series, which would keep it for good.
+    """
+    cover = cover_encode.to_webp(path)
+    cut = cover.with_name(Path(cover.stem).stem + cover.suffix)
+    if cut != cover and cut.is_file() and cut.read_bytes() == cover.read_bytes():
+        cut.unlink()
+    return cover
+
+
 async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | None:
     """Return a local path to the cover for one game, or None."""
     sid = system["id"].lower()
@@ -194,7 +207,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
     legacy = COVERS_DIR / f"{stem}.png"
     if legacy.is_file():
         shutil.move(str(legacy), png)
-        return cover_encode.to_webp(png)
+        return _keep(png)
 
     if miss.exists() and time.time() - miss.stat().st_mtime < _MISS_TTL \
             and not _miss_worth_another_look(miss):
@@ -213,7 +226,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
     if rom:
         # 1. Icon embedded in the game (offline, always right)
         if local_media.extract_icon(sid, rom, png):
-            return cover_encode.to_webp(png)
+            return _keep(png)
 
     # 2. gamemedia — the hash when the ROM is a file, the PARAM.SFO title when
     #    it is a directory, the name otherwise. Passing the full path is what
@@ -226,7 +239,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
             log.warning("gamemedia lookup failed for %s/%s", sid, filename, exc_info=True)
             found, gm_unreachable = None, True
         if found:
-            return cover_encode.to_webp(found)
+            return _keep(found)
         unreachable = unreachable or gm_unreachable
         if not gm_unreachable:
             tried.append("gamemedia")
@@ -240,7 +253,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
             except Unreachable:
                 unreachable, found = True, None
             if found:
-                return cover_encode.to_webp(found)
+                return _keep(found)
 
     # 4./5. Name-based scraping (libretro CDN, then TheGamesDB)
     try:
@@ -253,7 +266,7 @@ async def resolve(system: dict, filename: str, refresh: bool = False) -> Path | 
         # An unexpected error says nothing about whether the cover exists.
         unreachable, scraped = True, None
     if scraped:
-        return cover_encode.to_webp(Path(scraped))
+        return _keep(Path(scraped))
 
     if unreachable:
         # No marker. This is the case that mattered most: prefetch starts 15 s

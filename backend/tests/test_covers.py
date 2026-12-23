@@ -436,6 +436,12 @@ def test_two_games_of_one_series_have_each_their_cover(client, monkeypatch):
     system = {"id": "melonds", "romsPath": "emu/melonds/"}
     for name in ("Super Mario Bros. 2.nds", "Super Mario Bros. 3.nds"):
         assert await_(cover_pipeline.resolve(system, name)).read_bytes() == name.encode()
+    # Up to 1.3.66 they all wrote the cut name, and the last one won: the game with
+    # that very name kept the box of part 3.
+    cut = ROOT / "emu/covers/melonds/Mega Bros.png"
+    cut.write_bytes(b"Mega Bros. 3.nds")
+    for name in ("Mega Bros. 2.nds", "Mega Bros. 3.nds", "Mega Bros.nds"):
+        assert await_(cover_pipeline.resolve(system, name)).read_bytes() == name.encode()
 
 
 @pytest.mark.parametrize("status", [403, 429, 500, 503])
