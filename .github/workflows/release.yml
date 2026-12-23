@@ -94,7 +94,13 @@ jobs:
           python -m compileall -q backend
           # catalog/*/tests/ is discovered too, so a pack's tests arrive with
           # the pack rather than in a central directory nobody updates.
-          pytest backend/tests catalog -q -m "not network"
+          # The log needs an account to be read; an annotation does not. So a
+          # failed run says which test it was.
+          set -o pipefail
+          pytest backend/tests catalog -q -m "not network" | tee "$RUNNER_TEMP/tests.log" || {
+            sed -n 's/^\(FAILED\|ERROR\) /::error title=Backend test::/p' "$RUNNER_TEMP/tests.log"
+            exit 1
+          }
 
       # --- TAG AUTO-INCREMENT STEP ---
       #
