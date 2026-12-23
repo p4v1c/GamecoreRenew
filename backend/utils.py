@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import threading
 from pathlib import Path
 
 from .config import resolve_path
@@ -64,6 +65,12 @@ def fmt_size(n: int) -> str:
 SYSTEM_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
+def _beside(p: Path) -> Path:
+    """Its temp file. Not named after it: a name can already be as long as the
+    disk allows, and two threads may write the same file."""
+    return p.with_name(f".{os.getpid()}-{threading.get_ident()}.gamecore-tmp")
+
+
 def _publish(tmp: Path, p: Path) -> None:
     """Rename, with the bytes on the disk first. ext4 keeps the rename of a new
     file across a power cut, not its bytes: the name came back on an empty file."""
@@ -89,7 +96,7 @@ def atomic_write(p: Path, text: str) -> None:
     must not be torn, not how.
     """
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".gamecore-tmp")
+    tmp = _beside(p)
     try:
         # utf-8 spelled out, not inherited: two of the six writers this
         # replaced (merge.py, ota.py) wrote ensure_ascii=False JSON with an
@@ -105,7 +112,7 @@ def atomic_write(p: Path, text: str) -> None:
 def atomic_write_bytes(p: Path, data: bytes) -> None:
     """atomic_write for binary content (a game save): same temp-and-replace."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(p.name + ".gamecore-tmp")
+    tmp = _beside(p)
     try:
         tmp.write_bytes(data)
         _publish(tmp, p)
