@@ -46,11 +46,8 @@ async def kill_process_group(proc) -> None:
 
 
 def _saves_on_close(system_id: str) -> bool:
-    """Its emulator writes some saves only as it leaves, and asks nothing then.
-
-    RetroArch writes a battery save every 10 s, and a Mega CD's or a disk
-    system's only as it closes: killed at once, it lost both.
-    """
+    """Its emulator asks nothing as it leaves, and writes some saves only then:
+    RetroArch, a Mega CD's or a disk system's, and the last 10 s of the others."""
     pack = load_catalog().get(system_id)
     return bool(pack and (pack.data.get("launch") or {}).get("savesOnClose"))
 
@@ -93,7 +90,7 @@ class Session:
 
     __slots__ = ("proc", "orphan_pgid", "game_key", "system_id", "rom_path",
                  "exec_path", "launch_args", "start_time", "session_id",
-                 "state", "bg_since", "bg_total", "leader_start")
+                 "state", "bg_since", "bg_total", "leader_start", "asked_to_leave")
 
     def __init__(self, *, proc=None, orphan_pgid: int = 0, game_key: str = "",
                  system_id: str = "", rom_path: str = "", exec_path: str = "",
@@ -102,6 +99,7 @@ class Session:
                  bg_since: float = 0.0, bg_total: float = 0.0, leader_start: str = ""):
         self.proc = proc
         self.leader_start = leader_start
+        self.asked_to_leave = False
         # Set only for a session adopted from a previous backend: we cannot
         # await() something that is not our child, so it is polled by pgid.
         self.orphan_pgid = orphan_pgid
@@ -826,7 +824,8 @@ class ProcessManager:
         if self._flatpak_app_id(target):
             await self._flatpak_kill(target)
         elif _saves_on_close(target.system_id):
-            self._signal(target, signal.SIGTERM)
+            if not target.asked_to_leave:  # asked twice, it leaves without saving
+                target.asked_to_leave = self._signal(target, signal.SIGTERM)
             end = time.monotonic() + CLOSE_CAP_SECS
             while target.alive() and time.monotonic() < end:
                 await asyncio.sleep(0.05)

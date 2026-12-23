@@ -437,6 +437,20 @@ def test_retroarch_is_asked_to_leave_before_it_is_killed(
     asyncio.run(scenario())
 
 
+def test_a_second_close_does_not_cut_the_save_short(manager, signals, monkeypatch):
+    """The TV and a phone can both close the game, and a second SIGTERM makes
+    RetroArch leave at once, its save not written."""
+    monkeypatch.setattr(pm, "CLOSE_CAP_SECS", 0.2)
+
+    async def scenario():
+        await _launch(manager, [FakeProcess(pid=77)], game_key="a.chd",
+                      system_id="megacd", monkeypatch=monkeypatch)
+        await asyncio.gather(manager.kill(), manager.kill())
+        assert signals.count((77, signal.SIGTERM)) == 1
+
+    asyncio.run(scenario())
+
+
 def test_killing_a_lutris_session_also_closes_its_flatpak_app(
         manager, signals, monkeypatch):
     """The Lutris pack starts `flatpak run` from a python script, so the
