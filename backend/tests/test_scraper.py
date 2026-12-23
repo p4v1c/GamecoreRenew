@@ -61,6 +61,27 @@ def test_a_drive_that_fills_up_leaves_no_half_picture(web, tmp_path, monkeypatch
     assert Path(_cover(tmp_path, "Game.nds")).read_bytes() == PNG
 
 
+def test_a_cover_asked_twice_at_once_answers_both(web, tmp_path, monkeypatch):
+    """The grid and the prefetch ask for a new game together. Both wrote the same
+    file, and one of the two got no picture."""
+    from io import BytesIO
+    from PIL import Image
+    from backend.services import cover_pipeline
+    pages, asked = web
+    picture = BytesIO()
+    Image.effect_noise((300, 300), 40).convert("RGB").save(picture, "PNG")
+    monkeypatch.setattr(cover_pipeline, "COVERS_DIR", tmp_path)
+    system = {"id": "melonds", "romsPath": ""}
+
+    async def together(name):
+        return await asyncio.gather(*(cover_pipeline.resolve(system, name) for _ in range(3)))
+    for i in range(5):
+        pages[RAW + f"Game{i}.png"] = httpx.Response(200, content=picture.getvalue())
+        for cover in asyncio.run(together(f"Game{i}.nds")):
+            assert cover and cover.is_file()
+    assert len(asked) == 5, "one request is enough"
+
+
 def test_a_game_never_gets_the_box_of_its_sequel(web, tmp_path):
     """Its name without a region begins both, and the sequel's is the shorter one."""
     pages, _ = web

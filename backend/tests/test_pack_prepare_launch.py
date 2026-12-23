@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import threading
 import time
 import types
 from pathlib import Path
@@ -76,20 +77,21 @@ def test_a_slow_hook_is_abandoned(monkeypatch):
     monkeypatch.setattr(launch_service, "PACK_PREPARE_BUDGET", 0.05)
 
     def prepare_launch(**kw):
-        time.sleep(1.2)
+        hung.wait(10)
+        over.append("hook")
         return {"notice": "late"}
 
     sent = _wire(monkeypatch, types.SimpleNamespace(prepare_launch=prepare_launch))
-    waited = []
+    hung, over, launched = threading.Event(), [], []
 
     async def scenario():
-        started = time.monotonic()
         await launch_service._prepare_pack_launch("testpack", "/roms/game", "flatpak", "",
                                                 "game")
-        waited.append(time.monotonic() - started)
+        launched.append(not over)
+        hung.set()
 
     asyncio.run(scenario())
-    assert waited[0] < 0.05 + 0.5 + 0.3      # budget + grace, not the hook's 1.2 s
+    assert launched == [True], "the launch waited for the hook"
     assert sent == []
 
 

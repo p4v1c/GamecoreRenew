@@ -80,21 +80,22 @@ function fakeTools(t) {
   const tool = (name, does) => fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 })
   fs.writeFileSync(path.join(dir, 'objects'), JSON.stringify(TAP))
   tool('pw-dump', `echo >> ${dir}/looks; cat ${dir}/objects`)
-  tool('pw-loopback', `echo $$ > ${dir}/pid; exec sleep 30`)
+  tool('pw-loopback', `echo "$@" > ${dir}/asked; echo $$ > ${dir}/pid; exec sleep 30`)
   const read = (name) => { try { return fs.readFileSync(path.join(dir, name), 'utf8') } catch { return '' } }
-  return { PATH: `${dir}:${process.env.PATH}`, looks: () => read('looks').length,
+  return { PATH: `${dir}:${process.env.PATH}`, looks: () => read('looks').length, asked: () => read('asked'),
     alive: () => { try { return fs.readFileSync(`/proc/${read('pid').trim()}/comm`, 'utf8') === 'sleep\n' } catch { return false } } }
 }
 const until = async (what) => { while (!what()) await new Promise((done) => setTimeout(done, 5)) }
 
 test('sharing again just before the input goes keeps it', { timeout: 20000 }, async (t) => {
-  const { PATH, looks, alive } = fakeTools(t)
+  const { PATH, looks, asked, alive } = fakeTools(t)
   const before = process.env.PATH
   process.env.PATH = PATH
   t.after(() => { process.env.PATH = before })
   const start = shareSound(() => [], 5)
   await start()
   await until(() => alive() && looks() >= 13)
+  assert.match(asked(), /"priority.session":-\d/, 'a microphone without a priority must stay the default one')
   await start()
   const at = looks()
   await until(() => !alive())

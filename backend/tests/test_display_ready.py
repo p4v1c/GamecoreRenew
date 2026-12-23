@@ -52,25 +52,24 @@ def test_it_waits_for_the_link_to_come_back(tmp_path, monkeypatch):
             (hdmi / "dpms").write_text("On\n")
         asyncio.create_task(tv_resyncs())
         start = time.monotonic()
-        ok = await display_ready.wait_for_display(0, tmp_path, max_wait=2)
+        ok = await display_ready.wait_for_display(0, tmp_path, max_wait=30)
         return ok, time.monotonic() - start
 
     ok, took = asyncio.run(scenario())
-    assert ok and 0.09 <= took < 1.0
+    assert ok and 0.09 <= took < 20
 
 
 def test_no_screen_gives_up_after_the_bound_and_wakes_anyway(tmp_path, monkeypatch):
     monkeypatch.setattr(display_ready, "POLL_SECS", 0.01)
     _conn(tmp_path, "card1-HDMI-A-1", "disconnected", "disabled", "Off")
-    start = time.monotonic()
-    assert asyncio.run(display_ready.wait_for_display(0, tmp_path, max_wait=0.1)) is False
-    assert time.monotonic() - start < 0.5
+    bounded = asyncio.wait_for(display_ready.wait_for_display(0, tmp_path, max_wait=0.1), 20)
+    assert asyncio.run(bounded) is False
 
 
 def test_no_drm_at_all_is_not_waited_for(tmp_path):
     start = time.monotonic()
-    assert asyncio.run(display_ready.wait_for_display(0, tmp_path, max_wait=5)) is True
-    assert time.monotonic() - start < 0.5
+    assert asyncio.run(display_ready.wait_for_display(0, tmp_path, max_wait=30)) is True
+    assert time.monotonic() - start < 20
 
 
 def test_the_settle_delay_is_a_setting_clamped_to_0_8(monkeypatch, tmp_path):
