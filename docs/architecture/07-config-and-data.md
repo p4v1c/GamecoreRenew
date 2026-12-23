@@ -71,7 +71,7 @@ the moment the roots genuinely split, or the install root goes read-only:
 |---|---|
 | `catalog/xenia/pack.json` | `"dest": "lib/xenia"`, and launch args `'@GAMECORE_PATH@/lib/xenia/xenia_canary.exe'` — the **code** root |
 | `paths._LAYOUT` | **no entry at all.** There is no logical name that resolves to it, so `data_dir()` cannot express it |
-| `install/uninstall.sh` | keeps it, in the same breath as the player's data: `emu\|config\|assets\|lib) continue` |
+| `install/uninstall.sh` | keeps it, in the same breath as the player's data: `emu\|config\|assets\|lib\|bios) continue` |
 | `update/linux.sh` | does **not** exclude it from the deploy rsync |
 
 Xenia Canary is portable — it keeps its content beside its own executable rather
@@ -98,6 +98,7 @@ excludes all have to move together, and a migration has to carry existing saves.
 | `OVERLAYS_DIR` | `<DATA>/assets/overlays` |
 | `LOGOS_DIR` | `<DATA>/assets/logos` |
 | `art_dir()` | `<DATA>/assets/art` — `<id>/<name>.webp\|png\|jpg\|svg` replaces that pack picture; excluded from updates like `assets/logos` |
+| `bios_dir()` | `<DATA>/bios` — BIOS, firmware and key files the player drops; excluded from updates, kept by the uninstaller ([services](04-backend-services.md#bios_folder--files-dropped-in-one-folder-filed-by-content)) |
 | `ASSETS_DIR` | `<ROOT>/assets/` — the shipped tree |
 | `BACKEND_PORT` | `$GAMECORE_BACKEND_PORT` or 8765 |
 | `APP_VERSION` | contents of `VERSION` (written by the OTA script) |

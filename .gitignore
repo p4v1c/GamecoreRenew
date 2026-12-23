@@ -40,6 +40,7 @@ emu/
 # frontend/src/lib/, silently keeping new source files out of git.
 /lib/
 /firmwares/
+/bios/
 
 # Local backup copies (e.g. config/overlays.json.bak)
 *.bak

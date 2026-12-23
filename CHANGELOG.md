@@ -17,6 +17,11 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- BIOS, firmware and keys: copy them all into `bios/` in the data folder
+  (`/userdata/bios`, or `/opt/GameCore/bios` on an older box). GameCore recognises each file, puts it
+  in place and installs the PS3 and Switch firmwares. Settings, BIOS says what is
+  missing. A Switch game now asks for the firmware instead of failing in Ryujinx.
+
 - Security, on a box that is already installed: Caddy's admin API let any program
   of the box read the key of the certificate your phones trust, or open the box
   without its password. An update cannot write Caddy's file, so run once:

@@ -850,10 +850,10 @@ if [[ -d "$GC_PATH" ]]; then
     # exactly that reason. A few hundred KB of bundled artwork stays behind
     # with them, which is a much better trade than deleting someone's bezels.
     # `lib` too: lib/xenia holds Xbox 360 content and the user may have put
-    # native emulator binaries there (it is gitignored).
+    # native emulator binaries there (it is gitignored). `bios`: their own dumps.
     while IFS= read -r -d '' entry; do
       case "$(basename "$entry")" in
-        emu|config|assets|lib) continue ;;
+        emu|config|assets|lib|bios) continue ;;
       esac
       safe_rm "$entry"
     done < <(find "$GC_PATH" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
@@ -861,7 +861,7 @@ if [[ -d "$GC_PATH" ]]; then
       info "[dry-run] emu/ and config/ would be kept in $GC_PATH"
     else
       ok "application files removed."
-      info "Kept: $GC_PATH/{emu (ROMs), config, assets (your bezels/logos), lib}"
+      info "Kept: $GC_PATH/{emu (ROMs), config, assets (your bezels/logos), lib, bios}"
       info "Delete them yourself, or re-run with --purge."
     fi
   fi
