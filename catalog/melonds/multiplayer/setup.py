@@ -227,6 +227,10 @@ def write_instances(target: Path, players: list[dict], indices: dict[int, int],
         for header, key, value in _instance_settings(n - 1, indices.get(n)):
             text = _set(text, header, key, value)
         if n > 1:
+            if section(text, f"Instance{n - 1}") is None:
+                # SDL does not list this pad. Without this header melonDS crashes at the
+                # first game it opens, writing its settings, and leaves the file empty.
+                text = _set(text, f"Instance{n - 1}", "JoystickID", str(n - 1))
             pad = Pad(vendor=p["vendor"], product=p["product"], evdev_name=p["name"])
             header = f"Instance{n - 1}.Joystick"
             text = set_section(text, header, joystick_block(pad, header, base, snap_dir,

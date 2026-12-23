@@ -210,6 +210,18 @@ def test_a_pad_sdl_does_not_list_keeps_its_joystick_id():
     assert setup.assign_joysticks(players, [(0, "a")], ids_of=lambda p: {p}) == {1: 0}
 
 
+def test_every_instance_has_its_own_header(tmp_path, monkeypatch):
+    """melonDS's TOML writer refuses `[Instance1.Keyboard]` with no `[Instance1]`: it
+    crashed at the first game and left melonDS.toml empty."""
+    from backend.services.configgen.helpers.ini import section
+    monkeypatch.setattr(setup, "sdl_joysticks", lambda app_id: [])          # no pad listed
+    opts = _opts(tmp_path)
+    _launch_and_prepare(opts, [{"player": n, "key": f"k{n}", **DS4} for n in (1, 2, 3)])
+    text = opts["target"].read_text()
+    assert "JoystickID = 1" in (section(text, "Instance1") or "")
+    assert "JoystickID = 2" in (section(text, "Instance2") or "")
+
+
 def test_a_new_player_gets_a_blank_save_not_a_copy_of_player_one(tmp_path):
     """melonDS loads player 1's .sav when .sav.2 is missing: P2 played the owner's game."""
     rom = tmp_path / "Pokemon - Platinum Version (Europe).nds"
