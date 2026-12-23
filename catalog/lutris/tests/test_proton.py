@@ -20,8 +20,8 @@ TAG = "GE-Proton11-7"
 
 
 def build(tag=TAG, top=None, with_script=True) -> bytes:
-    """A gzip tarball shaped like GE's `make redist` output."""
-    top = top or tag
+    """A gzip tarball shaped like a GE-Proton release's."""
+    top = top or f"{tag}-x86_64"
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         def add(name, data=b"", kind=tarfile.REGTYPE, link=""):
@@ -65,7 +65,7 @@ def publish(table, archive: bytes, digest=None):
     digest = digest or hashlib.sha512(archive).hexdigest()
     table[proton.ASSET_URL.format(tag=TAG, ext="tar.gz")] = archive
     table[proton.ASSET_URL.format(tag=TAG, ext="sha512sum")] = \
-        f"{digest}  {TAG}.tar.gz\n".encode()
+        f"{digest}  {TAG}-x86_64.tar.gz\n".encode()
 
 
 @pytest.mark.parametrize("location, tag", [
@@ -99,6 +99,13 @@ def test_latest_tag_is_none_offline(monkeypatch):
     monkeypatch.setattr(proton.urllib.request, "urlopen",
                         lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("x")))
     assert proton.latest_tag(lambda m: None) is None
+
+
+def test_the_files_are_named_as_github_serves_them():
+    """The release page of GE-Proton11-19. The names changed once, and no box
+    received a new build until somebody read the journal."""
+    assert proton.ASSET_URL.format(tag="GE-Proton11-19", ext="tar.gz").endswith(
+        "/releases/download/GE-Proton11-19/GE-Proton11-19-x86_64.tar.gz")
 
 
 def test_a_verified_build_lands_in_runners_wine(tmp_path, served):

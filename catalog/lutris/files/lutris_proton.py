@@ -5,9 +5,10 @@ directory holds a `proton` script (`lutris/util/wine/proton.py`), lists it
 under that name and runs it through umu. `runners/proton/` is the old
 location; a Lutris migration moves it into `runners/wine/`.
 
-GE's release workflow (`Makefile.in`, `make redist`) publishes
-`<tag>.tar.gz`, whose single top directory is `<tag>/`, and
-`<tag>.sha512sum`. The tag of the latest release is read from the
+A release carries one build per processor (seen in December 2026; it was a bare
+`<tag>.tar.gz` before): `<tag>-x86_64.tar.gz`, whose single top directory is
+`<tag>-x86_64/`, and `<tag>-x86_64.sha512sum`. It is installed as `<tag>/`, the
+name Lutris's settings already use. The tag of the latest release is read from the
 `/releases/latest` redirect, the GitHub API only as a fallback: the API
 allows 60 requests an hour per address.
 
@@ -28,7 +29,7 @@ from typing import Callable
 REPO = "GloriousEggroll/proton-ge-custom"
 LATEST_URL = f"https://github.com/{REPO}/releases/latest"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
-ASSET_URL = "https://github.com/" + REPO + "/releases/download/{tag}/{tag}.{ext}"
+ASSET_URL = "https://github.com/" + REPO + "/releases/download/{tag}/{tag}-x86_64.{ext}"
 TAG_RE = re.compile(r"GE-Proton\d+-\d+\Z")
 HTTP_TIMEOUT_S = 30
 CHUNK = 1 << 20
@@ -94,23 +95,24 @@ def download(url: str, dest: Path) -> str:
 
 
 def extract(archive: Path, wine_dir: Path, tag: str) -> None:
-    """Unpack into a hidden staging folder, then move `<tag>/` into place.
+    """Unpack into a hidden staging folder, then move the build to `<tag>/`.
 
     Raises ValueError for an archive that is not one GE-Proton build.
     """
+    top = f"{tag}-x86_64"
     staging = wine_dir / f"{STAGING_PREFIX}{tag}"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     try:
         with tarfile.open(archive, "r:gz") as tar:
             names = tar.getnames()
-            if not names or any(n != tag and not n.startswith(f"{tag}/") for n in names):
-                raise ValueError(f"{archive.name} does not hold a single {tag}/ folder")
+            if not names or any(n != top and not n.startswith(f"{top}/") for n in names):
+                raise ValueError(f"{archive.name} does not hold a single {top}/ folder")
             # "tar", not "data": Proton ships symlinks between its own folders.
             tar.extractall(staging, filter="tar")
-        if not (staging / tag / "proton").is_file():
+        if not (staging / top / "proton").is_file():
             raise ValueError(f"{tag} has no proton script")
-        (staging / tag).rename(wine_dir / tag)
+        (staging / top).rename(wine_dir / tag)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
@@ -122,7 +124,7 @@ def fetch(wine_dir: Path, tag: str, log: Log) -> bool:
     if free < MIN_FREE_BYTES:
         log(f"{tag}: only {free // 1024 ** 2} MB free in {wine_dir}; not downloaded")
         return False
-    archive = f"{tag}.tar.gz"
+    archive = f"{tag}-x86_64.tar.gz"
     part = wine_dir / f"{STAGING_PREFIX}{archive}.part"
     try:
         with urllib.request.urlopen(ASSET_URL.format(tag=tag, ext="sha512sum"),
