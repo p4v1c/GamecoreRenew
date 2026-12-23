@@ -113,8 +113,9 @@ function shareSound(ownPids, poll = POLL_MS) {
       // A stream and not an output: a new output can become the default one, and
       // the television would go silent. Unlinked, or it would take the microphone.
       '--capture-props', JSON.stringify({ ...common, 'node.name': TAKES_NODE, 'node.autoconnect': false }),
-      // Lowest of all: a real microphone stays the default one.
-      '--playback-props', JSON.stringify({ ...common, 'node.name': SOURCE_NODE, 'media.class': 'Audio/Source', 'priority.session': 0 }),
+      // Lowest of all: a microphone stays the default one. Below 0, because a virtual
+      // one (noise removal) may have no priority, and 0 went before it.
+      '--playback-props', JSON.stringify({ ...common, 'node.name': SOURCE_NODE, 'media.class': 'Audio/Source', 'priority.session': -1000 }),
     ], { stdio: 'ignore' })
     const end = () => mine.kill()
     const over = () => { process.off('exit', end); if (tap === mine) tap = null }
