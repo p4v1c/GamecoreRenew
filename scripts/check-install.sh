@@ -89,7 +89,7 @@ while IFS='|' read -r kind msg; do
     WARN) warn "launchers" "$msg" ;;
     *)    bad "launchers" "$msg" ;;
   esac
-done < <(cd "$GAMECORE_PATH" && GAMECORE_PATH="$GAMECORE_PATH" GAMECORE_DATA="$GAMECORE_DATA" "$PY" - "$GAMECORE_DATA" 2>/dev/null <<'PY'
+done < <(export GAMECORE_PATH GAMECORE_DATA; cd "$GAMECORE_PATH" && "$PY" - "$GAMECORE_DATA" 2>/dev/null <<'PY'
 import json, subprocess, sys
 from backend.services.catalog.launch import resolve_args
 root = sys.argv[1]
