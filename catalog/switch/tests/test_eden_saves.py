@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import struct
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -306,3 +307,21 @@ def test_keys_and_firmware_are_copied_only_where_ryujinx_has_none(tmp_path):
     notes = ei.import_system_files(ryujinx, eden)
     assert not (ryujinx / ei.FIRMWARE / "ffff.nca").exists()
     assert "firmware: Ryujinx has its own, Eden's left alone" in notes
+
+
+def test_keys_go_to_the_ryujinx_that_is_installed(tmp_path):
+    """The step itself, on a box that has Ryujinx under its former name only."""
+    apps = tmp_path / ".var/app"
+    keys = apps / es.EDEN_APP_ID / "data/eden/keys"
+    keys.mkdir(parents=True)
+    (keys / "prod.keys").write_text("eden prod")
+    stub = tmp_path / "bin/flatpak"
+    stub.parent.mkdir()
+    stub.write_text("#!/bin/sh\n[ \"$1\" = list ] && echo io.github.ryubing.Ryujinx\n")
+    stub.chmod(0o755)
+    subprocess.run(["bash", str(PACK / "steps/import-eden.sh")], timeout=120, capture_output=True,
+                   env={**os.environ, "HOME": str(tmp_path), "GAMECORE_PATH": str(ROOT),
+                        "GAMECORE_DATA": str(tmp_path / "data"),
+                        "PATH": f"{stub.parent}:{Path(sys.executable).parent}:{os.environ['PATH']}"})
+    assert (apps / "io.github.ryubing.Ryujinx/config/Ryujinx/system/prod.keys").is_file()
+    assert not (apps / "app.ryujinx.Ryujinx").exists()

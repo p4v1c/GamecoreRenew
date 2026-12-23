@@ -24,6 +24,7 @@ import logging
 import time
 
 from . import controller_profiles, controller_registry
+from .catalog import appid
 from .gamepad_devices import (EV_KEY, GUIDE_CODES, KEY_DOWN, _can_read,
                               _event_sort_key, _find_gamepad_devices, dup_indexes,
                               pads_by_key)
@@ -617,6 +618,8 @@ async def run() -> None:
     _running = True
 
     try:
+        # A pad is written into the folder of the app this box has, not of the first name.
+        await asyncio.to_thread(appid.probe, 10)
         while True:
             devices = _find_gamepad_devices()
             current = set(devices)

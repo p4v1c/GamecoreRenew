@@ -45,9 +45,9 @@ def resolve_args(system_id: str, args: str) -> str:
             f"have come apart")
 
     # A launch must not inherit the installer's one-minute probe budget.
-    appid.probe(timeout=2)
+    seen = appid.probe(timeout=2)
     resolved = appid.resolve(pack.app_ids)
-    if appid.installed() is not None and resolved not in appid.installed():
+    if seen is not None and resolved not in seen:
         # Resolution fell through to the first candidate because none is
         # installed. Launching anyway would produce flatpak's own error, which
         # does not mention that other candidates exist.

@@ -22,6 +22,10 @@ Nothing here runs flatpak. The box is described, never probed — see the
 """
 from __future__ import annotations
 
+import asyncio
+import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -31,7 +35,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from backend.services.catalog import Pack, appid                    # noqa: E402
+from backend.services import gamepad_monitor                         # noqa: E402
 from backend.services.catalog import launch as catalog_launch       # noqa: E402
+from backend.services.catalog.appid import probe as real_probe      # noqa: E402
 from backend.services.catalog.tiles import APPID_TOKEN              # noqa: E402
 
 PRIMARY, FALLBACK = "org.example.Primary", "org.example.Fallback"
@@ -194,8 +200,7 @@ def test_a_token_with_nothing_installed_says_so_rather_than_launching(monkeypatc
     own message names one id and never mentions that others were tried."""
     pack = _pack()
     monkeypatch.setattr(catalog_launch, "load_catalog", lambda *a, **k: {"probe": pack})
-    monkeypatch.setattr(catalog_launch.appid, "probe",
-                        lambda *a, **k: appid.set_installed(set()))
+    monkeypatch.setattr(catalog_launch.appid, "probe", lambda *a, **k: frozenset())
 
     with pytest.raises(LookupError) as e:
         catalog_launch.resolve_args("probe", f"run {APPID_TOKEN} -f")
@@ -212,6 +217,68 @@ def test_an_unprobeable_box_launches_the_preferred_candidate_anyway(monkeypatch)
 
     assert catalog_launch.resolve_args("probe", f"run {APPID_TOKEN} -f") == \
         f"run {PRIMARY} -f"
+
+
+# ── a box that has the app under its former name ───────────────────────────
+
+def test_pads_are_written_for_the_installed_name_before_any_game_ran(monkeypatch):
+    """The first pass writes into the folder of the app this box has. Unasked, it
+    was the folder of the first name, and the new pad did nothing in the game."""
+    seen = []
+
+    async def first_pass(*_a):
+        seen.append(appid.resolve([PRIMARY, FALLBACK]))
+        raise RuntimeError("one pass is enough")
+
+    async def watch(_path):
+        return None
+
+    monkeypatch.setattr(gamepad_monitor, "_find_gamepad_devices",
+                        lambda: {"/dev/input/event9": ("054c", "09cc", "pad", "")})
+    monkeypatch.setattr(gamepad_monitor, "pads_by_key", lambda _d: {"pad": ("054c", "09cc", "pad")})
+    monkeypatch.setattr(gamepad_monitor, "_watch_device", watch)
+    monkeypatch.setattr(gamepad_monitor, "_reconcile", first_pass)
+    monkeypatch.setattr(appid, "probe", lambda *_a, **_k: appid.set_installed({FALLBACK}))
+
+    with pytest.raises(RuntimeError, match="one pass"):
+        asyncio.run(gamepad_monitor.run())
+    assert seen == [FALLBACK]
+
+
+def test_a_failed_probe_keeps_what_was_known(monkeypatch):
+    """`flatpak list` can pass a launch's two seconds on a busy box. Forgetting the
+    answer then starts the first name, which this box does not have."""
+    def slow(*_a, **_k):
+        raise subprocess.TimeoutExpired("flatpak", 2)
+
+    pack = _pack()
+    monkeypatch.setattr(catalog_launch, "load_catalog", lambda *a, **k: {"probe": pack})
+    monkeypatch.setattr(appid, "probe", real_probe)
+    monkeypatch.setattr(appid.subprocess, "run", slow)
+    appid.set_installed({FALLBACK})
+    assert catalog_launch.resolve_args("probe", f"run {APPID_TOKEN}") == f"run {FALLBACK}"
+    # An old answer may be behind: it never refuses an app installed since.
+    appid.set_installed(set())
+    assert catalog_launch.resolve_args("probe", f"run {APPID_TOKEN}") == f"run {PRIMARY}"
+
+
+def test_reconfigure_seeds_the_installed_name(tmp_path):
+    """The seed under the other name is a folder nothing reads, and one that stops
+    flatpak from moving the saves over when it renames the app."""
+    script = (ROOT / "install/bin/gamecore-emu").read_text()
+    body = re.search(r"apply_pack\(\).*?<<'PY'\n(.*?)\nPY\n", script, re.S).group(1)
+    stub = tmp_path / "bin/flatpak"
+    stub.parent.mkdir()
+    stub.write_text("#!/bin/sh\n[ \"$1\" = list ] && echo io.github.ryubing.Ryujinx\n")
+    stub.chmod(0o755)
+    # No user name: `~` is then $HOME, and never the home of whoever runs the suite.
+    r = subprocess.run([sys.executable, "-", str(ROOT), "switch", "", str(tmp_path / "data")],
+                       input=body, text=True, capture_output=True, timeout=120,
+                       env={**os.environ, "HOME": str(tmp_path / "home"),
+                            "GAMECORE_PATH": str(ROOT), "GAMECORE_DATA": str(tmp_path / "data"),
+                            "PATH": f"{stub.parent}:{os.environ['PATH']}"})
+    assert r.returncode == 0, r.stderr
+    assert os.listdir(tmp_path / "home/.var/app") == ["io.github.ryubing.Ryujinx"]
 
 
 # ── the shipped catalogue ──────────────────────────────────────────────────

@@ -68,24 +68,24 @@ def set_installed(app_ids: set[str] | None) -> None:
 def probe(timeout: int = 60) -> frozenset[str] | None:
     """Ask flatpak what is installed, and remember it.
 
-    A failed or unreadable query stays `None`. It means we cannot SEE the
+    A failed or unreadable query answers `None`. It means we cannot SEE the
     installation — wrong scope, flatpak not initialised, a sandbox — not that
     nothing is installed, and the difference decides whether a tile gets pruned
-    off the grid. Same rule as flatpakify's prune.
+    off the grid. Same rule as flatpakify's prune. What an earlier probe saw is
+    kept: a slow `flatpak list` does not change which app a box runs.
     """
     try:
         r = subprocess.run(["flatpak", "list", "--app", "--columns=application"],
                            capture_output=True, text=True, timeout=timeout)
         if r.returncode != 0:
-            log.warning("appid: flatpak list exited %s — app ids stay unresolved",
+            log.warning("appid: flatpak list exited %s — app ids stay as they were",
                         r.returncode)
-            set_installed(None)
             return None
         set_installed({line.strip() for line in r.stdout.splitlines() if line.strip()})
     except (OSError, subprocess.SubprocessError) as e:
         log.warning("appid: flatpak could not be queried (%s) — app ids stay "
-                    "unresolved", e)
-        set_installed(None)
+                    "as they were", e)
+        return None
     return _installed
 
 

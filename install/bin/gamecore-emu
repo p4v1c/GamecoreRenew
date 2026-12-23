@@ -188,9 +188,10 @@ from pathlib import Path
 root, pack_id, user, data = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4])
 sys.path.insert(0, str(root))
 from backend.services import configgen
-from backend.services.catalog import load_catalog
+from backend.services.catalog import appid, load_catalog
 from backend.services.configgen import seed as seedlib
 
+appid.probe()   # the seed goes to the app this box has, not to the pack's first name
 packs = load_catalog(root / "catalog", data / "config" / "catalog.d")
 # Wii has no seed of its own: Dolphin's belongs to gamecube, which owns the emulator.
 pack = packs[packs[pack_id].emulator_owner]

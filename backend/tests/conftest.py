@@ -133,6 +133,10 @@ def _no_real_commands_from_the_suite():
     async def no_internet():
         raise _httpx.ConnectError("no network under test")
 
+    # `flatpak list` would name the developer's own apps, for every later test.
+    from backend.services.catalog import appid
+    flatpak_probe, appid.probe = appid.probe, lambda *a, **k: None
+
     originals = (standby._run_cmd, desktop_power._run, bt_wake._busctl,
                  resume.LOGIND_MONITOR, sleep_guard.INHIBIT_CMD)
     portal_fetch = captive_portal._fetch
@@ -144,3 +148,4 @@ def _no_real_commands_from_the_suite():
     (standby._run_cmd, desktop_power._run, bt_wake._busctl,
      resume.LOGIND_MONITOR, sleep_guard.INHIBIT_CMD) = originals
     captive_portal._fetch = portal_fetch
+    appid.probe = flatpak_probe

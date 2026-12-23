@@ -50,8 +50,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gamecore-data", type=Path, required=True)
     args = ap.parse_args(argv)
     from backend.services import configgen, paths
-    from backend.services.catalog import load_catalog
+    from backend.services.catalog import appid, load_catalog
 
+    appid.probe()       # a box that has Ryujinx under its former name keeps that folder
     paths.use_roots(args.gamecore_path, args.gamecore_data)
     packs = load_catalog(args.gamecore_path / "catalog", args.gamecore_data / "config" / "catalog.d")
     ryujinx = configgen.resolve_config_dir(packs["switch"], args.home)
