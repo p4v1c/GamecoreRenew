@@ -473,7 +473,8 @@ def test_every_tile_logo_is_served_at_the_path_the_grid_asks_for():
 # ── the prune must understand @APPID@ ──────────────────────────────────────
 
 def _flatpakify_box(tmp_path, tiles, installed):
-    """A throwaway GAMECORE_PATH, and a `flatpak` that answers from a fixture.
+    """A throwaway install, its GAMECORE_DATA elsewhere as on every box since
+    /userdata, and a `flatpak` that answers from a fixture.
 
     The real script is run, not a re-implementation of it: the failure this
     guards lives in the prune's own parsing, so a copy of that parsing in the
@@ -484,10 +485,13 @@ def _flatpakify_box(tmp_path, tiles, installed):
     import os
     import subprocess
 
-    for name in ("backend", "catalog"):
-        (tmp_path / name).symlink_to(ROOT / name)
-    (tmp_path / "config").mkdir()
-    (tmp_path / "config" / "systems.json").write_text(json.dumps(tiles))
+    code, data = tmp_path / "opt", tmp_path / "userdata"
+    (code / "bin").mkdir(parents=True)
+    (code / "bin" / "duckstation.AppImage").touch()
+    for name in ("backend", "catalog", "install"):
+        (code / name).symlink_to(ROOT / name)
+    (data / "config").mkdir(parents=True)
+    (data / "config" / "systems.json").write_text(json.dumps(tiles))
 
     bin_dir = tmp_path / "stub-bin"
     bin_dir.mkdir()
@@ -498,11 +502,11 @@ def _flatpakify_box(tmp_path, tiles, installed):
     stub.chmod(0o755)
 
     env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
-    r = subprocess.run(["bash", str(ROOT / "install/steps/flatpakify-systems.sh"),
-                        str(tmp_path)],
+    r = subprocess.run(["bash", str(code / "install/steps/flatpakify-systems.sh"),
+                        str(data)],
                        capture_output=True, text=True, timeout=120, env=env)
     assert r.returncode == 0, r.stderr
-    return json.loads((tmp_path / "config" / "systems.json").read_text()), r.stdout
+    return json.loads((data / "config" / "systems.json").read_text()), r.stdout
 
 
 def test_the_prune_resolves_the_token_instead_of_reading_it_as_an_app_id(packs, tmp_path):
@@ -540,6 +544,21 @@ def test_the_prune_resolves_the_token_instead_of_reading_it_as_an_app_id(packs, 
     assert [t["id"] for t in kept] == [t["id"] for t in tiles], (
         f"tiles were pruned although every candidate is installed — the token "
         f"was read as an application id.\n{out}")
+
+
+def test_a_fresh_install_keeps_every_console_it_installed(packs, tmp_path):
+    """The grid ships with the reference box's own binaries in lib/. A fresh
+    install has none of them, and lost PS1, PS2, PS3, DS, SNES and Game Boy."""
+    native = [p for p in packs.values() if p.kind == "emulator" and p.data["launch"].get("preferIfPresent")]
+    tiles = [{"id": p.id, "type": "emulator", "label": p.id, "platform": p.id, "color": "#000000",
+              "path": p.data["launch"]["preferIfPresent"]["path"], "args": "",
+              "romsPath": f"emu/{p.id}/", "extensions": []} for p in native]
+
+    kept, out = _flatpakify_box(tmp_path, tiles, [p.app_ids[0] for p in native if p.app_ids])
+
+    assert {t["id"]: t["path"] for t in kept} == {
+        p.id: p.data["launch"]["path"] for p in native}, out
+    assert "duckstation" in {t["id"] for t in kept}, "nothing here starts from bin/ any more"
 
 
 def test_the_prune_still_drops_a_tile_whose_whole_list_is_absent(packs, tmp_path):

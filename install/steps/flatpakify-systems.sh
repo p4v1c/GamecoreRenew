@@ -19,21 +19,25 @@
 #                AppImage whose download failed, Xenia without wine. A tile
 #                that cannot launch is worse than no tile.
 #
-#  Usage:  bash install/steps/flatpakify-systems.sh [GAMECORE_PATH] [SELECTION]
+#  Usage:  bash install/steps/flatpakify-systems.sh [GAMECORE_DATA] [SELECTION]
 #            SELECTION = "all" (default), "" (none), or a space-separated
 #            list of system ids, matching arch.sh's EMULATORS.
 # ================================================================
 set -euo pipefail
 
-GAMECORE_PATH="${1:-${GAMECORE_PATH:-/opt/GameCore}}"
+# Two folders since /userdata: the player's, given, holds systems.json; the
+# code, beside this script, holds the catalogue, bin/ and lib/. All of it was
+# looked for in the first, and a fresh install lost eight consoles.
+CODE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DATA_ROOT="${1:-${GAMECORE_DATA:-$CODE_ROOT}}"
 SELECTION="${2-all}"
 
-python3 - "$GAMECORE_PATH" "$SELECTION" <<'EOF'
+GAMECORE_PATH="$CODE_ROOT" GAMECORE_DATA="$DATA_ROOT" python3 - "$SELECTION" <<'EOF'
 import json, os, shutil, subprocess, sys
 
-root = sys.argv[1]
-selection = sys.argv[2] if len(sys.argv) > 2 else "all"
-path = os.path.join(root, "config", "systems.json")
+root = os.environ["GAMECORE_PATH"]
+selection = sys.argv[1]
+path = os.path.join(os.environ["GAMECORE_DATA"], "config", "systems.json")
 systems = json.load(open(path))
 before = len(systems)
 
