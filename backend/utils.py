@@ -64,6 +64,14 @@ def fmt_size(n: int) -> str:
 SYSTEM_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
+def _publish(tmp: Path, p: Path) -> None:
+    """Rename, with the bytes on the disk first. ext4 keeps the rename of a new
+    file across a power cut, not its bytes: the name came back on an empty file."""
+    with open(tmp, "rb") as f:
+        os.fsync(f.fileno())
+    os.replace(tmp, p)
+
+
 def atomic_write(p: Path, text: str) -> None:
     """Write through a temp file in the same directory, then os.replace().
 
@@ -88,7 +96,7 @@ def atomic_write(p: Path, text: str) -> None:
         # explicit encoding, precisely so a unit running under a non-UTF-8
         # locale cannot turn a pack label with an accent into a crash.
         tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, p)
+        _publish(tmp, p)
     except OSError:
         tmp.unlink(missing_ok=True)
         raise
@@ -100,7 +108,7 @@ def atomic_write_bytes(p: Path, data: bytes) -> None:
     tmp = p.with_name(p.name + ".gamecore-tmp")
     try:
         tmp.write_bytes(data)
-        os.replace(tmp, p)
+        _publish(tmp, p)
     except OSError:
         tmp.unlink(missing_ok=True)
         raise

@@ -345,7 +345,8 @@ Three things live here precisely because they used to exist in several copies:
   — write through a temp file in the same directory, then `os.replace()`, with
   `encoding="utf-8"` spelled out. `write_text()` truncates first and writes
   second, and much of what the backend writes happens at startup or at a launch
-  — the exact moments someone can cut the power at the wall. This implementation
+  — the exact moments someone can cut the power at the wall. The bytes are
+  flushed before the rename: ext4 brings a new file back empty otherwise. This implementation
   existed six times (configgen `helpers/base.py`, `pergame`, `bezels` ×2,
   `bezel_capture`, `merge` ×2, `ota` ×2) before converging; the dumps kwargs
   pass through unchanged so every caller keeps its exact on-disk shape. The
