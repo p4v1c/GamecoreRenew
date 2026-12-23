@@ -705,6 +705,12 @@ pacman_optional plasma-x11-session
 # Optional because older Plasma carries both binaries in `kwin` and has no such
 # package to install.
 pacman_optional kwin-x11
+# Plasma 6.8 dropped it altogether: setup-gamecore-session.sh installs what the
+# session falls back to.
+# The Flatpak emulators send their sound to PulseAudio's socket, and on a bare
+# Arch nobody listens there: no sound, and mGBA waits for it on a black screen.
+# The two servers exclude each other, so a box that has PulseAudio keeps it.
+pacman -Qq pulseaudio >/dev/null 2>&1 || pacman_optional pipewire-pulse
 pacman_optional cpupower
 # Microcode for the CPU this box has: amd-ucode on every box left Intel CPUs
 # without their fixes. mkinitcpio's microcode hook loads whichever is present.

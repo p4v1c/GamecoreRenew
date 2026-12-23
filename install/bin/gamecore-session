@@ -256,6 +256,8 @@ if [[ "$COMPOSITOR" == openbox || "$COMPOSITOR" == *"/openbox" ]]; then
   COMPOSITOR_KIND="window manager"
   log "no KWin for X11 on this machine — falling back to openbox."
   log "  the interface and the games are fine; the bezels are tuned for KWin."
+  command -v picom >/dev/null 2>&1 \
+    || log "  WARNING: no picom either, so a bezel hides its game:  sudo pacman -S picom"
   log "  for the intended behaviour:  sudo pacman -S kwin-x11"
 fi
 
@@ -269,6 +271,11 @@ rm -f "$COMPOSITOR_LEFT" 2>/dev/null || true
 # this process alone — see write_wm_config for why that matters.
 start_wm() {
   if [[ "$COMPOSITOR_KIND" == "window manager" ]]; then
+    # It draws no transparency, and without picom a bezel is a black sheet over
+    # the game. After a restart of openbox the second copy leaves by itself.
+    if command -v picom >/dev/null 2>&1; then
+      picom --config /dev/null --backend xrender --vsync >/dev/null 2>&1 &
+    fi
     # openbox takes the file by path, which is the only way to be sure it is
     # the one being read.
     env XDG_CONFIG_HOME="$WM_CONFIG_HOME" \

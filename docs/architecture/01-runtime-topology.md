@@ -260,6 +260,11 @@ GameCore again. Arming `gamecore` is refused when no X11 window manager is
 installed (`kwin_x11`, `kwin` or `openbox`), unless `--force`: a console with no
 window manager looks like it works until the first fullscreen emulator.
 
+Plasma 6.8 no longer has KWin for X11, so `setup-gamecore-session.sh` keeps
+`openbox` and `picom` installed. The session takes openbox when it finds no
+KWin, and starts picom with it: openbox draws no transparency, and a bezel would
+be a black sheet over the game. A bezel may stay behind its game there.
+
 The desktop's "GameCore" icon runs `install/bin/gamecore-launcher` with no
 argument: `gamecore-session-select gamecore --restart-dm`, back to the console
 session. It used to draw the interface over the desktop, where games failed to

@@ -295,6 +295,19 @@ def test_openbox_is_taken_when_there_is_no_kwin_for_x11(box):
     assert "starting window manager:" in r.stdout
 
 
+def test_openbox_gets_a_compositor_and_kwin_does_not(box):
+    """openbox draws no transparency: every game with a bezel was a black
+    screen on a fresh Arch, where Plasma 6.8 has no KWin for X11."""
+    started = box["tmp"] / "picom-started"
+    _stub(box["bin"] / "picom", f"touch {started}")
+    _stub(box["bin"] / "fake_kwin", "exit 0")
+    _stub(box["bin"] / "openbox", "sleep 1; exit 0")
+    box["run"](pick_its_own=True, candidates="fake_kwin openbox")
+    assert not started.exists(), "KWin composites by itself"
+    box["run"](pick_its_own=True, candidates="openbox")
+    assert started.exists()
+
+
 def test_kwin_is_preferred_over_the_fallback(box):
     _stub(box["bin"] / "fake_kwin", "exit 0")
     _stub(box["bin"] / "openbox", "exit 0")

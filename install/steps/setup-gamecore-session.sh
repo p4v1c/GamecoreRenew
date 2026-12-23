@@ -103,6 +103,21 @@ for name in gamecore-session-select gamecore-xsetup; do
 done
 echo "  ✓ /usr/local/bin/gamecore-session, /usr/share/xsessions/gamecore.desktop"
 
+# ── a window manager in reserve ──────────────────────────────────
+# Plasma 6.8 has no KWin for X11. The day a system update takes it away, the
+# session needs these two, and nothing on the box would have brought them.
+if _live && command -v pacman >/dev/null 2>&1; then
+  for pkg in openbox picom; do
+    pacman -Qq "$pkg" >/dev/null 2>&1 && continue
+    if timeout 300 pacman -S --noconfirm "$pkg" >/dev/null 2>&1; then
+      mkdir -p /var/lib/gamecore && echo "$pkg" >> /var/lib/gamecore/pacman-installed
+      echo "  ✓ $pkg, for the day KWin has no X11 half"
+    else
+      echo "  ⚠ $pkg could not be installed:  sudo pacman -S $pkg"
+    fi
+  done
+fi
+
 # ── the user units ───────────────────────────────────────────────
 if _live; then
   install -d -o "$GC_USER" -g "$GC_USER" -m 755 "$UNIT_DIR" "$UNIT_DIR/gamecore-session.target.wants"
