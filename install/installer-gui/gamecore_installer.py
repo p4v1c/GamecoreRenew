@@ -54,7 +54,7 @@ FALLBACK_ADDONS = [
 ]
 
 DARK_QSS = """
-QWizard, QWizardPage { background: #0e1117; }
+QWizard, QWizardPage, QMessageBox { background: #0e1117; }
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
 QScrollBar:vertical { background: #161b26; width: 10px; border-radius: 5px; margin: 0; }
 QScrollBar::handle:vertical { background: #3a4152; border-radius: 5px; min-height: 30px; }
@@ -169,6 +169,11 @@ def subtitle(text: str) -> QLabel:
     lbl.setObjectName("subtitle")
     lbl.setWordWrap(True)
     return lbl
+
+
+def tick(text: str) -> QCheckBox:
+    # "&&" shows one "&": alone it disappears and underlines the next letter.
+    return QCheckBox(text.replace("&", "&&"))
 
 
 class WelcomePage(QWizardPage):
@@ -308,7 +313,7 @@ class EmulatorsPage(QWizardPage):
         grid = QGridLayout(); grid.setSpacing(6)
         self.checks: dict[str, QCheckBox] = {}
         for i, (eid, label, platform) in enumerate(EMULATORS):
-            cb = QCheckBox(f"{platform}  ·  {label}")
+            cb = tick(f"{platform}  ·  {label}")
             cb.setChecked(True)
             self.checks[eid] = cb
             grid.addWidget(cb, i, 0)
@@ -347,7 +352,7 @@ class AppsPage(QWizardPage):
         grid = QGridLayout(); grid.setSpacing(6)
         self.checks: dict[str, QCheckBox] = {}
         for i, (aid, label, desc) in enumerate(APPS):
-            cb = QCheckBox(f"{label}  ·  {desc}")
+            cb = tick(f"{label}  ·  {desc}")
             cb.setChecked(True)
             self.checks[aid] = cb
             grid.addWidget(cb, i // 2, i % 2)
@@ -403,7 +408,7 @@ class AddonsPage(QWizardPage):
                 name = a.get("name")
                 if not name or name in self.checks:
                     continue
-                cb = QCheckBox(f"{a.get('label', name)}  —  {a.get('description', '')}")
+                cb = tick(f"{a.get('label', name)}  —  {a.get('description', '')}")
                 cb.setChecked(bool(a.get("default")))
                 self.checks[name] = cb
                 self.box.addWidget(cb)
