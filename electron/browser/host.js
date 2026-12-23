@@ -115,6 +115,7 @@ wv.addEventListener('ipc-message', e => {
   } else if (e.channel === 'edit-read') { edit = d; openKeyboard('page') }
   else if (e.channel === 'edit-value' && edit) edit.value = d
   else if (e.channel === 'edit-blur') edit = null
+  else if (e.channel === 'list') toast('Croix directionnelle : choisir, ✕ : valider', 4000)
   else if (e.channel === 'hover') { hover = d; cursorEl.classList.toggle('link', d) }
 })
 wv.addEventListener('did-start-loading', () => { progress.className = 'on' })
@@ -124,11 +125,15 @@ wv.addEventListener('dom-ready', () => {
   wv.setZoomFactor(zoom)
 })
 wv.addEventListener('console-message', e => console.log('[page]', e.message))
+let lost = false              // nothing could be loaded, and the player has been told
+wv.addEventListener('did-navigate', () => { if (lost) { lost = false; toastEl.hidden = true } })
 wv.addEventListener('did-fail-load', e => {
   if (e.errorCode === -3) return
-  if (!DISCORD) toast('Page introuvable')
+  if (!e.isMainFrame) return
+  // It stays until a page comes: there is nothing else on the screen.
+  if (!DISCORD) { lost = true; toast('Page introuvable : □ pour réessayer, △ pour une autre adresse', 1e9) }
   // No button reloads it there, and a box just woken has no network yet.
-  else if (e.isMainFrame) { toast('Discord injoignable, nouvel essai…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
+  else { toast('Discord injoignable, nouvel essai…', 4000); setTimeout(() => wv.loadURL(START).catch(() => {}), 5000) }
 })
 
 // ---------- alert() and confirm() ----------

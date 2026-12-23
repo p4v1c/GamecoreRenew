@@ -68,6 +68,37 @@ test('a press in a captcha does not bring the keyboard, wherever the page puts t
   }
 })
 
+test('in Discord, a press on the name of a field opens the keyboard like one on the field', async () => {
+  const { kb, page, field, down, landOn, later } = rig('?discord=1')
+  field.contains = (el) => el === field
+  landOn('page')
+  page.emit('mousedown', { target: { closest: (what) => (what === 'label' ? { control: field } : null) } })
+  down(CROSS)
+  page.emit('focusin', { target: field })
+  await later()
+  assert.ok(kb.isOpen, 'Discord\'s sign-in form puts the cursor in the field, and nothing could be typed')
+})
+
+test('without a network the screen says so until a page comes, and an advert that fails says nothing', () => {
+  const { view, said } = rig()
+  view.emit('did-fail-load', { errorCode: -106, isMainFrame: false })
+  assert.ok(!said(), 'the page itself is there')
+  view.emit('did-fail-load', { errorCode: -3, isMainFrame: true })
+  assert.ok(!said(), 'replaced by the next page, not a failure')
+  view.emit('did-fail-load', { errorCode: -106, isMainFrame: true })
+  assert.match(said(), /□.*△/, 'a black screen, with nothing to say what to press')
+  view.emit('did-navigate')
+  assert.ok(!said())
+})
+
+test('a list says how it is answered: its lines are out of the cursor\'s reach', () => {
+  const { page, said } = rig()
+  page.emit('mousedown', { target: { matches: () => false } })
+  assert.ok(!said())
+  page.emit('mousedown', { target: { matches: (what) => what.startsWith('select') } })
+  assert.match(said(), /Croix/)
+})
+
 const PAGE_ABOVE = {}
 
 test('a press that pulls a link or a picture along starts no system drag, in a frame either', () => {

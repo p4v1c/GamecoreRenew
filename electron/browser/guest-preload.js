@@ -15,8 +15,12 @@ function editable(el) {
 // Discord's editor keeps an invisible U+FEFF in an empty box.
 const text = el => 'value' in el ? el.value : el.textContent.replace(/\uFEFF/g, '')
 // What the player last clicked: a page also moves the focus by itself.
+// The name of a field stands for the field, as it does for the page.
 let clicked = null
-addEventListener('mousedown', e => { clicked = e.target }, true)
+addEventListener('mousedown', e => { clicked = e.target.closest?.('label')?.control || e.target }, true)
+// Answered in a window of their own, that the cursor does not reach (host.js).
+const LISTS = 'select:not([multiple], [size]), input:is([type=date], [type=time], [type=month], [type=week], [type^=datetime])'
+addEventListener('mousedown', e => { if (e.target.matches?.(LISTS)) tell('list') }, true)
 function report(kind, el) {
   tell(kind, {
     clicked: el.contains(clicked),

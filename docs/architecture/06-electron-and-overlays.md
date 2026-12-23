@@ -240,6 +240,10 @@ prints, no page closes the view, and a video put in a small window over the cons
 is taken back. A page that asks to stay (`beforeunload`) is left all the same:
 Electron asks nothing and stays, so Back and the address bar did nothing.
 
+A list or a date opens in a window that the cursor cannot reach: the d-pad chooses
+and ✕ accepts, and the browser says so. A page that cannot be reached is said until
+one comes, with the buttons that try again.
+
 ### Discord mode
 
 `--discord` keeps the same window on Discord, driven by
