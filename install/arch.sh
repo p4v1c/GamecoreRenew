@@ -204,6 +204,10 @@ validate_conf() {
   fi
 }
 
+# Before anything is written: elsewhere the install stopped at its first pacman,
+# with an account created and the code already copied.
+command -v pacman >/dev/null \
+  || die "GameCore installs on Arch Linux and Manjaro only. This is $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-another system}")."
 [[ $EUID -eq 0 ]] || die "Run with sudo: sudo bash install/arch.sh [--full|--minimal]"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

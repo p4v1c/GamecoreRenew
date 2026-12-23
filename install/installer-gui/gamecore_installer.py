@@ -182,7 +182,13 @@ class WelcomePage(QWizardPage):
             "configurations and optional addons.\n\n"
             "The installation modifies the system (packages, services, auto-login) — "
             "run it on the machine that will live under the TV."))
+        if not self.isComplete():
+            lay.addWidget(QLabel("GameCore installs on Arch Linux and Manjaro only, and this is another system."))
         lay.addStretch()
+
+    def isComplete(self):
+        # arch.sh refuses as well, but only after every page has been filled in.
+        return shutil.which("pacman") is not None
 
 
 def data_path_problem(install_path: str, data_path: str) -> str:
