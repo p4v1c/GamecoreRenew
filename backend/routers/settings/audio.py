@@ -101,6 +101,9 @@ async def set_volume(req: VolumeRequest):
     code, out = await _run("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol}%")
     if code != 0:
         return {"ok": False, "error": out or "wpctl failed"}
+    if vol > 0:
+        # No control of the console could end a mute left by a keyboard or a headset.
+        await _run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0")
     return {"ok": True, "volume": vol}
 
 

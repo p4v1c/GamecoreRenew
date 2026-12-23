@@ -29,10 +29,12 @@ export const createAudioPage = (sdk, Rows) => {
     const [uiVol, setUiVol] = useState(() => Math.round(sdk.system.sound.volume * 100))
     const [msg, setMsg] = useState('')
 
-    useEffect(() => {
+    // Together: each output has its own volume.
+    const load = () => {
       sdk.api.audio.get().then((r) => setVolume(r.volume)).catch(() => {})
       sdk.api.audio.sinks().then((r) => setSinks(asList(r))).catch(() => {})
-    }, [])
+    }
+    useEffect(load, [])
 
     const sinkIdx = Math.max(0, sinks.findIndex((s) => s.default))
 
@@ -58,7 +60,10 @@ export const createAudioPage = (sdk, Rows) => {
         const s = sinks[v]
         if (!s) return
         setSinks((list) => list.map((x) => ({ ...x, default: x.id === s.id })))
-        sdk.api.audio.setSink(s.id).catch(() => setMsg('Could not change the output.'))
+        sdk.api.audio.setSink(s.id)
+          .then((r) => setMsg(r && r.ok === false ? 'Could not change the output.' : ''))
+          .catch(() => setMsg('Could not change the output.'))
+          .finally(load)
         return
       }
       if (id === 'vol') {

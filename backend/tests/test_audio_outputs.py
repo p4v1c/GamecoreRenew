@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
@@ -89,3 +91,17 @@ def test_the_older_layout_still_reads_the_same_way(monkeypatch):
 
 def test_a_box_with_no_audio_at_all_answers_an_empty_list(monkeypatch):
     assert _sinks(monkeypatch, "PipeWire 'pipewire-0' [1.6.7]\n") == []
+
+
+@pytest.mark.parametrize("volume,muted", [(70, False), (0, True)])
+def test_a_volume_above_zero_is_heard(monkeypatch, volume, muted):
+    """A mute left by a keyboard stayed: the slider moved and nothing was heard."""
+    output = {"muted": True}
+
+    async def wpctl(*args):
+        if args[1] == "set-mute":
+            output["muted"] = args[3] == "1"
+        return 0, ""
+    monkeypatch.setattr(audio, "_run", wpctl)
+    assert asyncio.run(audio.set_volume(audio.VolumeRequest(volume=volume)))["ok"]
+    assert output["muted"] is muted

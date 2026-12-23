@@ -1,7 +1,8 @@
-/** Settings → System says what really happened, not what was asked. */
+/** Settings → System and Audio say what really happened, not what was asked. */
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { buildSdk } from '../lib/themeSdk'
+import { createAudioPage } from '../settings/audio'
 import { createRows } from '../settings/rows'
 import { createSystemPage } from '../settings/system'
 
@@ -37,4 +38,22 @@ it.each([
   await emit('update:done', { success, code: success ? 0 : 1 })
   expect(page.textContent).not.toContain('Working…')
   expect(page.textContent).toContain(said)
+})
+
+it('a refused output is not shown as chosen, and one that is taken brings its own volume', async () => {
+  let chosen = 'tv', refuse = true
+  const volumes: Record<string, number> = { tv: 80, speakers: 25 }
+  const page = open(createAudioPage, (url, post) => {
+    if (post && url.endsWith('/audio/sink')) { if (!refuse) chosen = 'speakers'; return { ok: !refuse } }
+    if (url.endsWith('/audio/sinks')) return ['tv', 'speakers'].map(id => ({ id, name: `the ${id}`, default: id === chosen }))
+    if (url.endsWith('/audio')) return { volume: volumes[chosen], muted: false }
+  })
+  await waitFor(() => expect(page.textContent).toContain('the tv'))
+  await press('dpad-right')
+  await waitFor(() => expect(page.textContent).toContain('Could not change the output.'))
+  await waitFor(() => expect(page.textContent).toContain('the tv'))
+  refuse = false
+  await press('dpad-right')
+  await waitFor(() => expect(page.textContent).toContain('25'))
+  expect(page.textContent).toContain('the speakers')
 })
