@@ -287,6 +287,9 @@ class DesktopManager(WatchedManager):
     def set_fullscreen(self, wid, on):
         self.asked.append(on)
 
+    def is_active(self, classes):
+        return True
+
     def force_rect(self, wid, x, y, w, h):
         self.asked.append((x, y, w, h))
 
@@ -313,3 +316,52 @@ def test_only_a_console_takes_the_game_out_of_fullscreen(monkeypatch, capsys, co
     forced = tuple(RECT.values())
     # A hole measured on another size of window is not in window_rect's units.
     assert mgr.asked == ([forced, "measure", forced, forced] if console else [True])
+
+
+def _focus_events(monkeypatch, capsys, console, active):
+    """What the monitor says while the game is, tick by tick, active or not."""
+    monkeypatch.setattr(om.config, "CONSOLE_MODE", console)
+    monkeypatch.setattr(om.time, "sleep", lambda _s: None)
+    mgr, ticks = DesktopManager(), iter(active)
+    mgr.window_exists = lambda _wid: mgr.looks < len(active)
+
+    def is_active(_classes):
+        mgr.looks += 1
+        return next(ticks)
+    mgr.is_active = is_active
+    if console:
+        mgr.is_active = lambda _c: pytest.fail("a console has no other windows")
+        mgr.window_exists = DesktopManager.window_exists.__get__(mgr)
+    _monitor(monkeypatch, mgr)._run("mgba", {"window_rect": RECT, "wm_class": {"linux": ["mGBA"]}})
+    out = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    return [e["active"] for e in out if e["event"] == "window:focus"]
+
+
+def test_the_bezel_leaves_with_the_game_and_comes_back(monkeypatch, capsys):
+    """It is above every window: on a desktop it covered the player's others."""
+    assert _focus_events(monkeypatch, capsys, False,
+                         [True] + [False] * 5 + [True] * 3) == [False, True]
+
+
+def test_focus_passing_through_does_not_blink_the_bezel(monkeypatch, capsys):
+    assert _focus_events(monkeypatch, capsys, False,
+                         [False, False, True, False, False, True]) == []
+
+
+def test_a_console_never_looks_at_the_active_window(monkeypatch, capsys):
+    assert _focus_events(monkeypatch, capsys, True, []) == []
+
+
+@pytest.mark.parametrize("prop, cls, expected", [
+    ([7], ("mgba-qt", "mGBA"), True),
+    ([7], ("firefox", "firefox"), False),
+    ([0x200000], None, False),      # KWin's stand-in for a native Wayland window
+    ([0], None, False), (None, None, False)])
+def test_only_the_emulators_window_counts_as_the_game(prop, cls, expected):
+    mgr = object.__new__(om.X11Manager)
+    mgr._display = SimpleNamespace(
+        intern_atom=lambda _name: 1,
+        create_resource_object=lambda _kind, _wid: SimpleNamespace(get_wm_class=lambda: cls))
+    mgr._root = SimpleNamespace(
+        get_full_property=lambda *_: SimpleNamespace(value=prop) if prop else None)
+    assert mgr.is_active(["mgba-qt", "mGBA"]) is expected

@@ -7,6 +7,7 @@ Protocol (stdio JSON-lines):
   stdout → {"event": "window:ready",  "system_id": "...", "rect": {x,y,w,h}}
   stdout → {"event": "window:waiting","system_id": "..."}
   stdout → {"event": "window:closed", "system_id": "..."}
+  stdout → {"event": "window:focus",  "system_id": "...", "active": bool}  (application only)
   stdout → {"event": "error",         "message": "..."}
 """
 import json
@@ -52,6 +53,8 @@ def emit_error(msg: str) -> None:
 # The maintenance loop runs every 100 ms; counting windows walks the client
 # list, so it is done once a second.
 SIBLING_CHECK_TICKS = 10
+# Focus passes through other windows for a moment at a launch or a resume.
+AWAY_TICKS = 3
 
 
 # ── Linux / X11 ───────────────────────────────────────────────────────────────
@@ -95,6 +98,19 @@ class X11Manager:
             except Exception:
                 continue
         return None
+
+    def is_active(self, wm_classes: list[str]) -> bool:
+        """Is one of these windows the active one? While a native Wayland
+        window is, KWin names a helper of its own here, without a WM_CLASS."""
+        prop = self._root.get_full_property(
+            self._display.intern_atom("_NET_ACTIVE_WINDOW"), 0)
+        if not (prop and prop.value and prop.value[0]):
+            return False
+        try:
+            win = self._display.create_resource_object("window", prop.value[0])
+            return bool(class_matches(win.get_wm_class(), wm_classes))
+        except Exception:
+            return False
 
     def count_main_windows(self, wm_classes: list[str]) -> int:
         """Top-level windows of these classes, dialogs (transient) excluded."""
@@ -306,7 +322,7 @@ class OverlayMonitor:
             self._measure(system_id, wid, rect, cfg.get("announced") or hole)
 
         # ── Maintenance loop — reforce if window moves/resizes ────────────────
-        ticks = 0
+        ticks = away = 0
         while not self._stop.is_set():
             ticks += 1
             if not self._mgr.window_exists(wid):
@@ -319,6 +335,17 @@ class OverlayMonitor:
                 emit({"event": "window:closed", "system_id": system_id,
                       "reason": "several-windows"})
                 return
+
+            # On a desktop, the bezel would cover the player's other windows.
+            if not config.CONSOLE_MODE:
+                if self._mgr.is_active(classes):
+                    if away >= AWAY_TICKS:
+                        emit({"event": "window:focus", "system_id": system_id, "active": True})
+                    away = 0
+                else:
+                    away += 1
+                    if away == AWAY_TICKS:
+                        emit({"event": "window:focus", "system_id": system_id, "active": False})
 
             try:
                 current = self._mgr.get_rect(wid) if config.CONSOLE_MODE else rect

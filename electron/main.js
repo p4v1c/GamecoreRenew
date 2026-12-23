@@ -629,6 +629,13 @@ function handleMonitorEvent(msg) {
       }
       break
 
+    // Application only: the bezel is above every window, the player's others too.
+    case 'window:focus':
+      if (!overlayWindow) break
+      if (msg.active) { overlayWindow.showInactive(); launchCover.raise() }
+      else overlayWindow.hide()
+      break
+
     case 'window:closed':
       destroyOverlayWindow()
       overlayWatching = null

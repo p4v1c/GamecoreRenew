@@ -48,7 +48,8 @@ function rig({ display } = {}) {
     on() {}
     close() {}
     show() {}
-    hide() {}
+    hide() { this.shown = false }
+    showInactive() { this.shown = true }
     isVisible() { return true }
   }
 
@@ -79,7 +80,7 @@ function rig({ display } = {}) {
     require: (id) => id === './hud-tokens.json' ? require('../hud-tokens.json')
       : id === './power.js' ? require('../power.js')
       : id === './app-mode.js' ? require('../app-mode.js')
-      : id === './cover.js' ? { register: () => {} } : stubs[id],
+      : id === './cover.js' ? { register: () => ({ raise: () => {} }) } : stubs[id],
     __dirname: path.dirname(MAIN),
     process: { env: {}, platform: 'linux', on: () => {} },
     console, setTimeout, clearTimeout, URLSearchParams, AbortSignal, AbortController,
@@ -129,4 +130,15 @@ test('and it follows a display that is not at the origin', () => {
     { x: r.windows[0].options.x, y: r.windows[0].options.y,
       width: r.windows[0].options.width, height: r.windows[0].options.height },
     { x: 1920, y: 0, width: 2560, height: 1440 })
+})
+
+test('the bezel hides with the game and comes back without taking the focus', () => {
+  const r = rig()
+  const focus = (active) => r.context.handleMonitorEvent({ event: 'window:focus', system_id: 'azahar', active })
+  focus(false)                      // no bezel yet: nothing to hide
+  r.context.createOverlayWindow()
+  focus(false)
+  assert.equal(r.windows[0].shown, false)
+  focus(true)
+  assert.equal(r.windows[0].shown, true)
 })

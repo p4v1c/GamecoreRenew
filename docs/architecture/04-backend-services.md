@@ -807,7 +807,8 @@ raises a window that belongs to no session, which is Discord's.
 As an application (`GAMECORE_CONSOLE_MODE=0`) `set_fullscreen(wid, True)` takes
 the place of `force_rect()`: out of fullscreen the desktop's panel shows through
 the hole, and `window_rect` is the console's 1080p. The game is then measured
-only on a screen of that size.
+only on a screen of that size. `window:focus` hides the bezel while another
+window is active, since it is above them all; a console never sends it.
 
 ## `fullscreen_enforcer.py`
 
