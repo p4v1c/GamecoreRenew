@@ -7,6 +7,7 @@ import { render, waitFor, act, cleanup } from '@testing-library/react'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import PortalPrompt from './PortalPrompt'
 import { useStore } from '../store'
+import { onGp } from '../hooks/useGamepad'
 
 const wsHandlers = new Map<string, Set<(d: Record<string, unknown>) => void>>()
 vi.mock('../hooks/useWebSocket', async (orig) => ({
@@ -66,4 +67,39 @@ it('○ dismisses without opening anything', async () => {
   press('gp:back')
   await waitFor(() => expect(container.textContent).toBe(''))
   expect(calls.filter(([m]) => m === 'POST')).toHaveLength(0)
+})
+
+it('over Settings > Wi-Fi, ✕ and ○ answer the prompt and nothing under it', async () => {
+  serve('online')
+  const under = vi.fn()
+  const offs = ['gp:confirm', 'gp:back', 'gp:dpad-down', 'gp:menu', 'gp:guide'].map(e => onGp(e, () => under(e)))
+  const { findByText, container } = render(<PortalPrompt ready />)
+  ws('wifi:portal', { ssid: 'Hotel Lobby', url: 'http://x' })
+  await findByText('“Hotel Lobby” needs you to sign in')
+  // The page under it has just joined this network: ✕ there disconnects it.
+  for (const gp of ['gp:confirm', 'gp:dpad-down', 'gp:menu']) press(gp)
+  await waitFor(() => expect(container.textContent).toBe(''))
+  expect(under).not.toHaveBeenCalled()
+
+  ws('wifi:portal', { ssid: 'Hotel Lobby', url: 'http://x' })
+  await findByText('“Hotel Lobby” needs you to sign in')
+  press('gp:back')
+  await waitFor(() => expect(container.textContent).toBe(''))
+  expect(under).not.toHaveBeenCalled()
+
+  press('gp:guide')
+  press('gp:back')      // closed: the page has its buttons again
+  expect(under.mock.calls.flat()).toEqual(['gp:guide', 'gp:back'])
+  offs.forEach(off => off())
+})
+
+it('a second ✕ while the sign-in page opens asks for no second one', async () => {
+  serve('online')
+  const { findByText, container } = render(<PortalPrompt ready />)
+  ws('wifi:portal', { ssid: 'TGV', url: 'http://x' })
+  await findByText('“TGV” needs you to sign in')
+  press('gp:confirm')
+  press('gp:confirm')
+  await waitFor(() => expect(container.textContent).toBe(''))
+  expect(calls.filter(([m]) => m === 'POST')).toHaveLength(1)
 })

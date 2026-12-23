@@ -10,17 +10,28 @@
  *
  * X opens the gamepad Browser on the sign-in page, which closes itself once
  * the network lets us through. O dismisses.
+ *
+ * It comes up by itself, over whatever is open, and takes every button before
+ * the page under it: that page is Settings > Wi-Fi more often than not, where
+ * the same X disconnected the network it had just joined.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
-import { onGp } from '../hooks/useGamepad'
 import { onWsEvent } from '../hooks/useWebSocket'
 import { Overlay } from './ui'
+
+/** Every button but Guide, which is the host's (App.tsx). */
+const BUTTONS = ['dpad-up', 'dpad-down', 'dpad-left', 'dpad-right', 'confirm', 'back', 'x', 'y',
+  'menu', 'power', 'l1', 'r1', 'l2', 'r2'].map(b => `gp:${b}`)
 
 export default function PortalPrompt({ ready }: { ready: boolean }) {
   const [portal, setPortal] = useState<{ ssid: string } | null>(null)
   const [msg, setMsg] = useState('')
+  // The backend first asks the network again, for up to 5 s.
+  const [opening, setOpening] = useState(false)
+  const openingRef = useRef(false)
+  const playing = useStore(s => s.sessionGameKey !== null)
 
   useEffect(() => onWsEvent('wifi:portal', (d) => {
     setMsg('')
@@ -34,7 +45,7 @@ export default function PortalPrompt({ ready }: { ready: boolean }) {
       .catch(() => { /* an older backend, or no network stack: nothing to say */ })
   }, [ready])
 
-  const open = !!portal && ready
+  const open = !!portal && ready && !playing
   useEffect(() => {
     if (!open) return
     useStore.getState().openModal()
@@ -42,20 +53,29 @@ export default function PortalPrompt({ ready }: { ready: boolean }) {
   }, [open])
 
   const signIn = () => {
-    setMsg('')
+    if (openingRef.current) return
+    openingRef.current = true
+    setOpening(true); setMsg('')
     api.wifi.openPortal()
       .then(r => { if (r.ok || r.state === 'online') setPortal(null); else setMsg('No sign-in page found — try again in a moment.') })
       .catch(e => setMsg(String(e?.message || 'Could not open the browser.')))
+      .finally(() => { openingRef.current = false; setOpening(false) })
   }
   useEffect(() => {
     if (!open) return
-    const offs = [onGp('gp:confirm', signIn), onGp('gp:back', () => setPortal(null))]
-    return () => offs.forEach(off => off())
+    const take = (e: Event) => {
+      e.stopImmediatePropagation()
+      if (e.type === 'gp:confirm') signIn()
+      else if (e.type === 'gp:back') setPortal(null)
+    }
+    // Capture: before the listeners of the page under it, whenever they came.
+    BUTTONS.forEach(b => window.addEventListener(b, take, true))
+    return () => BUTTONS.forEach(b => window.removeEventListener(b, take, true))
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 940 }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 950 }}>
       <Overlay onClose={() => setPortal(null)} width={560}>
         <div role="alertdialog" aria-labelledby="portal-title" aria-describedby="portal-description">
           <div style={{ fontSize: 14, opacity: 0.55, marginBottom: 16 }}>WI-FI SIGN-IN</div>
@@ -69,7 +89,7 @@ export default function PortalPrompt({ ready }: { ready: boolean }) {
           {msg && <p style={{ color: '#ff8a8a', margin: '16px 0 0' }}>{msg}</p>}
           <div style={{ display: 'flex', gap: 12, marginTop: 26 }}>
             <button autoFocus onClick={signIn} style={btn(true)}>
-              ✕ Sign in
+              {opening ? 'Opening…' : '✕ Sign in'}
             </button>
             <button onClick={() => setPortal(null)} style={btn(false)}>○ Later</button>
           </div>
