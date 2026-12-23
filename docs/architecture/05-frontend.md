@@ -159,6 +159,7 @@ and returns an unsubscribe.
 | `game:backgrounded` / `game:foregrounded` | `process_manager` | transition plus complete state snapshot | atomically moves the run between screen and session bar |
 | `discord:state` | `services/discord.py`; `ws.connect()` | `enabled`, `signed_in`, `open` | `store.discordOpen`: the pad and the UI sounds stop while Discord is on the screen, and `useEmulatorOverlay` leaves the interface's window as it was; Settings → Discord follows |
 | `game:failed` | `services/launch.py` | `game_key`, `system_id`, `detail` | launch refused (catalogue, BIOS, exec) — shows the reason |
+| `bios:filed` | `services/bios_folder/watch.py`, once a screen is connected | `filed[]` (`label`, `system`), `attention` (files that need a look) | toast (none when both are empty); Settings, BIOS reloads |
 | `game:notice` | `services/launch.py` | `game_key`, `system_id`, `detail` | non-blocking warning: missing USB accessory, late pad profile, pack `prepare_launch` notice |
 | `gp:connected` | `gamepad_monitor` | `player`, `label`, `vendor`, `product`, `unmapped`… | arrival toast |
 | `gp:disconnected` | `gamepad_monitor` | `player`, `label` | departure toast |
