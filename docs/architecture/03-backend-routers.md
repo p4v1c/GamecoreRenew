@@ -303,6 +303,7 @@ were removed and answer 404. Snapshots they saved are still restored on connect.
 
 | Function | Route | Notes |
 |---|---|---|
+| `_body(request)` | — | the JSON sent, 413 past 16 KB |
 | `_client_ip(request)` | — | reads `X-Forwarded-For` (the request always arrives via Caddy) |
 | `_set_session(resp)` | — | `gc_session` cookie: HttpOnly, Secure, SameSite=Lax, 30 days |
 | `login(request)` | `POST /auth/login` | rate-limited by `auth.blocked_for(ip)` |

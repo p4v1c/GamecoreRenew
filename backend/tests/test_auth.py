@@ -48,6 +48,29 @@ def test_global_breaker_still_applies_to_an_ip_that_has_failed():
     assert auth.blocked_for("10.0.0.0") > 0
 
 
+def test_a_body_too_big_for_a_password_is_not_held():
+    """A phone without the password had 300 MB of its own take 550 MB of the box."""
+    from fastapi import FastAPI
+
+    from backend.routers import auth as auth_routes
+    auth.set_password("correcthorse")
+    app, sent = FastAPI(), []
+    app.include_router(auth_routes.router)
+
+    async def endless():
+        for _ in range(1000):
+            sent.append(1)
+            yield b"x" * 1024
+
+    async def post(**body):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as client:
+            return (await client.post("/auth/login", **body)).status_code
+
+    assert asyncio.run(post(content=endless())) == 413
+    assert len(sent) < 50, "refused as soon as it is too big"
+    assert asyncio.run(post(json={"password": "correcthorse"})) == 200
+
+
 def test_repeated_failures_block_the_offending_ip():
     ip = "10.1.2.3"
     for _ in range(auth._MAX_FREE_FAILS - 1):

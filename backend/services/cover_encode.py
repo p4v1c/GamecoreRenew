@@ -57,6 +57,10 @@ _SOURCE_SUFFIXES = (".png",)
 
 _TARGET_SUFFIX = ".webp"
 
+# Past this it is no cover: the icon of a game file, 546 KB for 12000 x 12000
+# dots, took 4.4 GB of memory. The largest real ones are 4K.
+_MAX_PIXELS = 16_000_000
+
 # Encoder settings. `lossless` is the whole point; `exact` keeps the RGB values
 # under fully transparent pixels, which is what makes the round-trip check below
 # an equality rather than an approximation.
@@ -101,6 +105,9 @@ def to_webp(path: Path) -> Path:
     dest = path.with_suffix(_TARGET_SUFFIX)
     try:
         with Image.open(path) as im:
+            if im.width * im.height > _MAX_PIXELS:
+                log.warning("cover_encode: %s is %d x %d, kept as it is", path.name, im.width, im.height)
+                return path
             im.load()
             # A PNG may carry a colour profile — 12 of the 85 here do. Dropping
             # it would shift the colours in the browser, which is precisely the

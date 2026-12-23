@@ -9,6 +9,9 @@ import struct
 
 # (sector_size, offset of the 2048 user-data bytes within a sector)
 _LAYOUTS = ((2048, 0), (2352, 16), (2352, 24))
+# The icons and descriptions read here are far smaller. A file as large as the
+# disc itself would be held in memory whole.
+MAX_FILE_BYTES = 16 * 1024 * 1024
 
 
 class Iso9660:
@@ -59,8 +62,7 @@ class Iso9660:
             file_size = os.fstat(self._fh.fileno()).st_size
         except OSError:
             file_size = 0
-        if file_size:
-            size = min(size, file_size)
+        size = min(size, file_size or MAX_FILE_BYTES, MAX_FILE_BYTES)
         out = bytearray()
         while len(out) < size:
             chunk = self._sector(lba)

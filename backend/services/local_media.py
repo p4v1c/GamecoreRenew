@@ -33,7 +33,7 @@ from pathlib import Path
 
 from ..utils import atomic_write_bytes
 from . import sfo
-from .iso9660 import Iso9660
+from .iso9660 import MAX_FILE_BYTES, Iso9660
 
 log = logging.getLogger(__name__)
 
@@ -239,7 +239,8 @@ def extract_icon(system_id: str, rom: Path, dest: Path) -> Path | None:
         return None
     try:
         src = resolved[0].icon(rom)
-        if src is None:
+        # Read whole into memory, from a folder that came from anywhere.
+        if src is None or (isinstance(src, Path) and src.stat().st_size > MAX_FILE_BYTES):
             return None
         atomic_write_bytes(dest, src if isinstance(src, bytes) else src.read_bytes())
         return dest

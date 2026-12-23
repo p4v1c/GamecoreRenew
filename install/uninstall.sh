@@ -596,7 +596,7 @@ CADDYFILE_IS_OURS=false
 # API. Leaving this CA installed means the machine permanently trusts a
 # private CA whose key sits in /var/lib/caddy — a silent security regression.
 if command -v caddy >/dev/null 2>&1; then
-  if run caddy untrust >/dev/null 2>&1; then
+  if run caddy untrust --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
     ok "Caddy root CA removed from the system trust store."
   else
     warn "'caddy untrust' failed — removing the anchor by hand."

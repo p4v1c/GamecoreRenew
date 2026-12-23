@@ -18,6 +18,10 @@
 # Only :8443 may listen on the LAN — no automatic HTTP->HTTPS redirect
 # listener on :80 (ss -tlnp must show a single exposed GameCore port).
 {
+	# The admin API asks for nothing on its default, 127.0.0.1:2019: any program
+	# of the box could read the CA key or drop the login below. Only caddy and
+	# root enter /run/caddy, which the package creates.
+	admin unix//run/caddy/admin.socket
 	auto_https disable_redirects
 	# Gate for on-demand issuance. This used to ask Caddy's own admin API,
 	# which answers 200 to anything — so any LAN client could open a

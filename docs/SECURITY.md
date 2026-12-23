@@ -56,6 +56,10 @@ branch and one PR per phase**.
 - `install/system/Caddyfile` → `/etc/caddy/Caddyfile`; `pacman -S caddy`,
   `systemctl enable --now caddy`, then `caddy trust` (root CA into the box's own
   trust store, so the kiosk browser gets no warning).
+- Caddy's admin API is on `/run/caddy/admin.socket`, which only caddy and root
+  can open. On its default, `127.0.0.1:2019`, it asks for nothing: any program of
+  the box could read the CA key phones trust, or drop the login. `caddy trust`,
+  `untrust` and `reload` therefore need `--config /etc/caddy/Caddyfile`.
 - `tls internal`: Caddy's local CA acts as a mini-CA. LAN clients install it once
   from `https://IP:8443/gc/ca.crt` (link + QR on the login page and on the TV's
   Security page).
@@ -77,11 +81,14 @@ branch and one PR per phase**.
   without a session: `POST /api/auth/login` (cookie `gc_session`, HttpOnly,
   Secure, SameSite=Lax, 30 days), `GET /api/auth/verify` (200 + `X-GC-User` /
   302 to `/login?next=…` / 401 — consumed by Caddy's `forward_auth`),
-  `POST /api/auth/logout`.
+  `POST /api/auth/logout`. A body above 16 KB is refused with 413 and not read
+  further: a phone without the password could fill the box's memory with one.
 - `POST /api/auth/change-password` (bumps `generation`, killing every session) is
   **behind** `forward_auth`: the old broad `/api/auth/*` exemption published it
   to the whole LAN. On a box with no password it answers 503 — it changes a
   password, it does not set the first one.
+- After the password, `?next=` is resolved as the browser does and opens a page of
+  this host only: another site could show the same form and keep what is typed.
 - A self-contained `/login` page served by the core; the password is set by the
   prompt in `arch.sh` (the graphical installer requires it) or by
   `gamecore-addon auth-reset`.
@@ -227,6 +234,15 @@ directory itself (`PurePosixPath(".").parts` is empty, so neither the
 `rmtree`'d the whole collection. For mgba and melonDS that collection *is* the
 ROM directory.
 
+### An upload never runs a program
+
+A native port needs `chmod +x`, which rom-manager never does. MAME's `.cmd` files
+are the other way in: they are its command line, where `-autoboot_script` and
+`-autoboot_command` run Lua, and Lua starts programs as the player's account. A
+file with anything but a game and its media is neither listed nor started
+(`services/mame_command.py`). It is checked as the game starts; MAME reads it a
+moment later, and a file replaced in between is not checked again.
+
 ### The catalogue is code, and it is treated as such
 
 `catalog/<id>/` can carry `generator.py`, a systemd unit, and shell run at
@@ -317,7 +333,8 @@ systemctl enable --now avahi-daemon.service
   `install/arch.sh`, which templates the backend port into it, and it needs root.
   A security fix to the shipped Caddyfile therefore reaches no installed box on
   its own. `update/linux.sh` now compares the two and prints the command to
-  apply it — but applying it is a manual step.
+  apply it — but applying it is a manual step. It restarts Caddy: a reload looks
+  for the admin API where the new file puts it, and fails when that has moved.
 - **Password reset**: `gamecore-addon auth-reset` (regenerates the secret and the
   hash — every session dies).
 - **Sudoers**: every rule in `/etc/sudoers.d/gamecore-power` is argument-narrow —

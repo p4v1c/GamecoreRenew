@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Iterator
 
 from ..utils import TAG_RE
+from . import mame_command
 from .native_ports import is_port
 
 # ── Disc images: one game, several files ─────────────────────────────────────
@@ -138,6 +139,6 @@ def iter_rom_files(roms_path: Path, extensions: list[str], scan_dirs: bool = Fal
                 continue
             if extensions and not matches_ext(f.name, extensions):
                 continue
-            if f.name.lower() in hidden:
+            if f.name.lower() in hidden or mame_command.refused(f):
                 continue
             yield f

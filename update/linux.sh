@@ -404,12 +404,14 @@ if [[ -f /etc/caddy/Caddyfile && -f "${GAMECORE_PATH}/install/system/Caddyfile" 
   _live_port=${_live_port:-8765}
   if ! sed "s|127\.0\.0\.1:8765|127.0.0.1:${_live_port}|g" \
        "${GAMECORE_PATH}/install/system/Caddyfile" | diff -q - /etc/caddy/Caddyfile >/dev/null 2>&1; then
+    # restart, not reload: a reload asks the admin address of the new file, where the
+    # running Caddy may not listen yet.
     echo "[update] NOTE: /etc/caddy/Caddyfile differs from the one shipped in this release."
     echo "[update]       An update cannot rewrite it (root, and the port is templated per box)."
     echo "[update]       If you have not customised it, apply the new one with:"
-    echo "[update]         sudo sed 's|127.0.0.1:8765|127.0.0.1:${_live_port}|g' \\"
-    echo "[update]           ${GAMECORE_PATH}/install/system/Caddyfile > /etc/caddy/Caddyfile \\"
-    echo "[update]           && sudo systemctl reload caddy"
+    echo "[update]         sed 's|127.0.0.1:8765|127.0.0.1:${_live_port}|g' \\"
+    echo "[update]           ${GAMECORE_PATH}/install/system/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null \\"
+    echo "[update]           && sudo systemctl restart caddy"
   fi
 fi
 
