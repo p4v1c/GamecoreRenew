@@ -100,7 +100,8 @@ def _declared(owner, opts: dict | None):
 
     def place_saves(*, dirs, root, opts):
         folder = dirs[0]
-        keys = [(resolve(e), e) for e in spec.get("keys", [])]
+        keys = [(resolve(e), {**e, "default": owner.expand(e["default"], configgen.HOME)} if "default" in e else e)
+                for e in spec.get("keys", [])]
         profile_save_paths.apply_keys(keys, folder, root)
         applied = len(keys)
         for e in spec.get("dirs", []):

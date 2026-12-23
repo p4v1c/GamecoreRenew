@@ -500,7 +500,7 @@ folder (`@SAVES@`), from pack.json alone (`services/profile_save_paths.py`):
 
 | Field | What |
 |---|---|
-| `keys[]` | an option in a config file: `config` (relative to the config directory configgen resolves, native or flatpak; `..` allowed) or `path` (tokens), `section` (absent for a flat file such as RetroArch's), `key`, `value` (`@SAVES@` = the profile's folder; a value without it, `true`, is set as is), `quote` |
+| `keys[]` | an option in a config file: `config` (relative to the config directory configgen resolves, native or flatpak; `..` allowed) or `path` (tokens), `section` (absent for a flat file such as RetroArch's), `key`, `value` (`@SAVES@` = the profile's folder; a value without it, `true`, is set as is), `quote`, `default` (what the option holds when the file lacks it, for an emulator that never writes it again; with no `value`, added when missing and never changed) |
 | `dirs[]` | a folder the emulator has no option for: renamed `<name>.gamecore-primary`, replaced by a symlink to `<profile folder>/<as or name>`, renamed back for the primary. A symlink the owner put there himself (saves on another disk) counts as his folder: renamed too, never deleted. Its parent must exist (the emulator ran once), else the launch is refused; `optional` skips it instead, for an emulator that moved its folder between versions, as long as one entry applies |
 
 The owner's values are remembered in `profile-saves/.primary.json` before the
@@ -530,7 +530,7 @@ backs the same folders up.
 | RetroArch (17 packs) | `savefile_directory`, `savestate_directory` in `<pack>.cfg`, before its `#include` |
 | mGBA (gba, gb, gbc, mgba) | `[ports.qt] savegamePath`, `savestatePath` |
 | Snes9x | `[Files] SRAMDirectory`, `SaveStateDirectory` |
-| RMG (gopher64) | `[Core] SaveSRAMPath`, `SaveStatePath` |
+| RMG (gopher64) | `[Core] SaveSRAMPath`, `SaveStatePath`. RMG writes its folders at its first start only, over a profile's, and starts no game without them: hence each `default`, and `HasForceUsedSetOnce`, its "already done" mark |
 | DuckStation | `[MemoryCards] Directory`, `[Folders] SaveStates` |
 | PCSX2 | `[Folders] MemoryCards`, `Savestates` |
 | Dolphin (gamecube, wii, dolphin) | `[Core] MemcardA/BPath`, `GCIFolderA/BPath`, `[General] NANDRootPath` |
@@ -546,7 +546,7 @@ backs the same folders up.
 Rules, each one a way to mix two people's progress:
 
 - **The primary profile keeps today's paths.** It owns every save made
-  before profiles; with it active nothing is written but the owner's values back.
+  before profiles; with it active nothing is written but the owner's values back, and a missing `default`.
 - **Rewrite every launch, and put back when the game ends**
   (`profile_saves.release`). Emulators save their config on exit.
 - **Never move, copy or delete a save.** Redirection, or a rename in place.

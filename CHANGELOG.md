@@ -24,6 +24,11 @@ are the auto-incremented tags.
   (on another port than 8765, the update's log prints the line for your box).
   Restart, not reload.
 
+- Nintendo 64: when a second profile was the first ever to play on the box, its
+  save went to the first profile, and no Nintendo 64 game of the first profile
+  could save or start after that. Repaired by itself at the next game; a save that
+  already went to the wrong profile stays where it is.
+
 - Arcade: a `.cmd` file may name a game, its media, `-rompath`, `-bios` and
   `-ramsize`. One with another option leaves the list: some run a program, and the
   file may have come from a phone.

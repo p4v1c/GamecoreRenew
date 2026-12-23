@@ -162,3 +162,33 @@ def test_a_record_that_cannot_be_read_stops_the_launch(tmp_path):
     store.chmod(0o600)
     psp.apply_keys(entries, None, root)
     assert cfg.read_text() == "saves = mine\n"
+
+
+def test_a_second_profile_may_play_the_first_n64_game(tmp_path, root):
+    """RMG writes its own folders at its first start only, over a profile's, unless a
+    mark says it did. With the options gone after that, it starts no game any more."""
+    cfg = tmp_path / "mupen64plus.cfg"
+    cfg.write_text("[Core]\nVersion = 1.01\n")            # GameCore's pads come before RMG's first start
+    keys = _keys(cfg, "gopher64")
+    psp.apply_keys(keys, tmp_path / "saves" / "p2", root)
+    text = cfg.read_text()
+    assert "p2/sram" in psp.read_key(text, "Core", "SaveSRAMPath")
+    assert psp.read_key(text, "Rosalie's Mupen GUI Core Settings", "HasForceUsedSetOnce") == "True"
+    psp.apply_keys(keys, None, root)
+    healed = cfg.read_text()
+    assert psp.read_key(healed, "Core", "SaveSRAMPath").endswith('/Save/Game"')
+    assert psp.read_key(healed, "Core", "SaveStatePath").endswith('/Save/State"')
+
+    # A box that lost them before this repair gets them back at the primary's next game.
+    cfg.write_text("[Core]\nVersion = 1.01\n")
+    psp.apply_keys(keys, None, root)
+    assert sorted(cfg.read_text().splitlines()) == sorted(healed.splitlines())
+
+    # What the owner chose is never replaced.
+    mine = psp.write_key(healed, "Core", "ScreenshotPath", '"/mnt/shots"')
+    mine = psp.write_key(mine, "Core", "SaveSRAMPath", '"/mnt/n64"')
+    cfg.write_text(mine)
+    psp.apply_keys(keys, tmp_path / "saves" / "p2", root)
+    assert psp.read_key(cfg.read_text(), "Core", "ScreenshotPath") == '"/mnt/shots"'
+    psp.apply_keys(keys, None, root)
+    assert cfg.read_text() == mine

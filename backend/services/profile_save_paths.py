@@ -115,9 +115,20 @@ def write_key(text: str, section: str | None, key: str, raw: str | None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _raw_value(entry: dict, folder: Path) -> str:
-    value = str(entry["value"]).replace(SAVES_TOKEN, str(folder))
+def _raw(entry: dict, value: str) -> str:
     return f'"{value}"' if entry.get("quote") else value
+
+
+def _raw_value(entry: dict, folder: Path) -> str:
+    return _raw(entry, str(entry["value"]).replace(SAVES_TOKEN, str(folder)))
+
+
+def _with_defaults(text: str, entries: list[dict]) -> str:
+    """The options that are missing and that their emulator would not write again."""
+    for e in entries:
+        if "default" in e and read_key(text, e.get("section"), e["key"]) is None:
+            text = write_key(text, e.get("section"), e["key"], _raw(e, e["default"]))
+    return text
 
 
 def _key_id(file: Path, entry: dict) -> str:
@@ -144,17 +155,19 @@ def apply_keys(entries: list[tuple[Path, dict]], folder: Path | None, root: Path
         if folder is not None:
             # Remember the owner's values once, before the first write.
             fresh = {_key_id(file, e): read_key(text, e.get("section"), e["key"])
-                     for e in group if _key_id(file, e) not in store}
+                     for e in group if "value" in e and _key_id(file, e) not in store}
             if fresh:
                 store.update(fresh)
                 _save(root, store)
             for e in group:
-                new = write_key(new, e.get("section"), e["key"], _raw_value(e, folder))
+                if "value" in e:
+                    new = write_key(new, e.get("section"), e["key"], _raw_value(e, folder))
         else:
             for e in group:
                 kid = _key_id(file, e)
                 if kid in store:
                     new = write_key(new, e.get("section"), e["key"], store[kid])
+        new = _with_defaults(new, group)
         if new != text:
             atomic_write(file, new)
         if folder is None:

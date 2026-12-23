@@ -446,14 +446,17 @@
                     "type": "string",
                     "description": "`@SAVES@` is the profile's folder. A value without it (`true`) is set as is."
                   },
+                  "default": {
+                    "type": "string",
+                    "description": "What the option holds when the emulator's file lacks it, for an emulator that does not write it again (RMG). With the usual path tokens. Without `value`, the option is only added when missing, never changed."
+                  },
                   "quote": {
                     "type": "boolean",
                     "description": "Write the value in double quotes."
                   }
                 },
                 "required": [
-                  "key",
-                  "value"
+                  "key"
                 ],
                 "oneOf": [
                   {

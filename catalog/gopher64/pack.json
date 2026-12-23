@@ -64,6 +64,7 @@
         "section": "Core",
         "key": "SaveSRAMPath",
         "value": "@SAVES@/sram/",
+        "default": "@FLATPAK_DATA@/RMG/Save/Game",
         "quote": true
       },
       {
@@ -71,7 +72,21 @@
         "section": "Core",
         "key": "SaveStatePath",
         "value": "@SAVES@/states/",
+        "default": "@FLATPAK_DATA@/RMG/Save/State",
         "quote": true
+      },
+      {
+        "config": "mupen64plus.cfg",
+        "section": "Core",
+        "key": "ScreenshotPath",
+        "default": "@FLATPAK_DATA@/RMG/Screenshots",
+        "quote": true
+      },
+      {
+        "config": "mupen64plus.cfg",
+        "section": "Rosalie's Mupen GUI Core Settings",
+        "key": "HasForceUsedSetOnce",
+        "default": "True"
       }
     ]
   },
