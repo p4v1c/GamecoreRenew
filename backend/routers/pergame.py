@@ -23,9 +23,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from ..services import configgen, pergame
-from ..utils import SYSTEM_ID_RE
+from ..utils import SYSTEM_ID_RE, rom_in_root
 from ..services.catalog import launch as catalog_launch
 from ..services.process_manager import SessionConflict, process_manager
+from ..services.systems import find
 
 router = APIRouter(tags=["pergame"])
 
@@ -35,6 +36,13 @@ _SYSTEM_ID_RE = SYSTEM_ID_RE  # the shared boundary — see backend/utils.py
 def _checked(system_id: str) -> None:
     if not _SYSTEM_ID_RE.match(system_id):
         raise HTTPException(400, "Invalid system id")
+
+
+def _game_id(system_id: str, rom: str) -> str | None:
+    """The screens send the file name the library lists: read in the system's
+    folder or not at all. Reading a device (`/dev/ptmx`) never returns."""
+    found = rom_in_root(find(system_id) or {}, rom) if rom else None
+    return pergame.identify(system_id, found) if found else None
 
 
 def _state(system_id: str, rom: str) -> dict:
@@ -51,7 +59,7 @@ def _state(system_id: str, rom: str) -> dict:
                 "gameId": None, "settings": {}, "profile": {"available": False},
                 "canOpenSettings": False}
 
-    game_id = pergame.identify(system_id, rom) if rom else None
+    game_id = _game_id(system_id, rom)
     record = pergame.record(system_id, game_id) if game_id else {}
     return {
         "system_id": system_id,
@@ -70,7 +78,7 @@ def _state(system_id: str, rom: str) -> dict:
 
 
 @router.get("/pergame/{system_id}")
-async def get_per_game(system_id: str, rom: str = ""):
+def get_per_game(system_id: str, rom: str = ""):
     """Never 404s. A system with no per-game support is a normal answer — ten
     of the thirteen — and an error status here would put a failed request in
     the log every time somebody opened the options panel on a working box."""
@@ -91,7 +99,7 @@ async def act_on_profile(system_id: str, body: ProfileAction):
     _checked(system_id)
     if body.action not in ("remove", "restore"):
         raise HTTPException(400, "action must be 'remove' or 'restore'")
-    game_id = pergame.identify(system_id, body.rom)
+    game_id = _game_id(system_id, body.rom)
     if not game_id:
         raise HTTPException(404, "This game could not be identified")
     if not pergame.profile_for(system_id, game_id):

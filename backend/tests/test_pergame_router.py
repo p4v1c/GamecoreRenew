@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from backend.main import app  # noqa: E402
+from backend.routers import pergame as pergame_router  # noqa: E402
 from backend.services import pergame  # noqa: E402
 from backend.services.catalog import load_catalog  # noqa: E402
 
@@ -91,6 +92,7 @@ def test_the_panel_reports_a_profile_it_can_then_remove(client, monkeypatch, tmp
     profile = PROFILED.data["perGame"]["profiles"][0]
     gid = profile["gameId"]
     monkeypatch.setattr(pergame, "identify", lambda _s, _r: gid)
+    monkeypatch.setattr(pergame_router, "rom_in_root", lambda _s, name: tmp_path / name)
 
     pergame.adopt_profile(PROFILED.id, gid)
 
