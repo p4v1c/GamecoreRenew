@@ -30,6 +30,7 @@ function rig() {
     destroy() { this.calls.push('destroy') }
     loaded() { this.events['wc:did-finish-load']?.() }
     failed(code = -102) { this.events['wc:did-fail-load']?.({}, code, '', '', true) }
+    died() { this.events['wc:render-process-gone']?.({}, { reason: 'oom' }) }
   }
   const setTimer = (fn, ms) => { const t = { fn, ms, done: false }; timers.push(t); return t }
   const clearTimer = (t) => { if (t) t.done = true }
@@ -41,7 +42,7 @@ function rig() {
 
 const sent = (w) => w.sent.map(([ch]) => ch)
 
-test('warmed at start, hidden, so a launch does not wait for the page to load', () => {
+test('warmed ahead, hidden, so a launch does not wait for the page to load', () => {
   const { cover, windows } = rig()
   cover.warm()
   const [w] = windows
@@ -101,15 +102,30 @@ test('a second launch reuses the window with the new game', () => {
   assert.deepEqual(windows[0].sent[2][1], { system: 'b', rom: 'B' })
 })
 
-test('a page that failed to load (backend not up yet) is made again at the launch', () => {
+test('a page that failed to load (backend restarting) is made again at the launch', () => {
   const { cover, windows } = rig()
   cover.warm()
-  windows[0].failed()              // ERR_CONNECTION_REFUSED at boot
+  windows[0].failed()              // ERR_CONNECTION_REFUSED
   assert.ok(windows[0].calls.includes('destroy'))
   cover.show({ system_id: 'rpcs3', game_key: 'G' })
   assert.equal(windows.length, 2, 'a fresh window, not the dead page')
   windows[1].loaded()
   assert.deepEqual(windows[1].sent, [['cover:game', { system: 'rpcs3', rom: 'G' }]])
+})
+
+test('a page that died is made again at the launch, and not under a later one', () => {
+  const { cover, windows } = rig()
+  cover.warm(); windows[0].loaded()
+  windows[0].died()
+  assert.ok(windows[0].calls.includes('destroy'))
+  cover.show({ system_id: 'a', game_key: 'A' })
+  windows[1].loaded()
+  assert.deepEqual(windows[1].sent, [['cover:game', { system: 'a', rom: 'A' }]])
+  windows[0].died()                // its own end, told late
+  assert.equal(cover.window(), windows[1])
+  assert.equal(cover.isOpen(), true)
+  windows[1].died()
+  assert.equal(cover.isOpen(), false, 'nothing is left up over the game')
 })
 
 test('a superseded load is not a failure', () => {
@@ -129,7 +145,7 @@ test('a window that was closed is made again on the next launch', () => {
   assert.ok(windows[1].calls.includes('showInactive'))
 })
 
-test('the interface coming back takes it down, and a later window does not cover it', async () => {
+test('the interface coming back takes it down, and a later window does not cover it', () => {
   const ipc = new Map()
   const appEvents = {}
   const windows = []
@@ -140,13 +156,9 @@ test('the interface coming back takes it down, and a later window does not cover
     moveTop() { this.calls.push('moveTop') }
     close() { this.calls.push('close') }
   }
-  let ready
-  register({ app: { on: (ev, fn) => { appEvents[ev] = fn }, whenReady: () => new Promise((r) => { ready = r }) },
+  register({ app: { on: (ev, fn) => { appEvents[ev] = fn } },
              ipcMain: { on: (k, fn) => ipc.set(k, fn) }, BrowserWindow: Window,
              bounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }), pageUrl: '/cover', preload: '' })
-  ready()
-  await new Promise((r) => setImmediate(r))
-  assert.equal(windows.length, 1, 'warmed once the app is ready')
   ipc.get('cover:show')({}, { game_key: 'G' })
   const bezel = { once: (ev, fn) => { if (ev === 'show') fn() } }
   appEvents['browser-window-created']({}, bezel)

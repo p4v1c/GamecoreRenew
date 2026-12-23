@@ -9,9 +9,9 @@
  * and the pads; at the bezel's level, so a fullscreen emulator cannot draw
  * over it.
  *
- * One window, made hidden at start and reused: a window made at launch time
- * spent the first second loading the interface's bundle, and the emulator
- * could map its own window before the cover was up.
+ * One window, made hidden once the interface is up (`warm()`) and reused: a
+ * window made at launch time spent the first second loading the interface's
+ * bundle, and the emulator could map its own window before the cover was up.
  *
  * Dependencies are handed in, so the VM bench can load this without Electron.
  */
@@ -67,14 +67,19 @@ function createCover({ BrowserWindow, bounds, pageUrl, preload,
       if (queued) send('cover:game', queued)
       queued = null
     })
-    // Made at start, often before the backend answers: a page that failed to
-    // load would never get its game. Dropped, it is made again at the launch.
-    win.webContents.on?.('did-fail-load', (_e, code, _desc, _url, mainFrame) => {
-      if (win !== mine || !mainFrame || code === -3) return   // -3: superseded
+    // A page that failed to load (the backend was restarting) or that died (no
+    // memory left) would never get its game. Dropped, it is made again at the
+    // launch.
+    const drop = () => {
+      if (win !== mine) return
       win = null
       up = false
       try { mine.destroy() } catch { /* already gone */ }
+    }
+    win.webContents.on?.('did-fail-load', (_e, code, _desc, _url, mainFrame) => {
+      if (mainFrame && code !== -3) drop()   // -3: superseded
     })
+    win.webContents.on?.('render-process-gone', drop)
     win.on('closed', () => { if (win === mine) { win = null; up = false } })
     win.loadURL(pageUrl)
   }
@@ -127,7 +132,6 @@ function createCover({ BrowserWindow, bounds, pageUrl, preload,
 
 function register({ app, ipcMain, BrowserWindow, bounds, pageUrl, preload }) {
   const cover = createCover({ BrowserWindow, bounds, pageUrl, preload })
-  app.whenReady?.().then(() => cover.warm()).catch(() => { /* made on first launch */ })
   ipcMain.on('cover:show', (_, data) => cover.show(data || {}))
   ipcMain.on('cover:hide', () => cover.hide())
   // The interface taking the screen back means no game is loading under us

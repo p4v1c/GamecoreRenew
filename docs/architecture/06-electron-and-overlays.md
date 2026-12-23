@@ -72,6 +72,11 @@ slows its polling.
 The renderer then sends `boot:ready` when the interface is worth looking at.
 Both halves are facts; neither is a timer.
 
+A renderer that dies or a main window that closes goes through `recover()`: the
+boot screen again, then the interface, three times in ten seconds at most. It
+listens to the window itself, not to `window-all-closed`: the launch cover's
+hidden window outlives it, so that event never comes.
+
 The old `splashHoldMs()` held the splash's first black frame for 4 s whenever
 uptime was under 180 s, while X switched the mode and the TV re-synced HDMI. It
 is gone: the splash holds its last frame instead, for exactly as long as the
@@ -137,7 +142,7 @@ cache screens, Ryujinx's PTC screen and the like never show.
 |---|---|
 | `backend/services/launch_ready.py` | decides: `game:loading` before the spawn, `game:ready` on the pack's signal (`launch.ready`, [10](10-catalog-and-install.md#launchready--the-launch-cover)), then once the game's window fills the screen and draws its first frame, or with `handOver: black` goes black (`window_black.py`) |
 | `frontend/src/hooks/useLaunchCover.ts` | relays both to `coverShow` / `coverHide` |
-| `electron/cover.js` | owns ONE window, made hidden once the app is ready and reused (a window made at launch spent the first second loading the bundle, and the emulator could map first): `cover:game` hands it the game, `cover:reset` blanks it when it is hidden again. The bezel's recipe (transparent, frameless, `setAlwaysOnTop(true, 'screen-saver')`, explicit geometry from `overlayBounds()`), **not focusable** and shown with `showInactive()`, so the emulator keeps the keyboard and the pads; `moveTop()` over any window created after it (bezel, HUD) |
+| `electron/cover.js` | owns ONE window, made hidden once the interface is up (`warm()`, on `boot:ready`: earlier, the backend is not there to serve its page) and reused (a window made at launch spent the first second loading the bundle, and the emulator could map first). A page that failed to load or died is made again at the next launch: `cover:game` hands it the game, `cover:reset` blanks it when it is hidden again. The bezel's recipe (transparent, frameless, `setAlwaysOnTop(true, 'screen-saver')`, explicit geometry from `overlayBounds()`), **not focusable** and shown with `showInactive()`, so the emulator keeps the keyboard and the pads; `moveTop()` over any window created after it (bezel, HUD) |
 | `frontend/src/components/LaunchCover/` | the page at `/cover`: transparent until its art is decoded, then fades in once; on `cover:leave` the art goes to black, then the black opens on the game; `FADE_MS` later the window is hidden and reset |
 
 Every launch raises it (a pack with no `ready` until its window fills the screen). It always comes down: on the signal (and its hand-over to black, then fullscreen); at the pack's `timeoutSec` ceiling (the

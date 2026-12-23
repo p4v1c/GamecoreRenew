@@ -55,6 +55,9 @@ are the auto-incremented tags.
 - RetroArch games: a save made just before closing a game is kept. The last ten
   seconds were lost, and on Mega CD and Famicom Disk every save made in the game.
 
+- If the interface's window closes by accident, it comes back by itself. Since the
+  launch cover, the TV stayed black until the box was restarted.
+
 - Uninstalling GameCore also removes its services, helpers and rules added since
   the uninstaller was written.
 

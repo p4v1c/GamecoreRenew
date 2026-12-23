@@ -50,8 +50,8 @@ let mainWindow     = null
 let backendProcess = null
 let overlayWindow  = null
 
-// Set only by Settings → Desktop (system:quit). Everything else that empties
-// the window list is a fault, and window-all-closed rebuilds instead of dying.
+// Set by Settings → Desktop (system:quit) and by a signal. Anything else that
+// closes the main window is a fault, and `recover` rebuilds it.
 let quitting = false
 // Timestamps of recent rebuilds. A kiosk must never exit on its own, but it
 // must not spin either: if the window cannot stay up, stop and let systemd and
@@ -147,7 +147,8 @@ function createWindow() {
   // Shown when it has something to show. Without this, Electron presents the
   // window as soon as it exists and the first frame is white — a white flash
   // on a dark boot is more noticeable than the desktop it replaced.
-  mainWindow.once('ready-to-show', () => { mainWindow?.show() })
+  // Rebuilt under a running game, it waits for the game to end.
+  mainWindow.once('ready-to-show', () => { if (!sessionOwnsScreen) mainWindow?.show() })
 
   // A renderer that dies takes the interface with it, and what is left is a
   // window showing the last frame it painted — a console that looks frozen
@@ -156,22 +157,17 @@ function createWindow() {
   //
   // Bounded by the same rebuild budget the window itself uses, so a renderer
   // that cannot survive its first frame stops rather than spinning.
-  mainWindow.webContents.on('render-process-gone', (_e, details) => {
-    if (quitting) return
-    console.error('[boot] the renderer is gone:', details.reason)
-    rebuilds = rebuilds.filter(t => Date.now() - t < REBUILD_WINDOW)
-    if (rebuilds.length >= REBUILD_LIMIT) {
-      console.error('[boot] too many renderer failures — stopping, systemd will decide')
-      app.quit()
-      return
-    }
-    rebuilds.push(Date.now())
-    restartBoot()
-  })
+  mainWindow.webContents.on('render-process-gone', (_e, details) =>
+    recover(`the renderer is gone (${details.reason})`))
 
   if (DEBUG) mainWindow.webContents.openDevTools({ mode: 'detach' })
 
-  mainWindow.on('closed', () => { mainWindow = null })
+  // Here and not in `window-all-closed`: the launch cover's hidden window
+  // outlives this one, so that event never comes.
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    recover('the main window is gone')
+  })
 }
 
 /**
@@ -196,13 +192,29 @@ function createWindow() {
  * finds its number stale and decides nothing.
  */
 async function restartBoot() {
-  if (!mainWindow) return
   const generation = ++bootGeneration
   setBootState(BOOT.STARTING)
-  mainWindow.loadFile(path.join(__dirname, 'boot', 'boot.html'))
+  if (mainWindow) mainWindow.loadFile(path.join(__dirname, 'boot', 'boot.html'))
+  else createWindow()
   const up = await waitForBackend(generation)
   if (!up || generation !== bootGeneration) return
   presentApp()
+}
+
+/** A fault took the interface away: start over, within the budget of `rebuilds`. */
+function recover(fault) {
+  if (quitting) return
+  launchCover.close()     // the page that would have taken it down is gone
+  const now = Date.now()
+  rebuilds = rebuilds.filter((t) => now - t < REBUILD_WINDOW)
+  if (rebuilds.length >= REBUILD_LIMIT) {
+    console.error(`[boot] ${fault}, once too often in ${REBUILD_WINDOW / 1000}s — stopping, systemd will decide`)
+    app.quit()
+    return
+  }
+  rebuilds.push(now)
+  console.error(`[boot] ${fault} — starting over`)
+  restartBoot()
 }
 
 function presentApp() {
@@ -935,13 +947,16 @@ ipcMain.on('boot:ready', (_, payload) => {
   if (bootState === BOOT.RUNNING) return
   console.log('[boot] the interface is ready',
               payload && payload.steps ? JSON.stringify(payload.steps) : '')
+  // Not at the start: the backend, started with this shell, is not there to
+  // serve its page, and the first launch found no cover ready.
+  launchCover.warm()
   setBootState(BOOT.PRESENTABLE)
   setBootState(BOOT.RUNNING)
 })
 
 require('./power.js').register({ app, ipcMain, exec, powerMonitor,
   getWindow: () => mainWindow, sessionOwnsScreen: () => sessionOwnsScreen })
-require('./cover.js').register({ app, ipcMain, BrowserWindow, bounds: overlayBounds,
+const launchCover = require('./cover.js').register({ app, ipcMain, BrowserWindow, bounds: overlayBounds,
   pageUrl: `${DEV ? DEV_URL : BACKEND_URL}/cover`, preload: path.join(__dirname, 'preload.js') })
 
 /**
@@ -949,8 +964,8 @@ require('./cover.js').register({ app, ipcMain, BrowserWindow, bounds: overlayBou
  * SDDM's autologin at the desktop FIRST (`gamecore-session-select`, allowed by
  * sudoers), then end the session — otherwise SDDM logs straight back into
  * GameCore. On an un-migrated box quitting alone is right, so a failure here
- * does not block the exit. `quitting` lets window-all-closed tell this apart
- * from an accidental close.
+ * does not block the exit. `quitting` lets `recover` tell this apart from an
+ * accidental close.
  */
 /**
  * True when running as the console session. Checks DESKTOP_SESSION,
@@ -1087,31 +1102,14 @@ app.whenReady().then(async () => {
 // at random and more often when a launch failed.
 //
 // So: leaving is a decision, taken in Settings → Desktop, and nowhere else.
-// Anything else that empties the window list is a fault to recover from —
-// rebuild the window rather than take the whole app down with it.
-app.on('window-all-closed', () => {
-  if (quitting || process.platform === 'darwin') {
-    if (quitting) app.quit()
-    return
-  }
-  const now = Date.now()
-  rebuilds = rebuilds.filter((t) => now - t < REBUILD_WINDOW)
-  if (rebuilds.length >= REBUILD_LIMIT) {
-    console.error(`[gamecore] main window closed ${rebuilds.length} times in ` +
-                  `${REBUILD_WINDOW / 1000}s — giving up rather than spinning`)
-    quitting = true
-    app.quit()
-    return
-  }
-  rebuilds.push(now)
-  console.warn('[gamecore] all windows closed with no quit request — rebuilding')
-  createWindow()
-})
+// Anything else that takes the main window is a fault, and `recover` rebuilds
+// it rather than take the whole app down with it.
+app.on('window-all-closed', () => { if (quitting) app.quit() })
 
 // Any real shutdown passes through here first — Settings → Desktop, but also
 // the SIGTERM systemd sends on `systemctl stop`. Without it, windows closing
-// during teardown would look like the fault above and rebuild a window while
-// the app is on its way out.
+// during teardown would look like that fault and rebuild a window while the app
+// is on its way out.
 app.on('before-quit', () => { quitting = true })
 
 /**
@@ -1124,14 +1122,14 @@ app.on('before-quit', () => { quitting = true })
  * left on the television with its backend already stopped underneath it — long
  * enough to draw whatever a front end draws when nothing answers.
  *
- * The cause is the guard above this: `window-all-closed` cannot tell a
- * teardown from a crash, so windows closing during a shutdown that never went
- * through `before-quit` look like a fault, and it rebuilds one. The app then
- * has a window again and no reason to leave.
+ * The cause is `recover`: it cannot tell a teardown from a crash, so windows
+ * closing during a shutdown that never went through `before-quit` look like a
+ * fault, and it rebuilds one. The app then has a window again and no reason to
+ * leave.
  *
  * So the signal says what it means. `quitting` first, `app.quit()` second —
  * in that order, because the quit closes the windows and the flag is what
- * `window-all-closed` reads to let them stay closed.
+ * `recover` reads to let them stay closed.
  */
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   process.on(signal, () => {

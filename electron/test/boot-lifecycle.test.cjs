@@ -35,6 +35,7 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
   const asked = []
   const execs = []          // every shell command the shell asked for, in order
   const quits = []
+  const coverCalls = []
   let readyResolve
   const appReady = new Promise((r) => { readyResolve = r })
 
@@ -44,6 +45,7 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
       this.loaded = []          // every document this window was given, in order
       this.shown = false
       this.handlers = new Map()
+      this.listeners = new Map()
       windows.push(this)
       // `on` as well as `once`: the window listens for a renderer that dies.
       this.rendererHandlers = new Map()
@@ -57,7 +59,8 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
     loadFile(p) { this.loaded.push({ kind: 'file', at: p }) }
     loadURL(u) { this.loaded.push({ kind: 'url', at: u }) }
     once(event, fn) { this.handlers.set(event, fn) }
-    on() {} close() {} hide() {} isVisible() { return true }
+    on(event, fn) { this.listeners.set(event, fn) }
+    close() {} hide() {} isVisible() { return true }
     show() { this.shown = true }
     /** What Electron does once the first document can be painted. */
     readyToShow() { this.handlers.get('ready-to-show')?.() }
@@ -102,7 +105,10 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
   const context = vm.createContext({
     require: (id) => id === './hud-tokens.json' ? require('../hud-tokens.json')
       : id === './power.js' ? require('../power.js')
-      : id === './cover.js' ? { register: () => {} } : stubs[id],
+      // Not the real one: its warm window would count as a second one here.
+      : id === './cover.js'
+        ? { register: () => ({ close: () => coverCalls.push('close'), warm: () => coverCalls.push('warm') }) }
+        : stubs[id],
     __dirname: path.dirname(MAIN),
     process: { env, on: (sig, fn) => signals.set(sig, fn) },
     console: { log: () => {}, warn: () => {}, error: () => {} },
@@ -115,7 +121,10 @@ function rig({ answers = [true], env = {}, execRefuses = [] } = {}) {
   })
   vm.runInContext(fs.readFileSync(MAIN, 'utf8'), context, { filename: MAIN })
   return {
-    context, windows, ipc, asked, execs, quits, switches,
+    context, windows, ipc, asked, execs, quits, switches, coverCalls,
+    /** What Electron does when a window has closed. `window-all-closed` does
+     *  not follow: the launch cover's hidden window is still there. */
+    closed: (win) => win.listeners.get('closed')(),
     /** What systemd sends on `systemctl stop`. */
     signal: (sig = 'SIGTERM') => signals.get(sig)?.(),
     hasSignal: (sig) => signals.has(sig),
@@ -216,7 +225,9 @@ test('the interface saying it is ready is what ends the boot', async () => {
   r.stop()
   assert.equal(typeof r.ipc.get('boot:ready'), 'function',
     'the host has no way to say the interface is ready')
+  assert.deepEqual(r.coverCalls, [], 'the launch cover asked a backend not up yet for its page')
   r.ipc.get('boot:ready')(null, { steps: { theme: true, systems: true } })
+  assert.deepEqual(r.coverCalls, ['warm'], 'the first launch waits for the cover to load')
 })
 
 test('the boot screen needs nothing but itself', () => {
@@ -465,4 +476,47 @@ test('and it does not look for a proxy to reach its own loopback', async () => {
   r.stop()
   assert.ok(r.switches.includes('no-proxy-server'),
     `the shell did not switch the proxy lookup off; flags were ${JSON.stringify(r.switches)}`)
+})
+
+test('a main window that dies is replaced, and the new one reaches the interface', async () => {
+  const r = rig({ answers: [true], env: { GAMECORE_MANAGED: '1' } })
+  r.start()
+  await settle()
+  r.closed(r.windows[0])
+  await settle()
+  r.stop()
+  assert.equal(r.windows.length, 2, 'the interface is gone until someone restarts the box')
+  assert.deepEqual(r.windows[1].loaded.map(d => d.kind), ['file', 'url'], 'it stays on the boot page')
+  r.windows[1].readyToShow()
+  assert.equal(r.windows[1].shown, true)
+})
+
+test('a window rebuilt under a running game stays hidden', async () => {
+  const r = rig({ answers: [true], env: { GAMECORE_MANAGED: '1' } })
+  r.start()
+  await settle()
+  r.ipc.get('shell:session-screen')(null, { owned: true })
+  r.closed(r.windows[0])
+  r.stop()
+  r.windows[1].readyToShow()
+  assert.equal(r.windows[1].shown, false, 'the boot page came up over the game')
+})
+
+test('the launch cover does not outlive the page that would take it down', async () => {
+  const r = rig({ answers: [true], env: { GAMECORE_MANAGED: '1' } })
+  r.start()
+  await settle()
+  r.windows[0].rendererGone()
+  r.stop()
+  assert.deepEqual(r.coverCalls, ['close'], 'it hides a running game until its own ceiling')
+})
+
+test('a window that cannot stay up is not rebuilt for ever', async () => {
+  const r = rig({ answers: [true], env: { GAMECORE_MANAGED: '1' } })
+  r.start()
+  await settle()
+  for (let i = 0; i < 4; i++) r.closed(r.windows.at(-1))
+  r.stop()
+  assert.equal(r.windows.length, 4, 'three rebuilds in ten seconds is the limit')
+  assert.equal(r.quits.length, 1, 'systemd was not given its turn')
 })
