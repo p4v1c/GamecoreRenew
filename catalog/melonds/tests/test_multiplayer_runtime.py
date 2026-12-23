@@ -117,3 +117,35 @@ def test_launcher_writes_the_instances_before_starting_melonds(tmp_path):
          "--", sys.executable, "-c", started, str(log_file)],
         env={**os.environ, "HOME": str(tmp_path)}, timeout=launcher.APP_TIMEOUT / 2)
     assert done.returncode == 0
+
+
+def test_the_ds_menu_is_asked_for_only_with_a_firmware_that_has_one(tmp_path, monkeypatch):
+    """melonDS answers "Boot firmware" with an error box no pad can close otherwise,
+    and the players' windows were left as they had opened."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    command = ["flatpak", "run", "--env=A=1", "net.kuribo64.melonDS", "/roms/game.nds"]
+    config = tmp_path / ".var/app/net.kuribo64.melonDS/config/melonDS/melonDS.toml"
+    config.parent.mkdir(parents=True)
+    dump = tmp_path / "firmware.bin"
+    dump.write_bytes(bytes(0x40000))
+    text = f'[Emu]\nExternalBIOSEnable = true\n\n[DS]\nFirmwarePath = "{dump}"\n'
+    config.write_text(text)
+    assert launcher.firmware_boots(command)
+    config.write_text(text.replace("true", "false"))
+    assert not launcher.firmware_boots(command)
+    config.write_text(text)
+    dump.write_bytes(bytes(0x20000))                # a DSi's
+    assert not launcher.firmware_boots(command)
+    config.unlink()
+    assert not launcher.firmware_boots(command)
+
+    booted = []
+    monkeypatch.setattr(launcher.atspi, "bus_address", lambda: "bus")
+    monkeypatch.setattr(launcher, "_frames", lambda _a: {1: "one", 2: "two"})
+    for name in ("add_instance", "hide_menu_bar", "tile"):
+        monkeypatch.setattr(launcher, name, lambda *a, **k: None)
+    monkeypatch.setattr(launcher, "boot_firmware", lambda _f, player, _alive: booted.append(player))
+    launcher.orchestrate(2, "/roms/game.nds", lambda: True, menu=False)
+    assert booted == []
+    launcher.orchestrate(2, "/roms/game.nds", lambda: True, menu=True)
+    assert booted == [1, 2]

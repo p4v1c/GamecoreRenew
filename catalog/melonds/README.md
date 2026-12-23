@@ -56,8 +56,9 @@ the solo launch, unchanged. Architecture and the reasons:
 `docs/architecture/10-catalog-and-install.md`, "melonDS local multiplayer".
 
 - One melonDS process, one instance per player, opened through melonDS's own
-  menus over AT-SPI (`gdbus`). Every instance boots its firmware with the cart
-  in: the DS menu offers the game and DS Download Play.
+  menus over AT-SPI (`gdbus`). With a real DS firmware set in melonDS, every
+  instance boots it with the cart in: the DS menu offers the game and DS
+  Download Play. Without one, or with a DSi's, the players are in the game.
 - Each instance reads `[InstanceN] JoystickID`, written by the launcher from
   an SDL probe run inside the flatpak, before melonDS starts (too slow for
   the backend's 3 s launch budget: overrunning it started melonDS solo).

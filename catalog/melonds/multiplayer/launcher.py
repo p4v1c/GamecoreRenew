@@ -7,9 +7,10 @@ With --prepare, first writes every instance's pad and windows (setup.prepare:
 SDL probes too slow for the backend's launch budget). Starts melonDS with
 the ROM (instance 1), then presses melonDS's own
 "Launch new instance" and "Open recent > 1." for each other player, exactly
-what a player does by hand. Every instance then boots its DS firmware with the
-cart inserted ("Boot firmware" keeps the cart), so each player lands on the DS
-menu: the game for multi-card play, DS Download Play for single-card games.
+what a player does by hand. With a real DS firmware every instance then boots it
+with the cart inserted ("Boot firmware" keeps the cart), so each player lands on
+the DS menu: the game for multi-card play, DS Download Play for single-card
+games. Without one the players stay in the game.
 The windows are laid out side by side. melonDS links its instances itself
 (local multiplayer inside one process). Once a second mouse is used, each
 mouse drives its own player's arrow and touch screen (mouse_touch.py).
@@ -29,6 +30,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from pathlib import Path
 
 import atspi
@@ -36,6 +38,8 @@ import mouse_touch
 import windows
 
 MAX_PLAYERS = 4
+# A DS and an iQue DS. The 128 KB one of a DSi or a 3DS has no menu.
+BOOTABLE_FIRMWARE = (0x40000, 0x80000)
 A11Y_ENV = "QT_LINUX_ACCESSIBILITY_ALWAYS_ON"
 # Read back by the L3 layout daemon (files/melonds_config.py), which must leave
 # the per-screen windows alone.
@@ -121,6 +125,21 @@ def add_instance(address: str, player: int, rom: str, alive) -> None:
     log.info("player %d: instance opened, ROM loaded", player)
 
 
+def firmware_boots(command: list[str]) -> bool:
+    """Whether the DS menu can start: melonDS's built-in BIOS goes straight to the
+    game, and asked for the menu it opens an error box no pad can close."""
+    home = Path.home()
+    app = next((a for a in command if a.endswith(".melonDS")), None) if command[0] == "flatpak" else None
+    config = (home / ".var/app" / app / "config" if app else home / ".config") / "melonDS/melonDS.toml"
+    try:
+        data = tomllib.loads(config.read_text(encoding="utf-8"))
+        path = data["DS"]["FirmwarePath"]
+        return (bool(path) and data["Emu"]["ExternalBIOSEnable"] is True
+                and (config.parent / path).stat().st_size in BOOTABLE_FIRMWARE)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def boot_firmware(frame: atspi.Node, player: int, alive) -> None:
     """Restart this instance on its DS menu, cart still inserted."""
     _wait(lambda: atspi.find_menu_item(frame, ["File", has_cart]), INSTANCE_TIMEOUT,
@@ -166,13 +185,14 @@ def tile(players: int) -> None:
         time.sleep(0.5)
 
 
-def orchestrate(players: int, rom: str, alive) -> None:
+def orchestrate(players: int, rom: str, alive, menu: bool) -> None:
+    """`menu`: every player restarts on the DS menu, else they stay in the game."""
     address = atspi.bus_address()
     _wait(lambda: _frames(address).get(1), APP_TIMEOUT, "melonDS to start", alive)
     for player in range(2, players + 1):
         add_instance(address, player, rom, alive)
     frames = _frames(address)
-    for player in range(1, players + 1):
+    for player in range(1, players + 1) if menu else ():
         boot_firmware(frames[player], player, alive)
     for player in range(1, players + 1):
         hide_menu_bar(address, player, alive)
@@ -201,7 +221,7 @@ def main(argv: list[str]) -> int:
     proc = subprocess.Popen(command, env={**os.environ, A11Y_ENV: "1",
                                             PLAYERS_ENV: str(players)})
     try:
-        orchestrate(players, rom, alive=lambda: proc.poll() is None)
+        orchestrate(players, rom, alive=lambda: proc.poll() is None, menu=firmware_boots(command))
         log.info("all %d players started", players)
     except Exception:
         log.exception("multiplayer setup stopped; the players started so far keep playing")
