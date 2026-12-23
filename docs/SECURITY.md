@@ -87,6 +87,8 @@ branch and one PR per phase**.
   **behind** `forward_auth`: the old broad `/api/auth/*` exemption published it
   to the whole LAN. On a box with no password it answers 503 — it changes a
   password, it does not set the first one.
+- After the password, `?next=` is resolved as the browser does and opens a page of
+  this host only: another site could show the same form and keep what is typed.
 - A self-contained `/login` page served by the core; the password is set by the
   prompt in `arch.sh` (the graphical installer requires it) or by
   `gamecore-addon auth-reset`.
