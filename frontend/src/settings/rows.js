@@ -3,7 +3,8 @@
  * controls:
  *   · toggle  — boolean, ✕ flips it
  *   · value   — short list, ←/→ step (wraps)
- *   · slider  — 0–100, ←/→ by `step` (default 5: 20 presses is too many)
+ *   · slider  — 0–100, ←/→ by `step` (default 5: 20 presses is too many);
+ *               with `muted` true or false, ✕ runs `onAct(id)` to flip it
  *   · action  — button, ✕ runs it
  *   · choice  — several buttons (`buttons: [{id, label}]`), ←/→ pick one,
  *               ✕ runs it through `onAct(button id)`; ← past the first leaves
@@ -75,6 +76,21 @@ export const createRows = (sdk) => {
       if (armed && (!cur || cur.id !== armed)) setArmed(null)
     }, [idx, rows, armed])
 
+    // Rows that come and go above the cursor must not hand it to a neighbour:
+    // it stays on its row, wherever that one is now.
+    const heldId = useRef(rows[0]?.id)
+    const order = rows.map((r) => r.id).join('\n')
+    const seenOrder = useRef(order)
+    React.useLayoutEffect(() => {
+      const changed = seenOrder.current !== order
+      seenOrder.current = order
+      if (changed && rows[idx]?.id !== heldId.current) {
+        const at = rows.findIndex((r) => r.id === heldId.current)
+        if (at >= 0) { setIdx(at); return }
+      }
+      heldId.current = rows[idx]?.id
+    }, [order, idx])
+
     // A list that shrinks under the cursor must not strand it past the end.
     // `fire()` reads `rows[idx]` and simply does nothing when that is
     // undefined, so the symptom is a screen where ✕ has stopped working and
@@ -111,7 +127,7 @@ export const createRows = (sdk) => {
         if (b) onAct(b.id)
         return
       }
-      if (r.type !== 'action') return
+      if (r.type !== 'action' && !(r.type === 'slider' && r.muted != null)) return
       onAct(r.id)
     }
 
@@ -174,7 +190,7 @@ export const createRows = (sdk) => {
                    aria-valuemin=${r.type === 'slider' ? 0 : undefined}
                    aria-valuemax=${r.type === 'slider' ? 100 : undefined}
                    aria-valuenow=${r.type === 'slider' ? r.value : undefined}
-                   aria-valuetext=${r.type === 'value' ? r.options[r.value] : undefined}
+                   aria-valuetext=${r.type === 'value' ? r.options[r.value] : r.muted ? 'Muted' : undefined}
                    ref=${(el) => { rowRefs.current[i] = el }}
                    onClick=${() => { setIdx(i); fire(r) }}>
                 ${r.badge ? html`
@@ -210,9 +226,9 @@ export const createRows = (sdk) => {
                   </span>` : null}
 
                 ${r.type === 'slider' ? html`
-                  <span class="gcs-sld">
+                  <span class="gcs-sld" data-muted=${r.muted ? '1' : '0'}>
                     <span class="gcs-sld-track"><i style=${{ width: `${r.value}%` }}></i></span>
-                    <span class="gcs-sld-num">${r.value}${r.unit || '%'}</span>
+                    <span class="gcs-sld-num">${r.muted ? 'Muted' : `${r.value}${r.unit || '%'}`}</span>
                   </span>` : null}
 
                 ${r.type === 'info' ? html`

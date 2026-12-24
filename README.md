@@ -479,7 +479,8 @@ Open Settings from the top-right icon or press **Start** on the controller.
   which closes once you are online
 - **Bluetooth**: pair controllers
 - **Display**: resolution, refresh rate and interface scale, reverted unless you keep them
-- **Audio**: volume and interface sounds
+- **Audio**: volume, the volume of each application that is playing (game,
+  Discord, YouTube…) and interface sounds
 - **Controllers**: automatic controller setup per emulator, rumble
 - **Emulators & apps**: install or remove a system or an app from the catalogue
 - **BIOS**: which files each system needs, which are missing, and what became of

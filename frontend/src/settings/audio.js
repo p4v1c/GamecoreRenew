@@ -17,10 +17,15 @@
  * · **Rumble is on the Controllers page**, where the capture puts it, rather
  *   than here where the host's own Audio page keeps it.
  */
+import { appNote, appsNote, createUseAppVolumes } from './appVolumes.js'
 import { asList } from './list.js'
+
+// Before an application's id in its row's: never one of the page's own rows.
+const APP = 'app:'
 
 export const createAudioPage = (sdk, Rows) => {
   const { html, useState, useEffect } = sdk.ui
+  const useAppVolumes = createUseAppVolumes(sdk.ui, sdk.api.audio)
 
   return ({ active, onLeave, onLeft }) => {
     const [volume, setVolume] = useState(50)
@@ -28,6 +33,7 @@ export const createAudioPage = (sdk, Rows) => {
     const [uiOn, setUiOn] = useState(() => sdk.system.sound.enabled)
     const [uiVol, setUiVol] = useState(() => Math.round(sdk.system.sound.volume * 100))
     const [msg, setMsg] = useState('')
+    const playing = useAppVolumes()
 
     // Together: each output has its own volume.
     const load = () => {
@@ -37,6 +43,14 @@ export const createAudioPage = (sdk, Rows) => {
     useEffect(load, [])
 
     const sinkIdx = Math.max(0, sinks.findIndex((s) => s.default))
+
+    const note = appsNote(playing)
+    const appRows = note
+      ? [{ id: 'apps', type: 'info', label: note[0], desc: note[1] }]
+      : playing.apps.map((a) => ({
+        id: APP + a.id, type: 'slider', value: a.volume, muted: a.muted,
+        label: a.kind === 'game' ? sdk.format.gameName(a.name) : a.name, desc: appNote(a),
+      }))
 
     const rows = [
       ...(sinks.length ? [{
@@ -48,6 +62,7 @@ export const createAudioPage = (sdk, Rows) => {
         label: 'Output device', desc: 'No sink is available',
       }]),
       { id: 'vol', type: 'slider', value: volume, label: 'Master volume', desc: '' },
+      ...appRows,
       {
         id: 'uion', type: 'toggle', value: uiOn,
         label: 'Interface sounds', desc: 'Navigation ticks, select and launch chimes',
@@ -56,6 +71,7 @@ export const createAudioPage = (sdk, Rows) => {
     ]
 
     const onSet = (id, v) => {
+      if (id.startsWith(APP)) { playing.setVolume(id.slice(APP.length), v); return }
       if (id === 'out') {
         const s = sinks[v]
         if (!s) return
@@ -90,7 +106,8 @@ export const createAudioPage = (sdk, Rows) => {
 
     return html`
       <${Rows} rows=${rows} active=${active} onLeave=${onLeave} onLeft=${onLeft}
-        onSet=${onSet} onAct=${() => {}}
+        onSet=${onSet} onAct=${(id) => { if (id.startsWith(APP)) playing.toggleMute(id.slice(APP.length)) }}
+        sections=${{ [appRows[0].id]: 'Applications', uion: 'Interface' }}
         title="Audio"
         state=${sinks.find((s) => s.default) ? 'ON' : ''}
         sub="Mixing runs wherever PipeWire points it. Menu sounds are attenuated separately from game output."

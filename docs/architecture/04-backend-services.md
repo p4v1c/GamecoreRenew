@@ -1209,6 +1209,26 @@ rather than at a mount point — so the next scan already reads the new disk. Th
 is no cached library to clear, and adding a hook for one that does not exist would
 be a line nobody could ever prove still works.
 
+### `app_volumes.py` — the volume of each application
+
+Settings, Audio lists the programs that play sound. `backend/services/sound_tag.py`
+gives each program GameCore starts an environment that names it to PipeWire
+(`application.id` = `gamecore.<system id>`), for the PulseAudio way of playing and
+the native one. Without it Discord and the browser are both "Chromium", YouTube
+and Twitch both "Firefox", and WirePlumber would remember one level for two.
+
+- Read with `pw-dump`, set with `wpctl` on every stream of the program.
+- A program without the tag shows under its own name, while it plays.
+- Left out: the interface (tagged in `electron/start-ui.sh`, it has its own volume on
+  the same page), the inputs of a shared screen (`gamecore-share*`), loopbacks.
+- The levels are WirePlumber's to remember; GameCore stores none. One asked of a
+  suspended program is shown from memory until it runs again: a native PipeWire
+  client applies it, and reports it, only then. `wpctl` would wait for it all that
+  time, so it is given half a second and its silence is not an error.
+- `media.role` is tagged too for native clients: WirePlumber files a level by role
+  first, and SDL gives every game the same one.
+- `backend/services/pipewire.py` runs the tools, 5 s at most each.
+
 ### `wifi_radio.py` — the Wi-Fi radio switch
 
 | Function | Does |

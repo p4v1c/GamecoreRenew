@@ -5,6 +5,9 @@ USER_UID=$(id -u)
 # services don't set XDG_RUNTIME_DIR, and without it the UI has no audio
 # output at all (emulators are unaffected — Flatpak sets it for them).
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$USER_UID}"
+# Names the interface's own sounds: Settings, Audio leaves them out of the
+# applications (backend/services/sound_tag.py).
+export PULSE_PROP='application.id=gamecore.interface'
 
 # ── Find the live X display and its auth cookie ──────────────────────────────
 # Where the cookie lives depends on who started X, and getting this wrong means

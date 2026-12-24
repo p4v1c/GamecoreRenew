@@ -2,6 +2,8 @@ import type { RosterPad, UsbDevice, AutoconfigPack, AutoconfigState, MappingStep
 export type { RosterPad, UsbDevice, AutoconfigPack, AutoconfigState, MappingStep, MappingSession, MappingCommit, SavedMapping } from './controllers'
 import type { StorageVolume } from './storage'
 export type { StorageVolume } from './storage'
+import { audio } from './audio'
+export type { AppVolume } from './audio'
 import { discord } from './discord'
 export type { DiscordState } from './discord'
 import { logs } from './logs'
@@ -470,12 +472,7 @@ export const api = {
     /** Pretend this network has a portal — the whole flow, testable at home. */
     simulatePortal: () => postDetailed<{ state: string; url: string }>('/settings/wifi/portal/simulate'),
   },
-  audio: {
-    get: () => get<{ volume: number; muted: boolean }>('/settings/audio'),
-    sinks: () => get<{ id: string; name: string; default: boolean }[]>('/settings/audio/sinks'),
-    setVolume: (volume: number) => post('/settings/audio/volume', { volume }),
-    setSink: (sink: string) => post('/settings/audio/sink', { sink }),
-  },
+  audio,
   /**
    * The display mode, and the way back from a bad one.
    *

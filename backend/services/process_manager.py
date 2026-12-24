@@ -14,6 +14,7 @@ from .catalog import load_catalog
 from .paths import config_dir
 from ..db import get_db
 from .session import display_env
+from .sound_tag import sound_tag
 
 log = logging.getLogger(__name__)
 
@@ -609,7 +610,7 @@ class ProcessManager:
 
             cmd = [exec_path] + args
 
-            env = {**await display_env(), **logs.child_env(system_id)}
+            env = {**await display_env(), **logs.child_env(system_id), **sound_tag(system_id)}
             log.info("launch: %s (DISPLAY=%s)", " ".join(cmd), env.get("DISPLAY", ""))
 
             with logs.launch_output(system_id, game_key or rom_path or exec_path, cmd) as out:

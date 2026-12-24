@@ -15,6 +15,7 @@ from . import launch, logs, paths, window_focus
 from .errors import ServiceError
 from .process_manager import SessionConflict, kill_process_group, process_manager
 from .session import display_env
+from .sound_tag import DISCORD, sound_tag
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ async def _start() -> None:
     cmd = [str(p) for p in paths.browser_app()] + ["--discord"]
     with logs.launch_output("discord", "discord", cmd) as errors:
         _proc = await asyncio.create_subprocess_exec(
-            *cmd, env=await display_env(), start_new_session=True,
+            *cmd, env={**await display_env(), **sound_tag(DISCORD)}, start_new_session=True,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=errors)
     _listener = asyncio.create_task(_listen(_proc))
 

@@ -370,6 +370,14 @@ and guessing at `nmcli`'s option parsing is not worth being clever about.
 
 `get_audio()`, `list_sinks()`, `set_volume(req)`, `set_sink(req)`.
 
+| Route | Notes |
+|---|---|
+| `GET /settings/audio/apps` | the programs that play, one row each: `id`, `name`, `kind` (`game`, `app`, `other`), `volume`, `muted`, `paused` · 503 when PipeWire does not answer |
+| `POST /settings/audio/app` | `{app, volume?, muted?}`, `app` being an `id` of that list · a volume above 0 ends a mute · 404 when it plays no more |
+
+Logic in [`app_volumes.py`](04-backend-services.md#app_volumespy--the-volume-of-each-application).
+There is no event: the page asks again every 1.5 s while it is open.
+
 ### `settings/bluetooth.py` — `bluetoothctl`
 
 `list_devices()`, `start_scan()` (scans 10 s, answers what is in range and not

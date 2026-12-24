@@ -1,34 +1,14 @@
 """Audio management via wpctl (PipeWire/WirePlumber)."""
-import asyncio
 import logging
-import os
 import re
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from ...services import app_volumes
+from ...services.pipewire import run as _run
+
 router = APIRouter(prefix="/settings/audio", tags=["audio"])
 log = logging.getLogger(__name__)
-
-
-def _session_env() -> dict:
-    env = os.environ.copy()
-    uid = os.getuid()
-    if not env.get("XDG_RUNTIME_DIR"):
-        env["XDG_RUNTIME_DIR"] = f"/run/user/{uid}"
-    if not env.get("DBUS_SESSION_BUS_ADDRESS"):
-        env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path=/run/user/{uid}/bus"
-    return env
-
-
-async def _run(*args: str) -> tuple[int, str]:
-    proc = await asyncio.create_subprocess_exec(
-        *args,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-        env=_session_env(),
-    )
-    stdout, _ = await proc.communicate()
-    return proc.returncode or 0, stdout.decode().strip()
 
 
 @router.get("")
@@ -118,4 +98,21 @@ async def set_sink(req: SinkRequest):
         log.warning("audio: output %s refused: %s", req.sink, out)
         return {"ok": False, "error": out}
     log.info("audio: output set to node %s", req.sink)
+    return {"ok": True}
+
+
+@router.get("/apps")
+async def list_apps():
+    return await app_volumes.list_apps()
+
+
+class AppRequest(BaseModel):
+    app: str  # an `id` of GET /apps
+    volume: int | None = None
+    muted: bool | None = None
+
+
+@router.post("/app")
+async def set_app(req: AppRequest):
+    await app_volumes.set_app(req.app, req.volume, req.muted)
     return {"ok": True}

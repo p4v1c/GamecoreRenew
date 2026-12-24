@@ -254,8 +254,9 @@ Write `var(--gc-accent, #b8501b)` — never a bare `var(--gc-accent)` inside
 is active, the declaration is dropped, and the *default* UI loses its accent.
 
 `AudioPage` names its rows (`ROW_VOLUME`, `ROW_OUTPUT`, `ROW_UI_TOGGLE`,
-`ROW_UI_VOLUME`, `ROW_COUNT`) rather than indexing by number — worth copying
-when adding a page.
+`ROW_UI_VOLUME`, `ROW_APPS`…) rather than indexing by number — worth copying
+when adding a page. The applications that play follow, one row each; their hook,
+`frontend/src/settings/appVolumes.js`, is shared with `frontend/src/settings/audio.js`.
 
 ### `PadDiagram.tsx` — the pad drawing
 

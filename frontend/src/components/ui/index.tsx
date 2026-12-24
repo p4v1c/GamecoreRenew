@@ -62,17 +62,19 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
 }
 
 // ── Slider ────────────────────────────────────────────────────────────────────
-export function SliderRow({ label, value, onChange, color = 'var(--gc-accent, #b8501b)' }: {
-  label: string; value: number; onChange: (v: number) => void; color?: string
+/** `shown` replaces the percentage ("Muted"); `note` is a line under the slider. */
+export function SliderRow({ label, value, onChange, color = 'var(--gc-accent, #b8501b)', shown, note }: {
+  label: string; value: number; onChange: (v: number) => void; color?: string; shown?: string; note?: string
 }) {
   return (
     <div style={{ padding: '14px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
         <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.75)' }}>{label}</span>
-        <span style={{ fontSize: 15, color: 'var(--gc-accent-soft, #f2a46a)' }}>{value}%</span>
+        <span style={{ fontSize: 15, color: 'var(--gc-accent-soft, #f2a46a)' }}>{shown ?? `${value}%`}</span>
       </div>
       <input type="range" min={0} max={100} value={value} onChange={e => onChange(+e.target.value)}
         style={{ width: '100%', accentColor: color, cursor: 'pointer' }} />
+      {note && <div style={{ fontSize: 14, color: 'var(--gc-ink-3)', marginTop: 4 }}>{note}</div>}
     </div>
   )
 }

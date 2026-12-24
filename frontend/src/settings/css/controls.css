@@ -98,6 +98,9 @@
   font-family: var(--font-body, inherit); font-size: 14px; font-variant-numeric: tabular-nums;
 }
 
+/* The level stays readable while muted: it is the one that comes back. */
+.gcs-sld[data-muted="1"] .gcs-sld-track > i { opacity: 0.35; }
+
 /* action button */
 .gcs-act {
   flex: 0 0 auto; padding: 10px 20px; border-radius: 11px;

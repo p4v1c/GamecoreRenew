@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type CSSProperties } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Overlay, BackHeader, SliderRow } from '../../ui'
 import { api } from '../../../api'
 import { onGp } from '../../../hooks/useGamepad'
@@ -6,6 +6,10 @@ import { useSubPageGamepad } from './useSubPageGamepad'
 import { playSound, soundSettings } from '../../../lib/sounds'
 import { rumble, rumbleSettings } from '../../../lib/rumble'
 import { PadHints } from '../../../lib/padKey'
+import { formatGameName } from '../../../lib/formatGameName'
+import { appNote, appsNote, createUseAppVolumes } from '../../../settings/appVolumes'
+
+const useAppVolumes = createUseAppVolumes({ useState, useEffect, useRef }, api.audio)
 
 // Fixed row layout — the output picker is a single dropdown row
 const ROW_VOLUME = 0
@@ -18,7 +22,8 @@ const ROW_UI_VOLUME = 3
 // already the one that owns feedback rather than output: UI sounds are not
 // "audio" either.
 const ROW_RUMBLE = 4
-const ROW_COUNT = 5
+// The applications come after, one row each: they come and go.
+const ROW_APPS = 5
 
 /** Settings → Audio: everything sound-related on one console-style page —
  *  system volume first, an Output dropdown, then the UI sound effects.
@@ -35,6 +40,9 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
   const [outputOpen, setOutputOpen] = useState(false)
   const [dropFocus, setDropFocus] = useState(0)
   const [error, setError] = useState('')
+  const playing = useAppVolumes()
+  const apps = playing.apps ?? []
+  const note = appsNote(playing)
 
   const volumeRef = useRef(volume)
   const sinksRef = useRef(sinks)
@@ -44,6 +52,8 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
   const rumbleOnRef = useRef(rumbleOn)
   const outputOpenRef = useRef(outputOpen)
   const dropFocusRef = useRef(dropFocus)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
   useEffect(() => { volumeRef.current = volume }, [volume])
   useEffect(() => { sinksRef.current = sinks }, [sinks])
   useEffect(() => { focusRef.current = focus }, [focus])
@@ -98,6 +108,32 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
     if (v) rumble({ duration: 120, strong: 0.5, weak: 0.3 })
   }
 
+  const appAt = (row: number) => playingRef.current.apps?.[row - ROW_APPS]
+  const stepApp = (row: number, by: number) => {
+    const app = appAt(row)
+    if (app) playingRef.current.setVolume(app.id, Math.max(0, Math.min(100, app.volume + by)))
+  }
+
+  // The cursor stays on its application while others come and go around it.
+  const heldApp = useRef<string>()
+  const appIds = apps.map(a => a.id).join('\n')
+  const seenIds = useRef(appIds)
+  useLayoutEffect(() => {
+    const changed = seenIds.current !== appIds
+    seenIds.current = appIds
+    if (changed && focus >= ROW_APPS) {
+      const at = apps.findIndex(a => a.id === heldApp.current)
+      const row = at >= 0 ? ROW_APPS + at : Math.min(focus, ROW_APPS + apps.length - 1)
+      if (row !== focus) { setFocus(row); return }
+    }
+    heldApp.current = apps[focus - ROW_APPS]?.id
+  }, [appIds, focus])
+
+  // With applications in it, the page can be taller than the screen.
+  useEffect(() => {
+    document.querySelector(`[data-row="${focus}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [focus])
+
   const openOutput = () => {
     const list = sinksRef.current
     if (list.length === 0) return
@@ -114,19 +150,21 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
       }),
       onGp('gp:dpad-down', () => {
         if (outputOpenRef.current) setDropFocus(i => Math.min(sinksRef.current.length - 1, i + 1))
-        else setFocus(i => Math.min(ROW_COUNT - 1, i + 1))
+        else setFocus(i => Math.min(ROW_APPS + (playingRef.current.apps?.length ?? 0) - 1, i + 1))
       }),
       onGp('gp:dpad-left', () => {
         if (outputOpenRef.current) return
         const f = focusRef.current
         if (f === ROW_VOLUME) applyVolume(Math.max(0, volumeRef.current - 5))
         else if (f === ROW_UI_VOLUME) applyUiVolume(Math.max(0, uiVolumeRef.current - 5))
+        else stepApp(f, -5)
       }),
       onGp('gp:dpad-right', () => {
         if (outputOpenRef.current) return
         const f = focusRef.current
         if (f === ROW_VOLUME) applyVolume(Math.min(100, volumeRef.current + 5))
         else if (f === ROW_UI_VOLUME) applyUiVolume(Math.min(100, uiVolumeRef.current + 5))
+        else stepApp(f, 5)
       }),
       onGp('gp:confirm', () => {
         if (outputOpenRef.current) {
@@ -139,6 +177,7 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
         if (f === ROW_OUTPUT) openOutput()
         else if (f === ROW_UI_TOGGLE) applyUiEnabled(!uiEnabledRef.current)
         else if (f === ROW_RUMBLE) applyRumble(!rumbleOnRef.current)
+        else if (appAt(f)) playingRef.current.toggleMute(appAt(f)!.id)
       }),
     ]
     return () => offs.forEach(o => o())
@@ -172,7 +211,7 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
       <BackHeader label="Audio" onBack={onBack} />
 
       {/* System volume — the sound that matters most, always on top */}
-      <div style={focusWrap(focus === ROW_VOLUME)} onClick={() => setFocus(ROW_VOLUME)}>
+      <div data-row={ROW_VOLUME} style={focusWrap(focus === ROW_VOLUME)} onClick={() => setFocus(ROW_VOLUME)}>
         <SliderRow label="System volume" value={volume} onChange={applyVolume} />
       </div>
       {error && (
@@ -182,7 +221,7 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
       )}
 
       {/* Output — one dropdown row, console-style */}
-      <div style={{ ...rowCard(focus === ROW_OUTPUT), marginTop: 10 }}
+      <div data-row={ROW_OUTPUT} style={{ ...rowCard(focus === ROW_OUTPUT), marginTop: 10 }}
         onClick={() => { setFocus(ROW_OUTPUT); if (outputOpen) setOutputOpen(false); else openOutput() }}>
         <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Output</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -221,7 +260,7 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
 
       {/* UI sound effects */}
       <div style={{ fontSize: 15, color: 'var(--gc-ink-3)', margin: '16px 0 8px' }}>UI sounds</div>
-      <div style={rowCard(focus === ROW_UI_TOGGLE)}
+      <div data-row={ROW_UI_TOGGLE} style={rowCard(focus === ROW_UI_TOGGLE)}
         onClick={() => { setFocus(ROW_UI_TOGGLE); applyUiEnabled(!uiEnabled) }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Interface sounds</div>
@@ -241,14 +280,14 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
         </div>
       </div>
       <div style={{ opacity: uiEnabled ? 1 : 0.35, pointerEvents: uiEnabled ? 'auto' : 'none', transition: 'opacity 0.2s' }}>
-        <div style={focusWrap(focus === ROW_UI_VOLUME)} onClick={() => setFocus(ROW_UI_VOLUME)}>
+        <div data-row={ROW_UI_VOLUME} style={focusWrap(focus === ROW_UI_VOLUME)} onClick={() => setFocus(ROW_UI_VOLUME)}>
           <SliderRow label="Sound volume" value={uiVolume} onChange={applyUiVolume} />
         </div>
       </div>
 
       {/* Haptics */}
       <div style={{ fontSize: 15, color: 'var(--gc-ink-3)', margin: '16px 0 8px' }}>Haptics</div>
-      <div style={rowCard(focus === ROW_RUMBLE)}
+      <div data-row={ROW_RUMBLE} style={rowCard(focus === ROW_RUMBLE)}
         onClick={() => { setFocus(ROW_RUMBLE); applyRumble(!rumbleOn) }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Controller vibration</div>
@@ -267,8 +306,19 @@ export function AudioPage({ onClose, onBack }: { onClose: () => void; onBack: ()
         </div>
       </div>
 
+      {/* What is playing, one row per application */}
+      <div style={{ fontSize: 15, color: 'var(--gc-ink-3)', margin: '16px 0 8px' }}>Applications</div>
+      {note && <div style={{ fontSize: 15, padding: '4px 12px' }}>{note[0]}. <span style={{ color: 'var(--gc-ink-3)' }}>{note[1]}</span></div>}
+      {apps.map((a, i) => (
+        <div key={a.id} data-row={ROW_APPS + i} style={focusWrap(focus === ROW_APPS + i)} onClick={() => setFocus(ROW_APPS + i)}>
+          <SliderRow label={a.kind === 'game' ? formatGameName(a.name) : a.name} value={a.volume}
+            shown={a.muted ? 'Muted' : undefined} note={appNote(a)}
+            onChange={v => playing.setVolume(a.id, v)} />
+        </div>
+      ))}
+
       <div style={{ marginTop: 12, textAlign: 'center', fontSize: 14, color: 'var(--gc-ink-3)', }}>
-        <PadHints text={outputOpen ? '↑↓ Browse outputs · ✕ Apply · ○ Close' : '↑↓ Select · ←→ Adjust · ✕ Open/Toggle · ○ Back'} />
+        <PadHints text={outputOpen ? '↑↓ Browse outputs · ✕ Apply · ○ Close' : '↑↓ Select · ←→ Adjust · ✕ Open/Toggle/Mute · ○ Back'} />
       </div>
     </Overlay>
   )
