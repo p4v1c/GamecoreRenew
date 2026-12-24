@@ -1221,6 +1221,8 @@ and Twitch both "Firefox", and WirePlumber would remember one level for two.
 - A program without the tag shows under its own name, while it plays.
 - Left out: the interface (tagged in `electron/start-ui.sh`, it has its own volume on
   the same page), the inputs of a shared screen (`gamecore-share*`), loopbacks.
+- A shared screen carries a game at the level set here: at 50 friends hear it 18 dB
+  lower, muted they hear nothing. Discord's own level changes nothing for them.
 - The levels are WirePlumber's to remember; GameCore stores none. One asked of a
   suspended program is shown from memory until it runs again: a native PipeWire
   client applies it, and reports it, only then. `wpctl` would wait for it all that
