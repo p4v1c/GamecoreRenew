@@ -93,7 +93,8 @@ export async function setActiveTheme(id: string | null): Promise<void> {
 }
 
 const STYLE_ID = 'gc-theme-style'
-const SHEET_TIMEOUT_MS = 3000
+/** A slow PC took over 3 s at start-up. Under BOOT_WATCHDOG_MS (App.tsx), which then explains. */
+const SHEET_TIMEOUT_MS = 15_000
 /** The sheet of the most recent applyStyles call; any other one is stale. */
 let latestSheet: HTMLLinkElement | null = null
 

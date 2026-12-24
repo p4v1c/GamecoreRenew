@@ -153,7 +153,9 @@ describe('the theme stylesheet', () => {
     try {
       let settled = false
       const done = applyStyles(manifest({ styles: 'stalled.css' })).then(() => { settled = true })
-      await vi.advanceTimersByTimeAsync(2999)
+      // 14 s is a slow PC still starting, not a lost request: shown bare, Shelf's
+      // splash covers nothing and the TV shows a raw "No systems yet".
+      await vi.advanceTimersByTimeAsync(14_999)
       expect(settled).toBe(false)
       await vi.advanceTimersByTimeAsync(1)
       await done
