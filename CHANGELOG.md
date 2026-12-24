@@ -17,6 +17,9 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Discord: the voices no longer break up behind a game that keeps the processor
+  busy, screen shared or not. **Restart the PC once after the update**: part of
+  the repair counts from then on.
 - Installer: a new **Console mode** choice, on by default, and nothing changes with
   it on. Off, GameCore is an application you open from the menu and close from its
   Power menu: no auto-login and nothing at boot. Run the installer again to change

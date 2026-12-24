@@ -503,3 +503,17 @@ def test_the_sudoers_rule_for_leaving_is_installed_by_the_update_step(staged):
     assert "gamecore-session-select desktop\n" in rules
     assert "gamecore-session-select gamecore" in rules
     assert "ALL=(root) NOPASSWD:" in rules
+
+
+@pytest.mark.parametrize("console_mode", ["0", "1"])
+def test_sound_is_given_the_right_to_go_before_the_games(staged, console_mode):
+    """Installed by the step an update runs too, console or application."""
+    manifest = staged["root"] / "var/lib/gamecore/manifest.env"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text(f"CONSOLE_MODE={console_mode}\n")
+    r = staged["install"]()
+    assert r.returncode == 0, r.stderr
+    limits = (staged["root"] / "etc/security/limits.d/90-gamecore.conf").read_text().splitlines()
+    assert "player - rtprio 88" in limits
+    dropin = staged["root"] / "etc/systemd/system/gamecore-backend.service.d/sound.conf"
+    assert "LimitRTPRIO=0:20" in dropin.read_text().splitlines(), "a game must not start with it"

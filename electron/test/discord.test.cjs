@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
 const { PassThrough } = require('node:stream')
 const { test } = require('node:test')
-const { isDiscord, account, drive, confine, shareScreen } = require('../browser/discord.js')
+const { isDiscord, account, drive, confine, shareScreen, soundFirst } = require('../browser/discord.js')
 
 const settle = () => new Promise((done) => setImmediate(done))
 const event = (more = {}) => ({ stopped: false, preventDefault() { this.stopped = true }, ...more })
@@ -122,4 +122,21 @@ test('sharing shows the whole screen the console plays on, without asking which'
     screens = none
     assert.equal(await shared(), null, 'refused: an error here would open a dialog no pad can close')
   }
+})
+
+test('the process that plays the call goes before the game, each time it starts', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const ran = []
+  let processes = [{ pid: 7, type: 'Browser' }]
+  const timer = soundFirst({ getAppMetrics: () => processes }, { run: (cmd, args) => ran.push([cmd, ...args].join(' ')), every: 10 })
+  t.mock.timers.tick(10)
+  assert.deepEqual(ran, [], 'nothing has played yet')
+  const audio = (pid) => ({ pid, type: 'Utility', serviceName: 'audio.mojom.AudioService' })
+  processes = [...processes, audio(8)]
+  t.mock.timers.tick(30)
+  assert.deepEqual(ran, ['chrt --rr --all-tasks --pid 8 8'], 'once')
+  processes = [audio(9)]
+  t.mock.timers.tick(10)
+  assert.equal(ran[1], 'chrt --rr --all-tasks --pid 8 9')
+  clearInterval(timer)
 })

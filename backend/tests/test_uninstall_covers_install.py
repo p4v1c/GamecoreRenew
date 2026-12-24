@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 INSTALL = ROOT / "install"
 SYSTEM_FILE = re.compile(
-    r"(?:/etc/(?:systemd/(?:system|logind\.conf\.d)|sudoers\.d|udev/rules\.d|sddm\.conf\.d"
+    r"(?:/etc/(?:systemd/(?:system|logind\.conf\.d)|security/limits\.d|sudoers\.d|udev/rules\.d|sddm\.conf\.d"
     r"|modules-load\.d)|/usr/local/bin|/usr/share/xsessions)/[\w.*@\[\]-]+(?:/[\w.*-]+)?")
 # KDE's own file: patched, then restored from its backup.
 RESTORED = {"/etc/sddm.conf.d/kde_settings.conf"}

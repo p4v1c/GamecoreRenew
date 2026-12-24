@@ -496,7 +496,8 @@ msg "systemd units"
 # By prefix: named one by one, two units outlived the uninstall.
 safe_rm /etc/systemd/system/gamecore-* \
         /etc/systemd/system/*.wants/gamecore-* \
-        /etc/systemd/logind.conf.d/90-gamecore.conf
+        /etc/systemd/logind.conf.d/90-gamecore.conf \
+        /etc/security/limits.d/90-gamecore.conf
 # The console session masked the old system unit, and a mask is a symlink to
 # /dev/null that outlives the file it was hiding. Left behind, it makes
 # `systemctl start gamecore-ui` fail on a machine where GameCore no longer

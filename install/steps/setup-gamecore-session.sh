@@ -173,6 +173,18 @@ if _console; then
   done
 fi
 
+# ── Sound before the games ───────────────────────────────────────
+# The limits count from the next login, the drop-in from the backend's restart.
+LIMITS="${DESTDIR}/etc/security/limits.d/90-gamecore.conf"
+SOUND_DROPIN="${DESTDIR}/etc/systemd/system/gamecore-backend.service.d/sound.conf"
+backup "$LIMITS"
+backup "$SOUND_DROPIN"
+install -d -m 755 "$(dirname "$LIMITS")" "$(dirname "$SOUND_DROPIN")"
+sed "s/@USER@/${GC_USER}/" "$INSTALL_ROOT/system/limits-gamecore.conf" > "$LIMITS"
+chmod 644 "$LIMITS"
+install -m 644 "$INSTALL_ROOT/system/backend-sound.conf" "$SOUND_DROPIN"
+echo "  ✓ sound goes before the games (PipeWire: from the next restart)"
+
 # Keep the old system service and its enablement unchanged. Merely installing
 # a session must not remove the kiosk from the next desktop login.
 

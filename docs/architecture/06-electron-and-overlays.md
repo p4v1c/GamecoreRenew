@@ -261,6 +261,9 @@ one comes, with the buttons that try again.
 - **Hidden, never closed.** A closed window ends the call. Hidden, the page
   stops drawing and stops reading the pad, and the sound goes on. Shown again, it
   ignores a button that is already down: it was pressed for the game.
+- **The call goes before the game.** `soundFirst()` gives the process that plays
+  it real-time priority, on top of what Chromium asks for itself; see
+  [who goes first](04-backend-services.md#the-call-goes-before-the-game).
 - **It stays on Discord.** Another page in the view would end the call, so links
   out of it and new windows are refused with a message. Frames inside
   Discord (captchas, video embeds) may load other sites.

@@ -8,6 +8,8 @@ go to its stdin, answers come from its stdout, and closing its stdin ends it.
 import asyncio
 import json
 import logging
+import resource
+from contextlib import suppress
 
 from .. import ws
 from ..utils import atomic_write_json
@@ -85,7 +87,19 @@ async def _start() -> None:
         _proc = await asyncio.create_subprocess_exec(
             *cmd, env={**await display_env(), **sound_tag(DISCORD)}, start_new_session=True,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=errors)
+    _let_sound_go_first(_proc.pid)
     _listener = asyncio.create_task(_listen(_proc))
+
+
+def _let_sound_go_first(pid: int) -> None:
+    """Let Discord ask for real time for the threads that play the call.
+
+    A game busy on every core makes them wait, and the voices break up. The unit
+    gives the right as a hard limit only, so the games do not inherit it.
+    """
+    with suppress(OSError):         # ended already
+        hard = resource.getrlimit(resource.RLIMIT_RTPRIO)[1]
+        resource.prlimit(pid, resource.RLIMIT_RTPRIO, (hard, hard))
 
 
 async def _order(word: str) -> None:

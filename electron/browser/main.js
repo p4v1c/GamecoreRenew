@@ -43,6 +43,7 @@ app.whenReady().then(() => {
   const say = (text) => win.webContents.executeJavaScript(`toast(${JSON.stringify(text)}, 3000)`).catch(() => {})
   dialogs.forWindow({ dialog, web, window: win.webContents, say })
   const tell = discord?.drive({ app, win, save: () => web.flushStorageData() })
+  discord?.soundFirst(app)
   discord?.shareScreen(web, { win, screen, desktopCapturer,
     startSound: shareSound(() => app.getAppMetrics().map((p) => p.pid)) })
 

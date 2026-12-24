@@ -388,3 +388,15 @@ def test_the_settings_page_routes(box, monkeypatch):
     refused = client.post("/api/discord/open")
     assert refused.status_code == 409
     assert "Settings" in refused.json()["detail"]
+
+
+def test_only_discord_may_put_its_sound_before_the_game(box, monkeypatch):
+    """The unit's limit is hard only: Discord raises its own, a game does not get it."""
+    raised = []
+    monkeypatch.setattr(discord.resource, "getrlimit", lambda _what: (0, 20))
+    monkeypatch.setattr(discord.resource, "prlimit", lambda *args: raised.append(args))
+
+    async def scenario():
+        await discord.show()
+        assert raised == [(discord._proc.pid, discord.resource.RLIMIT_RTPRIO, (20, 20))]
+    box.run(scenario)

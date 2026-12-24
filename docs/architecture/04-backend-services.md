@@ -147,6 +147,20 @@ lines that start with `gamecore-discord:`: `shown`, `close` (the pad gesture,
 seen by the page), `account in`, `account out`. If the child dies while it is on
 the screen, the game comes back.
 
+### The call goes before the game
+
+Without real-time priority, the threads that carry sound wait their turn behind a
+game busy on every core, longer still while the screen is shared, and the voices
+break up. Two files, installed by `setup-gamecore-session.sh` on every update:
+
+- `/etc/security/limits.d/90-gamecore.conf` lets the player's PipeWire have it,
+  from the next restart of the PC. It asks by itself, but Manjaro installs no
+  rtkit to grant it. Every sound gains, the games' own included.
+- `gamecore-backend.service.d/sound.conf` (`LimitRTPRIO=0:20`) lets Discord have
+  it, from the next restart of the backend. The games start from the same unit
+  and must not: the limit they inherit is 0, and only Discord's is raised, by
+  `_let_sound_go_first()`.
+
 One pad, one screen: `launch.launch()` hides Discord before it starts a game, for
 the launch that was asked for just before the button was held.
 

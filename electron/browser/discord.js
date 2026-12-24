@@ -6,6 +6,7 @@
  *
  * Dependencies are handed in, so the tests can load this without Electron.
  */
+const { execFile } = require('child_process')
 const path = require('path')
 const readline = require('readline')
 
@@ -13,6 +14,9 @@ const readline = require('readline')
 const START = 'https://discord.com/app'
 // Must match PREFIX in backend/services/discord.py.
 const PREFIX = 'gamecore-discord:'
+// What Chromium asks for its own audio threads.
+const SOUND_PRIORITY = '8'
+const SOUND_CHECK_MS = 2000
 
 function isDiscord(url) {
   try {
@@ -87,6 +91,24 @@ function confine(guest, { tell, refused, crashed }) {
 }
 
 /**
+ * Chromium asks for real time for the thread that decodes the call, not for the
+ * one that hands it to PulseAudio: the voices broke up behind a busy game. Its
+ * later threads inherit it. Without the right (backend/services/discord.py),
+ * chrt fails and nothing changes.
+ */
+function soundFirst(app, { run = execFile, every = SOUND_CHECK_MS } = {}) {
+  let raised = 0
+  const look = () => {
+    // It starts with the first sound, and again after a crash.
+    const pid = app.getAppMetrics().find((p) => p.serviceName === 'audio.mojom.AudioService')?.pid
+    if (!pid || pid === raised) return
+    raised = pid
+    run('chrt', ['--rr', '--all-tasks', '--pid', SOUND_PRIORITY, String(pid)], () => {})
+  }
+  return setInterval(look, every)
+}
+
+/**
  * What a page that may share the screen gets (permissions.js): all of it, so
  * the game is seen. No pad could answer a picker.
  *
@@ -102,4 +124,4 @@ function shareScreen(session, { win, screen, desktopCapturer, startSound }) {
   })
 }
 
-module.exports = { START, isDiscord, account, prepare, drive, confine, shareScreen }
+module.exports = { START, isDiscord, account, prepare, drive, confine, shareScreen, soundFirst }
