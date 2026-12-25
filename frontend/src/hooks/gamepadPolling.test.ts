@@ -106,6 +106,8 @@ let box: ReturnType<typeof harness>
 beforeEach(() => {
   useStore.setState({ sessionGameKey: null, sessionSystemId: null, standby: 'off' })
   box = harness()
+  // The page has had a pad already, whichever test runs first.
+  start(pad({ index: 0 })).unmount()
 })
 
 afterEach(() => {
@@ -182,6 +184,21 @@ describe('buttons', () => {
     box.frame()
     box.frame()
     expect(box.seen).toEqual([])
+  })
+
+  it('takes the press that showed the first pad of the page', async () => {
+    // Chromium hides every pad until a button goes down: that press is all there is to see.
+    vi.resetModules()
+    const fresh = await import('./useGamepad')
+    renderHook(() => fresh.useGamepad())
+    box.connect(pad({ index: 0, buttons: { 0: true } }))
+    box.frame()
+    box.frame()
+    expect(box.seen).toEqual(['gp:confirm'])
+    // The second pad is one that arrives, like any later one.
+    box.connect(pad({ index: 0 }), pad({ index: 1, buttons: { 3: true } }))
+    box.frame()
+    expect(box.seen).toEqual(['gp:confirm'])
   })
 
   it('says nothing at all while a game is running, except the guide', () => {

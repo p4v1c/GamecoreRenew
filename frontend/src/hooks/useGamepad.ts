@@ -158,6 +158,12 @@ function emit(name: string, detail?: unknown) {
 type PadMemory = { buttons: boolean[]; engaged: boolean[] }
 const padMemory = new Map<number, PadMemory>()
 
+/**
+ * Whether this page has had a pad yet. Chromium shows a page none before a
+ * button goes down on it: the first frame of the first pad is that press.
+ */
+let hasSeenPad = false
+
 /** The pad the interface obeys, or null while none is connected. */
 let activeGamepadIndex: number | null = null
 
@@ -288,8 +294,11 @@ export function useGamepad() {
       // announces its whole state as it connects, and a Bluetooth one that
       // re-pairs by itself does it again — a button that reads as held in that
       // first frame is not a press anybody made, and neither is it a reason to
-      // hand it the box.
-      const known = (pad: Gamepad) => padMemory.has(pad.index)
+      // hand it the box. Except the very first pad of the page, which is only
+      // there because somebody pressed: thrown away, each start of the
+      // interface wanted its first button twice.
+      const isFirst = !hasSeenPad
+      const known = (pad: Gamepad) => isFirst || padMemory.has(pad.index)
 
       // The active pad keeps control until a *different* one does something
       // deliberate. If it is unplugged, the first pad still connected takes
@@ -390,7 +399,7 @@ export function useGamepad() {
 
       // Every connected pad is remembered, not only the active one: that is what
       // lets a pad be judged against its own last frame when it takes over.
-      for (const pad of pads) if (pad) remember(pad)
+      for (const pad of pads) if (pad) { remember(pad); hasSeenPad = true }
 
       // Raw snapshot, deliberately outside the `playing` guard above: the
       // controller screen has to keep mirroring the pad, and a held combo is not

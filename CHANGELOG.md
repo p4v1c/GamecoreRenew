@@ -17,6 +17,10 @@ are the auto-incremented tags.
 
 ## Unreleased
 
+- Pad: the first button pressed after GameCore starts counts at once. It used to
+  be needed twice.
+- Settings: no more black rectangles left in the pages, on a PC where GameCore
+  draws with openbox and picom.
 - Discord: the voices no longer break up behind a game that keeps the processor
   busy, screen shared or not. **Restart the PC once after the update**: part of
   the repair counts from then on.

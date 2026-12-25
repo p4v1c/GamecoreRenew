@@ -274,7 +274,8 @@ start_wm() {
     # It draws no transparency, and without picom a bezel is a black sheet over
     # the game. After a restart of openbox the second copy leaves by itself.
     if command -v picom >/dev/null 2>&1; then
-      picom --config /dev/null --backend xrender --vsync >/dev/null 2>&1 &
+      # Drawing only what changed, it left black holes in the settings pages.
+      picom --config /dev/null --backend xrender --vsync --no-use-damage >/dev/null 2>&1 &
     fi
     # openbox takes the file by path, which is the only way to be sure it is
     # the one being read.
